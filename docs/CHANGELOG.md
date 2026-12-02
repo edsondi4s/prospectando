@@ -47,6 +47,9 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 - Job `e2e-full` corrigido: compatibilidade com Supabase CLI 3.x (`[local_smtp]`, versão fixada), serviço Redis (o rate limit é fail-closed em produção), espera de conclusão do login nos helpers, impressão do contexto de falha.
 - Novo e2e `e2e/full/leads-pipeline.spec.ts` (lead manual → nota/tag → estágio → kanban → dashboard → prospecção "não configurada", com axe).
 
+**Bug corrigido (encontrado pelo e2e completo)**
+- O cliente Redis do rate limiting usava `enableOfflineQueue: false`: comandos emitidos antes de a conexão concluir falhavam e, por ser fail-closed, **as primeiras requisições após cada cold start eram bloqueadas** com "Muitas tentativas" (ex.: cadastro). Agora usa fila offline com `connectTimeout` 2 s e `commandTimeout` 1 s, mantendo falha rápida se o Redis estiver fora. Teste de integração com Redis real (`rate-limit.redis.test.ts`, serviço Redis no job `quality`) e teste de falha rápida sem Redis.
+
 **Pendências**
 - Verificar a prospecção com chave real do Google (busca, paginação, importação) e o mapa com chave de navegador + Map ID.
 - UI de múltiplos contatos (`lead_contacts`); notificações de lembretes (Etapa 4).

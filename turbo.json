@@ -10,6 +10,6 @@
     "dev": { "cache": false, "persistent": true },
     "lint": {},
     "typecheck": { "dependsOn": ["^typecheck"] },
-    "test": {}
+    "test": { "env": ["REDIS_TEST_URL"] }
   }
 }

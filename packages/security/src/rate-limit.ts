@@ -100,9 +100,12 @@ export interface RateLimiterConfig {
 export function createRateLimiter(config: RateLimiterConfig): RateLimiter {
   if (config.redisUrl) {
     const redis = new Redis(config.redisUrl, {
-      maxRetriesPerRequest: 2,
-      enableOfflineQueue: false,
-      lazyConnect: false,
+      // Comandos emitidos durante a conexão inicial (cold start) aguardam na fila
+      // em vez de falhar; os timeouts mantêm o fail-closed rápido se o Redis cair.
+      enableOfflineQueue: true,
+      connectTimeout: 2_000,
+      commandTimeout: 1_000,
+      maxRetriesPerRequest: 1,
     })
     return new RedisRateLimiter(redis)
   }
