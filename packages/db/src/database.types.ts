@@ -390,6 +390,7 @@ export interface Database {
           lead_id: string
           prototype_id: string | null
           kind: "site"
+          engine: "ai" | "template"
           status: GenerationStatusEnum
           current_step: string | null
           steps: Json
@@ -577,6 +578,10 @@ export interface Database {
       }
       cancel_generation: { Args: { p_job: string }; Returns: undefined }
       retry_generation: { Args: { p_job: string }; Returns: { job_id: string; status: GenerationStatusEnum }[] }
+      create_template_prototype: {
+        Args: { p_org: string; p_lead: string; p_document: Json; p_audit: Json; p_idempotency_key: string }
+        Returns: { job_id: string; prototype_id: string; created: boolean }[]
+      }
     }
     Enums: {
       org_role: OrgRoleEnum

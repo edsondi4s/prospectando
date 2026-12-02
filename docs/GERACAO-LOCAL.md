@@ -1,5 +1,7 @@
 # Geração de protótipos no computador local (Windows)
 
+> **Sem configurar nada:** no lead, **Site → Criar site com modelo pronto** monta o site na hora com os dados reais do lead e um layout do segmento. Não usa IA, chave de API, Redis nem worker, e não tem custo. O passo a passo abaixo serve só para a geração **com IA**, que escreve textos e identidade sob medida.
+
 A geração roda no **worker** (`apps/worker`), que consome a fila no **Redis** e chama o **Claude**. O app web só enfileira e mostra o progresso. Sem worker online com a chave da Anthropic, a página do lead informa que o gerador está indisponível.
 
 ## 1. Redis

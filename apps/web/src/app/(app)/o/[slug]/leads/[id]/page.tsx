@@ -123,7 +123,7 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
       .limit(50),
     supabase
       .from("generation_jobs")
-      .select("id, status, steps, error_message, prototype_id, cost_micros, created_at")
+      .select("id, status, steps, error_message, prototype_id, cost_micros, created_at, engine")
       .eq("organization_id", ctx.org.id)
       .eq("lead_id", id)
       .order("created_at", { ascending: false })

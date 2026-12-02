@@ -3,16 +3,16 @@ import { expect, test } from "@playwright/test"
 import { signUpAndConfirm } from "./helpers"
 
 /**
- * Etapa 4 contra Supabase real, SEM worker de IA rodando: a interface deve
- * declarar o gerador indisponível (nada de dados simulados) e a página de
- * protótipos deve exibir o estado vazio.
+ * Etapa 4 contra Supabase real, SEM worker de IA rodando: a geração com IA não
+ * é oferecida (nada de dados simulados), a página de protótipos começa vazia e
+ * o site por modelo pronto é criado de verdade, sem IA.
  */
 test.describe.configure({ mode: "serial" })
 
 const run = `${Date.now().toString(36)}g`
 const slug = `gen-${run}`
 
-test("sem worker, o gerador aparece indisponível e protótipos estão vazios", async ({ page }) => {
+test("sem worker, a IA não é oferecida e o site por modelo pronto é criado", async ({ page }) => {
   await signUpAndConfirm(page, "Gil Gerador", `gil-${run}@e2e.test`)
   await page.getByLabel("Nome da organização").fill(`Gen ${run}`)
   await page.getByLabel("Identificador").fill(slug)
@@ -26,10 +26,11 @@ test("sem worker, o gerador aparece indisponível e protótipos estão vazios", 
   await dialog.getByRole("button", { name: "Criar lead" }).click()
   await expect(page).toHaveURL(new RegExp(`/o/${slug}/leads/[0-9a-f-]{36}$`))
 
+  const leadUrl = page.url()
   const site = page.getByRole("complementary", { name: "Resumo do lead" })
   await expect(site.getByText("Nenhum site gerado para este lead ainda.")).toBeVisible()
-  await expect(site.getByRole("button", { name: "Gerar site" })).toBeDisabled()
-  await expect(site.getByText(/gerador de sites está indisponível/)).toBeVisible()
+  await expect(site.getByRole("button", { name: /com IA/ })).toHaveCount(0)
+  await expect(site.getByText(/A geração com IA aparece quando o worker estiver configurado/)).toBeVisible()
   await expect(site.getByText(/Orçamento de IA do mês/)).toBeVisible()
 
   await page.getByRole("link", { name: "Protótipos" }).first().click()
@@ -39,4 +40,15 @@ test("sem worker, o gerador aparece indisponível e protótipos estão vazios", 
 
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()
   expect(results.violations).toEqual([])
+
+  await page.goto(leadUrl)
+  await page.getByRole("complementary", { name: "Resumo do lead" }).getByRole("button", { name: "Criar site com modelo pronto" }).click()
+  await expect(page).toHaveURL(new RegExp(`/o/${slug}/prototypes/[0-9a-f-]{36}$`), { timeout: 20_000 })
+  await expect(page.getByText(/Criada a partir de modelo pronto/)).toBeVisible()
+  await expect(page.getByText("Seu carro em boas mãos").or(page.getByText("Diagnóstico claro e serviço bem feito")).first()).toBeVisible()
+
+  await page.goto(leadUrl)
+  const after = page.getByRole("complementary", { name: "Resumo do lead" })
+  await expect(after.getByText("Modelo pronto", { exact: true })).toBeVisible()
+  await expect(after.getByRole("link", { name: "Ver protótipo" })).toBeVisible()
 })

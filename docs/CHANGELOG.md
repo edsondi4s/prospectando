@@ -170,3 +170,23 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 - A auditoria do site (`site-schema`) passa a mostrar avisos de escrita (`copy.*`) em títulos e botões.
 - Verificado: testes de `site-schema` (12) e de `ai` (21), typecheck e lint.
 - Não verificado aqui: a geração real com o Claude. Rode `pnpm worker:diagnose --gerar-teste` para comparar.
+
+## Site por modelo pronto, sem IA (2026-12-02)
+- No lead, **Criar site com modelo pronto** monta o protótipo na hora, sem chave de API, Redis, worker nem custo.
+- O site usa só dados reais do lead: nome, telefone, e-mail, endereço, cidade e avaliação do Google, quando existirem.
+- O resto vem de um modelo por segmento (12 segmentos mais um genérico): paleta, par de fontes, textos-base e serviços típicos do ramo.
+  - Cada segmento tem duas variantes, escolhidas pelo nome do lead.
+  - Os serviços listados são os comuns do ramo e devem ser revisados antes de mostrar ao cliente.
+- Sem telefone, nenhum botão aponta para WhatsApp: todos levam à seção de contato.
+- O documento é validado e auditado no servidor antes de ser gravado. Erros de auditoria bloqueiam.
+- Banco:
+  - nova RPC `create_template_prototype`, idempotente, que verifica papel e lead da organização e não roda com geração por IA em andamento;
+  - coluna `generation_jobs.engine` (`ai` | `template`);
+  - versão com motivo `template`.
+- Com o worker de IA configurado, os dois botões aparecem. A IA continua sendo a opção sob medida.
+- Verificado:
+  - `site-schema`: 17 testes, todos os segmentos sem erros de schema nem de auditoria;
+  - pgTAP: 162 testes, 14 novos;
+  - typecheck e lint;
+  - migration aplicada no leadstudio-dev.
+- O e2e completo (criação real e página do protótipo) roda no CI.

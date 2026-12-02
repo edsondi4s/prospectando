@@ -10,6 +10,8 @@ export interface JobView {
   prototypeId: string | null
   costMicros: number
   createdAt: string
+  /** "template" = modelo pronto (sem IA). */
+  engine: "ai" | "template"
 }
 
 export interface JobRowLike {
@@ -20,6 +22,7 @@ export interface JobRowLike {
   prototype_id: string | null
   cost_micros: number
   created_at: string
+  engine?: "ai" | "template" | null
 }
 
 export function toJobView(row: JobRowLike): JobView {
@@ -32,6 +35,7 @@ export function toJobView(row: JobRowLike): JobView {
     prototypeId: row.prototype_id,
     costMicros: Number(row.cost_micros),
     createdAt: row.created_at,
+    engine: row.engine === "template" ? "template" : "ai",
   }
 }
 

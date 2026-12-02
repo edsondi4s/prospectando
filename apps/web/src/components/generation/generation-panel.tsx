@@ -10,12 +10,12 @@ import { Field } from "@leadstudio/ui/field"
 import { Textarea } from "@leadstudio/ui/input"
 import { Spinner } from "@leadstudio/ui/spinner"
 import { toast } from "@leadstudio/ui/toaster"
-import { Check, Circle, ExternalLink, RotateCcw, Sparkles, X } from "lucide-react"
+import { Check, Circle, ExternalLink, LayoutTemplate, RotateCcw, Sparkles, X } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import * as React from "react"
 import { createClient } from "@/lib/supabase/client"
-import { cancelGenerationAction, requestGenerationAction, retryGenerationAction } from "@/server/generation-actions"
+import { cancelGenerationAction, createStarterSiteAction, requestGenerationAction, retryGenerationAction } from "@/server/generation-actions"
 import { formatUsd, isActive, STATUS_LABELS, STATUS_TONES, toJobView, type JobRowLike, type JobView } from "./job-view"
 
 interface Props {
@@ -86,6 +86,27 @@ function StepList({ job }: { job: JobView }) {
         )
       })}
     </ol>
+  )
+}
+
+/** Site por modelo pronto: sem IA, criado na hora. */
+function StarterButton({ orgId, slug, leadId, primary }: { orgId: string; slug: string; leadId: string; primary: boolean }) {
+  const [pending, startTransition] = React.useTransition()
+  const router = useRouter()
+  const create = () =>
+    startTransition(async () => {
+      const result = await createStarterSiteAction({ orgId, leadId, idempotencyKey: crypto.randomUUID() })
+      if (!result.ok) {
+        toast.error(result.error)
+        return
+      }
+      toast.success(result.message ?? "Site criado.")
+      router.push(`/o/${slug}/prototypes/${result.data.prototypeId}`)
+    })
+  return (
+    <Button variant={primary ? "primary" : "secondary"} disabled={pending} onClick={create}>
+      {pending ? <Spinner aria-hidden /> : <LayoutTemplate aria-hidden />} Criar site com modelo pronto
+    </Button>
   )
 }
 
@@ -172,7 +193,10 @@ export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canReque
       {job ? (
         <div className="grid gap-3">
           <div className="flex items-center justify-between gap-2">
-            <Badge tone={STATUS_TONES[job.status]}>{STATUS_LABELS[job.status]}</Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={STATUS_TONES[job.status]}>{STATUS_LABELS[job.status]}</Badge>
+              {job.engine === "template" ? <Badge tone="neutral">Modelo pronto</Badge> : null}
+            </div>
             {job.costMicros > 0 ? <span className="text-xs text-muted-foreground tabular-nums">Custo IA: {formatUsd(job.costMicros)}</span> : null}
           </div>
           {active || job.status === "failed" ? <StepList job={job} /> : null}
@@ -208,17 +232,23 @@ export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canReque
 
       {canRequest && !active && !leadDeleted ? (
         <div className="grid gap-2">
-          <RequestDialog
-            orgId={orgId}
-            leadId={leadId}
-            disabled={!generatorAvailable || overBudget}
-            label={job?.status === "succeeded" ? "Gerar novamente" : "Gerar site"}
-          />
-          {!generatorAvailable ? (
-            <p className="text-xs text-muted-foreground">O gerador de sites está indisponível no momento (worker de IA offline ou não configurado).</p>
-          ) : overBudget ? (
-            <p className="text-xs text-muted-foreground">O orçamento mensal de IA da organização foi atingido.</p>
-          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {generatorAvailable && !overBudget ? (
+              <>
+                <RequestDialog orgId={orgId} leadId={leadId} disabled={false} label={job?.status === "succeeded" ? "Gerar novamente com IA" : "Gerar site com IA"} />
+                <StarterButton orgId={orgId} slug={slug} leadId={leadId} primary={false} />
+              </>
+            ) : (
+              <StarterButton orgId={orgId} slug={slug} leadId={leadId} primary />
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {!generatorAvailable
+              ? "O modelo pronto usa os dados do lead e um layout do segmento, sem IA e sem custo. A geração com IA aparece quando o worker estiver configurado."
+              : overBudget
+                ? "O orçamento mensal de IA da organização foi atingido; o modelo pronto continua disponível."
+                : "O modelo pronto é instantâneo e sem custo; a IA escreve textos e identidade sob medida."}
+          </p>
         </div>
       ) : null}
       {budget ? (

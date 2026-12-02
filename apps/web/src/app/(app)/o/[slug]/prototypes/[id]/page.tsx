@@ -18,6 +18,7 @@ export const metadata: Metadata = { title: "Protótipo" }
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" })
 const REASONS: Record<string, string> = {
   generation: "Gerada por IA",
+  template: "Criada a partir de modelo pronto",
   manual: "Salva manualmente",
   autosave: "Salvamento automático",
   publish: "Publicação",
@@ -183,7 +184,7 @@ export default async function PrototypePage({
           <Card>
             <CardHeader>
               <CardTitle>Versões</CardTitle>
-              {job.data ? <CardDescription>Custo de IA da geração: {formatUsd(Number(job.data.cost_micros))}</CardDescription> : null}
+              {job.data && Number(job.data.cost_micros) > 0 ? <CardDescription>Custo de IA da geração: {formatUsd(Number(job.data.cost_micros))}</CardDescription> : null}
             </CardHeader>
             <CardContent className="pt-5">
               <ol className="grid gap-2 text-sm">

@@ -1,11 +1,13 @@
 "use server"
 
 import { dbErrorMessage, toDbErrorCode } from "@leadstudio/db"
+import { auditSiteDocument, buildStarterSite, parseSiteDocument } from "@leadstudio/site-schema"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
 import { authorizeOrgAction } from "@/lib/auth"
 import { enqueue, generatorAvailable, getGeneratorStatus } from "@/lib/generation"
+import { logger } from "@/lib/logger"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
@@ -82,4 +84,59 @@ export async function retryGenerationAction(input: unknown): Promise<ActionResul
   await enqueue(row.job_id)
   revalidatePath(`/o/${ctx.org.slug}`, "layout")
   return success({ jobId: row.job_id }, "Geração retomada a partir da última etapa concluída.")
+}
+
+const starterSchema = z.object({
+  orgId: uuidSchema,
+  leadId: uuidSchema,
+  idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,80}$/),
+})
+
+/**
+ * Site por modelo pronto: montado aqui, sem IA, fila ou worker, a partir dos
+ * dados reais do lead (lidos com a sessão do usuário, sob RLS). O documento é
+ * validado e auditado antes de ser gravado; erros de auditoria bloqueiam.
+ */
+export async function createStarterSiteAction(input: unknown): Promise<ActionResult<{ jobId: string; prototypeId: string }>> {
+  const parsed = parseInput(starterSchema, input)
+  if (!parsed.ok) return parsed.result
+  const { orgId, leadId, idempotencyKey } = parsed.data
+
+  const ctx = await authorizeOrgAction(orgId, "generation.request")
+  if (!ctx) return FORBIDDEN
+  if (!(await checkRateLimit("generation", ctx.user.id))) return RATE_LIMITED
+
+  const supabase = await createClient()
+  const { data: lead } = await supabase
+    .from("leads")
+    .select("name, category, niche, phone_display, email, address, city, state, rating, ratings_count")
+    .eq("organization_id", orgId)
+    .eq("id", leadId)
+    .is("deleted_at", null)
+    .maybeSingle()
+  if (!lead) return failure("Lead não encontrado.", { code: "not_found" })
+
+  const checked = parseSiteDocument(JSON.parse(JSON.stringify(buildStarterSite(lead))))
+  if (!checked.ok) {
+    logger.error({ leadId, issues: checked.issues }, "modelo pronto gerou documento inválido")
+    return failure("Não foi possível montar o site a partir do modelo.", { code: "validation_failed" })
+  }
+  const audit = auditSiteDocument(checked.document)
+  if (audit.issues.some((i) => i.severity === "error")) {
+    logger.error({ leadId, issues: audit.issues }, "modelo pronto reprovado na auditoria")
+    return failure("Não foi possível montar o site a partir do modelo.", { code: "validation_failed" })
+  }
+
+  const { data, error } = await supabase.rpc("create_template_prototype", {
+    p_org: orgId,
+    p_lead: leadId,
+    p_document: JSON.parse(JSON.stringify(checked.document)),
+    p_audit: JSON.parse(JSON.stringify(audit)),
+    p_idempotency_key: idempotencyKey,
+  })
+  const row = data?.[0]
+  if (error || !row) return failure(dbErrorMessage(error), { code: toDbErrorCode(error) })
+
+  revalidatePath(`/o/${ctx.org.slug}`, "layout")
+  return success({ jobId: row.job_id, prototypeId: row.prototype_id }, row.created ? "Site criado a partir do modelo." : "Este site já foi criado.")
 }
