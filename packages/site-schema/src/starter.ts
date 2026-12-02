@@ -479,6 +479,32 @@ function businessOf(lead: StarterLead): SiteDocument["business"] {
   return business
 }
 
+/** Sem telefone não há WhatsApp: reescreve as menções nos textos do modelo. */
+const NO_PHONE_REWRITES: [RegExp, string][] = [
+  [/Chame no WhatsApp ou ligue para/g, "Fale com a gente para"],
+  [/Chame no WhatsApp/g, "Fale com a gente"],
+  [/Mande fotos pelo WhatsApp e/g, "Mande fotos e"],
+  [/ na loja e pelo WhatsApp/g, " na loja"],
+  [/ou peça pelo WhatsApp/g, "ou fale com a gente"],
+  [/pelo WhatsApp ou telefone/g, "com a nossa equipe"],
+  [/ pelo WhatsApp/g, " com a equipe"],
+]
+
+function withoutWhatsApp(p: Preset): Preset {
+  const t = (v: string) => NO_PHONE_REWRITES.reduce((acc, [re, to]) => acc.replace(re, to), v)
+  return {
+    ...p,
+    headlines: [t(p.headlines[0]), t(p.headlines[1])],
+    sub: t(p.sub),
+    about: t(p.about),
+    servicesIntro: t(p.servicesIntro),
+    items: p.items.filter((i) => i.icon !== "whatsapp").map((i) => ({ ...i, description: t(i.description) })),
+    cta: { ...p.cta, text: t(p.cta.text) },
+    contactText: t(p.contactText),
+    tagline: t(p.tagline),
+  }
+}
+
 /** Ajusta texto ao limite cortando na última palavra inteira. */
 function fit(text: string, max: number): string {
   if (text.length <= max) return text
@@ -494,13 +520,13 @@ function fill(template: string, name: string, city: string | undefined, max: num
 
 /** Monta o site do lead a partir do modelo do segmento. Determinístico (exceto ids). */
 export function buildStarterSite(lead: StarterLead, newId: () => string = defaultIdFactory()): SiteDocument {
-  const preset = starterPresetFor(lead)
+  const business = businessOf(lead)
+  const hasPhone = (business.phone?.replace(/\D/g, "").length ?? 0) >= 10
+  const preset = hasPhone ? starterPresetFor(lead) : withoutWhatsApp(starterPresetFor(lead))
   const v = variantOf(lead.name)
   const seed = preset.themes[v]
-  const business = businessOf(lead)
   const name = business.name
   const city = business.city
-  const hasPhone = (business.phone?.replace(/\D/g, "").length ?? 0) >= 10
   const target = (t: CtaTarget): CtaTarget => ((t === "whatsapp" || t === "phone") && !hasPhone ? "contact" : t)
   const contactLabel = (label: string, t: CtaTarget) => (target(t) === "contact" && /whatsapp/i.test(label) ? "Ver contato" : label)
 

@@ -62,8 +62,16 @@ describe("buildStarterSite", () => {
     const doc = buildStarterSite({ name: "Oficina do Zé", category: "Oficina mecânica" })
     const json = JSON.stringify(doc)
     expect(json).not.toContain("wa.me")
+    expect(json).not.toMatch(/whatsapp/i)
     expect(json).not.toContain("avaliações")
     for (const t of texts(home(doc)).filter((x) => x.includes("->"))) expect(t).toMatch(/#contato$/)
+  })
+
+  it("sem telefone, nenhum segmento menciona WhatsApp", () => {
+    for (const p of STARTER_PRESETS) {
+      const doc = buildStarterSite({ name: `Negócio ${p.id}`, category: p.label })
+      expect(JSON.stringify(doc), p.id).not.toMatch(/whatsapp/i)
+    }
   })
 
   it("escolhe o modelo pelo nicho ou categoria e varia pelo nome", () => {
