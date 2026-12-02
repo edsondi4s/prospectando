@@ -8,6 +8,8 @@
 | Produção | projeto `leadstudio-prod` (PITR ativo) | Vercel (Production) | Promoção manual com aprovação |
 
 ## 1. Supabase (por ambiente)
+> `leadstudio-dev` (ref `mvoqoacakzmvldzhoknc`, us-east-1) já está com todas as migrations aplicadas. Faltam os passos 2–7 no painel.
+
 1. Aplicar migrations: `supabase link --project-ref <ref>` e `supabase db push`.
 2. **Authentication → Providers → Email**: confirmação de e-mail ativa; senha mínima 12 com letras maiúsculas/minúsculas e dígitos; *Secure password change* ativo; proteção contra senhas vazadas ativa (plano Pro).
 3. **Authentication → MFA**: TOTP habilitado.

@@ -52,6 +52,11 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 
 - `pipeline_cards` sem restrição única em `(organization_id, lead_id)`: o PostgREST tratava o embedding do cartão como lista, e a página do lead não exibia o estágio. Corrigido na migration `20261203000300` (+1 teste pgTAP, 87 no total).
 
+**Supabase hospedado (`leadstudio-dev`)**
+- Projeto criado (us-east-1) e as 8 migrations aplicadas; histórico de versões alinhado aos arquivos do repositório (`supabase db push` reconhece o estado).
+- Advisors: segurança sem achados além do esperado (RPCs SECURITY DEFINER executáveis por `authenticated`, todas validam papel/MFA internamente; nada executável por `anon`; RLS em 17/17 tabelas). Desempenho: 8 políticas reavaliavam `auth.uid()` por linha → migration `20261203000400_rls_initplan` usa `(select auth.uid())`. Itens INFO (FKs para `auth.users` sem índice, índices ainda não usados) aceitos por ora.
+- e2e completo: seletor ambíguo "Leads ativos" no teste do dashboard corrigido.
+
 **Pendências**
 - Verificar a prospecção com chave real do Google (busca, paginação, importação) e o mapa com chave de navegador + Map ID.
 - UI de múltiplos contatos (`lead_contacts`); notificações de lembretes (Etapa 4).

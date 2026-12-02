@@ -95,7 +95,7 @@ test("dashboard reflete os dados e prospecção sem chave mostra estado não con
   await expect(page).not.toHaveURL(/\/login/)
 
   await page.goto(`/o/${slug}`)
-  await expect(page.getByText("Leads ativos")).toBeVisible()
+  await expect(page.getByText("Leads ativos").first()).toBeVisible()
   await expect(page.getByRole("list", { name: "Leads por estágio" })).toContainText("Em negociação")
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()
   expect(axe.violations).toEqual([])
