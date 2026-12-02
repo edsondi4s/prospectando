@@ -1,5 +1,6 @@
 "use client"
 
+import { matchNiches, NICHE_CATALOG, POPULAR_NICHES } from "@leadstudio/core/niches"
 import { Alert } from "@leadstudio/ui/alert"
 import { Button } from "@leadstudio/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@leadstudio/ui/card"
@@ -9,14 +10,15 @@ import { Input } from "@leadstudio/ui/input"
 import { NativeSelect } from "@leadstudio/ui/select"
 import { Switch } from "@leadstudio/ui/switch"
 import { toast } from "@leadstudio/ui/toaster"
-import { Crosshair, Download, ExternalLink, Globe, Mail, MapPin, Phone, Search, X } from "lucide-react"
+import { Crosshair, Download, ExternalLink, Globe, Mail, MapPin, Phone, Search, Sparkles, X } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 import { FormError } from "@/components/form-error"
-import { prospectingSearchSchema } from "@/lib/lead-validation"
+import { prospectingSearchSchema, type PlaceInput } from "@/lib/lead-validation"
 import { importLeadsAction, searchPlacesAction, type ProspectResult } from "@/server/prospecting-actions"
 import { ScoreBadge } from "../leads/lead-badges"
 import { ProspectMap } from "./prospect-map"
+import { RegionCombobox } from "./region-combobox"
 
 interface Quota {
   used: number
@@ -28,6 +30,18 @@ interface SearchState {
   region: string
   center: { latitude: number; longitude: number } | null
   radiusKm: number
+  /** Cidade ou estado escolhido na lista; null quando a região é texto livre. */
+  place: PlaceInput | null
+}
+
+const NICHE_LABELS = NICHE_CATALOG.map((n) => n.label)
+
+/** Explica como o termo será buscado: por categoria do catálogo ou pelo nome. */
+function nicheHint(keyword: string): string {
+  if (keyword.trim().length < 2) return "Escolha um nicho da lista ou digite um termo livre."
+  const found = matchNiches(keyword)
+  if (found.length === 0) return "Termo livre: buscaremos pelo nome dos estabelecimentos."
+  return `Nicho reconhecido: ${found.map((n) => n.label).join(", ")} (busca por categoria, mais completa).`
 }
 
 const RADIUS_OPTIONS = [1, 2, 5, 10, 20, 50] as const
@@ -41,7 +55,7 @@ export function ProspectingClient({
   slug: string
   initialQuota: Quota
 }) {
-  const [form, setForm] = React.useState<SearchState>({ keyword: "", region: "", center: null, radiusKm: 5 })
+  const [form, setForm] = React.useState<SearchState>({ keyword: "", region: "", center: null, radiusKm: 5, place: null })
   const [errors, setErrors] = React.useState<{ keyword?: string; region?: string }>({})
   const [formError, setFormError] = React.useState<string | null>(null)
   const [lastQuery, setLastQuery] = React.useState<SearchState | null>(null)
@@ -86,7 +100,7 @@ export function ProspectingClient({
       setErrors(next)
       return
     }
-    if (!form.region.trim() && !form.center) {
+    if (!form.region.trim() && !form.center && !form.place) {
       setErrors({ region: "Informe a região ou clique no mapa." })
       return
     }
@@ -171,26 +185,78 @@ export function ProspectingClient({
             <FormError message={formError} />
             {quotaLeft === 0 ? <Alert tone="warning">A quota mensal da organização foi atingida.</Alert> : null}
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="p-keyword" label="Nicho ou palavra-chave" description="Ex.: padaria, dentista, pet shop, oficina" error={errors.keyword}>
+              <Field id="p-keyword" label="Nicho ou palavra-chave" description={nicheHint(form.keyword)} error={errors.keyword}>
                 {(p) => (
-                  <Input
-                    {...p}
-                    value={form.keyword}
-                    maxLength={80}
-                    onChange={(e) => setForm((f) => ({ ...f, keyword: e.target.value }))}
-                  />
+                  <>
+                    <Input
+                      {...p}
+                      list="p-keyword-niches"
+                      autoComplete="off"
+                      placeholder="Ex.: padaria, dentista, pet shop"
+                      value={form.keyword}
+                      maxLength={80}
+                      onChange={(e) => setForm((f) => ({ ...f, keyword: e.target.value }))}
+                    />
+                    <datalist id="p-keyword-niches">
+                      {NICHE_LABELS.map((label) => (
+                        <option key={label} value={label} />
+                      ))}
+                    </datalist>
+                  </>
                 )}
               </Field>
-              <Field id="p-region" label="Região" description="Bairro e cidade, ex.: Pinheiros, São Paulo" error={errors.region}>
+              <Field
+                id="p-region"
+                label="Região"
+                description={
+                  form.place
+                    ? form.place.kind === "state"
+                      ? "Estado inteiro: use um nicho da lista."
+                      : "Cidade inteira, pelo limite oficial do município."
+                    : "Cidade, estado, bairro + cidade ou CEP."
+                }
+                error={errors.region}
+              >
                 {(p) => (
-                  <Input
-                    {...p}
+                  <RegionCombobox
+                    orgId={orgId}
+                    fieldProps={p}
                     value={form.region}
-                    maxLength={120}
-                    onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))}
+                    onTextChange={(text) => setForm((f) => ({ ...f, region: text, place: null }))}
+                    onSelectPlace={(place, label) => setForm((f) => ({ ...f, region: label, place, center: null }))}
+                    onSelectCep={(cep) =>
+                      setForm((f) =>
+                        cep.center
+                          ? { ...f, region: cep.label, place: null, center: cep.center, radiusKm: 2 }
+                          : { ...f, region: cep.label, place: cep.city, center: null },
+                      )
+                    }
                   />
                 )}
               </Field>
+              <div className="grid gap-2 sm:col-span-2">
+                <span id="p-popular-label" className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <Sparkles aria-hidden className="size-3.5" /> Nichos populares
+                </span>
+                <div role="group" aria-labelledby="p-popular-label" className="flex flex-wrap gap-2">
+                  {POPULAR_NICHES.map((label) => {
+                    const active = form.keyword.trim().toLowerCase() === label.toLowerCase()
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setForm((f) => ({ ...f, keyword: label }))}
+                        className={`rounded-full border px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/20 ${
+                          active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface hover:bg-muted"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
               <Field id="p-radius" label="Raio a partir do centro" description={form.center ? "Centro definido no mapa." : "Clique no mapa para definir o centro."}>
                 {(p) => (
                   <NativeSelect

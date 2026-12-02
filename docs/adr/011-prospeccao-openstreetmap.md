@@ -8,6 +8,7 @@ A prospecção usava o Google Places (Text Search New), que exige conta de fatur
 ## Decisão
 - **Busca de empresas**: Overpass API (dados do OpenStreetMap). Termo do usuário → tags do OSM por um catálogo de nichos em português (`packages/core/src/osm.ts`, `NICHE_CATALOG`) + busca pelo nome (regex sem acento, com escape), limitada a chaves de estabelecimento (`shop`, `amenity`, `craft`, `office`, `healthcare`, `tourism`, `leisure`).
 - **Região digitada**: geocodificada pelo Nominatim (Brasil, `featureType=settlement`); a busca usa a caixa da região. Regiões com mais de ~1,2° de lado (estados) são recusadas.
+- **Autocomplete da região**: cidades e estados pela API de localidades do IBGE (lista em memória no servidor) e CEP pelo ViaCEP; nunca pelo Nominatim, cuja política proíbe autocomplete. Cidade escolhida → limite administrativo do OSM por `IBGE:GEOCODIGO` (com fallback para o Nominatim); estado → `ISO3166-2` (`BR-XX`), só com nicho do catálogo; CEP → centro do bairro com raio de 2 km.
 - **Centro + raio** (clique no mapa): `around:` de até 50 km; tem prioridade sobre o texto.
 - **Mapa**: Leaflet + tiles do OpenStreetMap; os resultados aparecem como pontos (permitido, pois os dados são do OSM).
 - **Pontuação v2** (`SCORE_VERSION = 2`): sem website 50 / só rede social 35, telefone 25, e-mail 15, endereço 10. Usa apenas colunas do lead, para que a edição manual recalcule o mesmo valor (o OSM não tem avaliações).

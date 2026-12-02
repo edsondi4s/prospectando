@@ -105,4 +105,24 @@ test("dashboard reflete os dados e prospecção sem chave mostra estado não con
   await expect(page.getByLabel("Nicho ou palavra-chave")).toBeVisible()
   await expect(page.getByRole("button", { name: "Buscar empresas" })).toBeVisible()
   await expect(page.getByRole("application", { name: /Mapa/ })).toBeVisible()
+
+  // Sugestão de nichos: o chip preenche o termo e o nicho é reconhecido.
+  await page.getByRole("button", { name: "Padaria", exact: true }).click()
+  await expect(page.getByLabel("Nicho ou palavra-chave")).toHaveValue("Padaria")
+  await expect(page.getByText(/Nicho reconhecido: Padaria/)).toBeVisible()
+
+  // Autocomplete da região: estados funcionam mesmo sem acesso ao IBGE.
+  const region = page.getByRole("combobox", { name: "Região" })
+  await region.fill("Minas")
+  const option = page.getByRole("option", { name: /Minas Gerais/ })
+  // A primeira consulta baixa a lista de municípios do IBGE (com fallback só de estados).
+  await expect(option).toBeVisible({ timeout: 25_000 })
+  await region.press("ArrowDown")
+  await region.press("Enter")
+  await expect(region).toHaveValue("Minas Gerais (estado)")
+  await expect(page.getByText("Estado inteiro: use um nicho da lista.")).toBeVisible()
+
+  // CEP incompleto pede os 8 dígitos sem consultar serviços externos.
+  await region.fill("01310")
+  await expect(page.getByText("Digite os 8 dígitos do CEP.")).toBeVisible()
 })

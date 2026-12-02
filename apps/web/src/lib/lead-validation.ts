@@ -112,6 +112,15 @@ export const leadListParamsSchema = z.object({
 export type LeadListParams = z.output<typeof leadListParamsSchema>
 
 // --- Prospecção ----------------------------------------------------------------------
+const ufSchema = z.string().regex(/^[A-Z]{2}$/, "UF inválida.")
+
+export const placeSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("city"), ibge: z.number().int().min(1_000_000).max(9_999_999), name: z.string().trim().min(1).max(80), uf: ufSchema }),
+  z.object({ kind: z.literal("state"), uf: ufSchema, name: z.string().trim().min(1).max(40) }),
+])
+
+export type PlaceInput = z.infer<typeof placeSchema>
+
 export const prospectingSearchSchema = z.object({
   keyword: z.string().trim().min(2, "Informe o nicho ou palavra-chave.").max(80, "Use no máximo 80 caracteres."),
   region: z.string().trim().max(120, "Use no máximo 120 caracteres.").default(""),
@@ -120,6 +129,8 @@ export const prospectingSearchSchema = z.object({
     .nullable()
     .default(null),
   radiusKm: z.number().min(0.5).max(50).default(5),
+  /** Cidade ou estado escolhido no autocomplete (dados do IBGE). */
+  place: placeSchema.nullable().default(null),
 })
 
 export type ProspectingSearchInput = z.input<typeof prospectingSearchSchema>

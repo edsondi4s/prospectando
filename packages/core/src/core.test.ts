@@ -85,7 +85,9 @@ describe("scoring v2", () => {
 describe("osm: catálogo e consulta", () => {
   it("reconhece nichos sem acento e por palavra inteira", () => {
     expect(matchNiches("Padaria").map((n) => n.label)).toEqual(["Padaria"])
-    expect(matchNiches("clínica odontológica").map((n) => n.label)).toContain("Clínica odontológica")
+    // nome exato do nicho (escolhido nas sugestões) não arrasta nichos parecidos
+    expect(matchNiches("Clínica odontológica").map((n) => n.label)).toEqual(["Clínica odontológica"])
+    expect(matchNiches("clinica odontologica no centro").map((n) => n.label)).toContain("Clínica odontológica")
     expect(matchNiches("barbearia").map((n) => n.label)).toEqual(["Barbearia"])
     // "bar" não pode casar dentro de "barbearia"
     expect(matchNiches("barbearia").some((n) => n.label === "Bar")).toBe(false)
@@ -239,6 +241,43 @@ describe("osm: cliente", () => {
 
     await client.search({ keyword: "padaria", region: "pinheiros" })
     expect(fetch.mock.calls.filter(([u]) => u.includes("nominatim"))).toHaveLength(1)
+  })
+
+  it("busca no município pelo código IBGE sem passar pelo Nominatim", async () => {
+    const fetch = fakeFetch(() => new Response(JSON.stringify({ elements: [{ type: "area", id: 3600298285 }, node] }), { status: 200 }))
+    const client = createOsmClient({ userAgent: "x", fetch })
+    const r = await client.search({ keyword: "padaria", admin: { kind: "city", ibge: 3509502, name: "Campinas", uf: "SP" } })
+    expect(r.regionLabel).toBe("Campinas - SP")
+    expect(r.places).toHaveLength(1)
+    expect(r.discarded).toBe(0)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    const query = decodeURIComponent(String(must(fetch.mock.calls[0])[1].body)).replace(/\+/g, " ")
+    expect(query).toContain('area["boundary"="administrative"]["IBGE:GEOCODIGO"="3509502"]->.r;.r out ids;')
+    expect(query).toContain('nwr["shop"="bakery"]["name"](area.r);')
+  })
+
+  it("município sem limite no OSM cai para a geocodificação pelo nome", async () => {
+    const fetch = fakeFetch((url, init) => {
+      if (url.includes("nominatim")) return new Response(JSON.stringify(nominatimOk))
+      const q = decodeURIComponent(String(init.body))
+      return new Response(JSON.stringify({ elements: q.includes("IBGE") ? [] : [node] }))
+    })
+    const client = createOsmClient({ userAgent: "x", fetch, sleep: async () => {} })
+    const r = await client.search({ keyword: "padaria", admin: { kind: "city", ibge: 1234567, name: "Lugarejo", uf: "MG" } })
+    expect(r.places).toHaveLength(1)
+    expect(must(fetch.mock.calls[1])[0]).toContain("q=Lugarejo%2C+MG")
+  })
+
+  it("estado inteiro exige nicho do catálogo e valida a UF", async () => {
+    const fetch = fakeFetch(() => new Response(JSON.stringify({ elements: [{ type: "area", id: 1 }] })))
+    const client = createOsmClient({ userAgent: "x", fetch })
+    const r = await client.search({ keyword: "dentista", admin: { kind: "state", uf: "SP", name: "São Paulo" } })
+    expect(r.regionLabel).toBe("São Paulo (estado)")
+    expect(decodeURIComponent(String(must(fetch.mock.calls[0])[1].body))).toContain('"ISO3166-2"="BR-SP"')
+    await expect(client.search({ keyword: "Zé do Pastel", admin: { kind: "state", uf: "SP", name: "São Paulo" } })).rejects.toMatchObject({ code: "niche_required" })
+    await expect(client.search({ keyword: "padaria", admin: { kind: "state", uf: 'S"]', name: "x" } })).rejects.toMatchObject({ code: "invalid_request" })
+    const empty = createOsmClient({ userAgent: "x", fetch: fakeFetch(() => new Response(JSON.stringify({ elements: [] }))) })
+    await expect(empty.search({ keyword: "padaria", admin: { kind: "state", uf: "SP", name: "São Paulo" } })).rejects.toMatchObject({ code: "region_not_found" })
   })
 
   it("respeita 1 requisição/s no Nominatim", async () => {

@@ -97,3 +97,20 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 **Não verificado**: geração real (requer `ANTHROPIC_API_KEY` no worker); e2e completo roda no CI.
 
 **Dependências da Etapa 5**: worker implantado com a chave da Anthropic e a chave secreta do Supabase; geração real validada.
+
+## Prospecção: sugestão de nichos e autocomplete de região (2026-12-02)
+- **Nichos**: catálogo movido para `packages/core/src/niches.ts` (seguro no navegador). O campo sugere os nichos do catálogo enquanto se digita, exibe chips com os 10 mais procurados e informa se o termo foi reconhecido (busca por categoria) ou é livre (busca pelo nome).
+- **Região com autocomplete** (combobox acessível, teclado e leitor de tela):
+  - Cidades e estados pela API de localidades do **IBGE**, sem chave. A lista de municípios é baixada uma vez por processo, fica 24 h em memória e a busca é local. Se o IBGE falhar, os estados continuam disponíveis.
+  - **CEP** pelo **ViaCEP**: o bairro é localizado no Nominatim e vira o centro de uma busca com raio de 2 km. Se o bairro não for encontrado, busca na cidade do CEP.
+  - O Nominatim não é usado no autocomplete, porque a política da OSMF proíbe.
+- **Cidade escolhida na lista**: busca dentro do limite oficial do município no OSM (`IBGE:GEOCODIGO`), o que vale também para municípios grandes que antes eram recusados como "região muito ampla". Se o município não tiver esse limite no OSM, a busca volta para a geocodificação pelo nome.
+- **Estado inteiro**: busca pelo limite `ISO3166-2` (ex.: `BR-SP`). Exige um nicho do catálogo (busca por nome no estado inteiro seria pesada demais) e tem timeout de 90 s.
+- Novo rate limit `autocomplete` (120/min por usuário). Texto livre (bairro + cidade) continua funcionando como antes.
+- Verificado:
+  - 38 testes em `core`.
+  - Typecheck e lint.
+  - IBGE e ViaCEP consultados com dados reais neste ambiente.
+  - Layout conferido no navegador.
+  - e2e completo ganhou passos para os chips, para a seleção de estado e para o CEP incompleto.
+- Não verificado aqui: a consulta Overpass por limite administrativo, porque o Overpass está bloqueado neste ambiente.

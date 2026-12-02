@@ -1,5 +1,8 @@
 import { normalizeWebsiteUrl, phoneToE164 } from "./contact"
+import { matchNiches, NICHE_CATALOG, normalizeTerm } from "./niches"
 import { computeOpportunityScore, type ScoreResult } from "./scoring"
+
+export { matchNiches, NICHE_CATALOG, normalizeTerm }
 
 /**
  * Prospecção com dados abertos do OpenStreetMap (sem chave de API).
@@ -33,95 +36,8 @@ export const MAX_REGION_SPAN_DEGREES = 1.2
 export const MAX_RESULTS = 100
 const OVERPASS_FETCH_LIMIT = 400
 
-// --- Catálogo de nichos -----------------------------------------------------------
-
-interface TagFilter {
-  key: string
-  values: string[]
-  /** Filtro adicional em `cuisine` (ex.: pizzaria = restaurante + pizza). */
-  cuisine?: string[]
-}
-
-export interface NicheEntry {
-  label: string
-  aliases: string[]
-  filters: TagFilter[]
-}
-
-const FOOD = ["restaurant", "fast_food", "cafe"]
-
-/** Termos em português → tags do OpenStreetMap. Aliases são comparados sem acentos. */
-export const NICHE_CATALOG: readonly NicheEntry[] = [
-  { label: "Padaria", aliases: ["padaria", "panificadora"], filters: [{ key: "shop", values: ["bakery"] }] },
-  { label: "Confeitaria", aliases: ["confeitaria", "doceria", "doces", "bolos"], filters: [{ key: "shop", values: ["confectionery", "pastry"] }] },
-  { label: "Restaurante", aliases: ["restaurante", "restaurantes"], filters: [{ key: "amenity", values: ["restaurant"] }] },
-  { label: "Pizzaria", aliases: ["pizzaria", "pizza"], filters: [{ key: "amenity", values: FOOD, cuisine: ["pizza"] }] },
-  { label: "Hamburgueria", aliases: ["hamburgueria", "hamburguer", "burger"], filters: [{ key: "amenity", values: FOOD, cuisine: ["burger"] }] },
-  { label: "Restaurante japonês", aliases: ["japones", "sushi", "temakeria"], filters: [{ key: "amenity", values: FOOD, cuisine: ["sushi", "japanese"] }] },
-  { label: "Lanchonete", aliases: ["lanchonete", "lanches", "fast food"], filters: [{ key: "amenity", values: ["fast_food"] }] },
-  { label: "Cafeteria", aliases: ["cafeteria", "cafe"], filters: [{ key: "amenity", values: ["cafe"] }] },
-  { label: "Bar", aliases: ["bar", "bares", "boteco", "pub"], filters: [{ key: "amenity", values: ["bar", "pub"] }] },
-  { label: "Sorveteria", aliases: ["sorveteria", "sorvete", "acaiteria", "acai"], filters: [{ key: "amenity", values: ["ice_cream"] }] },
-  { label: "Açougue", aliases: ["acougue", "casa de carnes"], filters: [{ key: "shop", values: ["butcher"] }] },
-  { label: "Mercado", aliases: ["mercado", "supermercado", "mercearia", "minimercado"], filters: [{ key: "shop", values: ["supermarket", "convenience", "greengrocer"] }] },
-  { label: "Hortifrúti", aliases: ["hortifruti", "sacolao", "quitanda"], filters: [{ key: "shop", values: ["greengrocer"] }] },
-  { label: "Academia", aliases: ["academia", "crossfit", "pilates", "musculacao"], filters: [{ key: "leisure", values: ["fitness_centre", "sports_centre"] }] },
-  { label: "Salão de beleza", aliases: ["salao de beleza", "salao", "cabeleireiro", "cabeleireira", "cabelo"], filters: [{ key: "shop", values: ["hairdresser", "beauty"] }] },
-  { label: "Barbearia", aliases: ["barbearia", "barbeiro"], filters: [{ key: "shop", values: ["hairdresser"] }] },
-  { label: "Estética", aliases: ["estetica", "manicure", "unhas", "depilacao", "sobrancelha"], filters: [{ key: "shop", values: ["beauty", "cosmetics"] }] },
-  { label: "Clínica odontológica", aliases: ["dentista", "odontologia", "odontologica", "odontologico"], filters: [{ key: "amenity", values: ["dentist"] }, { key: "healthcare", values: ["dentist"] }] },
-  { label: "Clínica médica", aliases: ["clinica", "medico", "consultorio"], filters: [{ key: "amenity", values: ["clinic", "doctors"] }, { key: "healthcare", values: ["clinic", "doctor"] }] },
-  { label: "Fisioterapia", aliases: ["fisioterapia", "fisioterapeuta"], filters: [{ key: "healthcare", values: ["physiotherapist"] }] },
-  { label: "Psicologia", aliases: ["psicologo", "psicologa", "psicologia", "terapia"], filters: [{ key: "healthcare", values: ["psychotherapist"] }] },
-  { label: "Farmácia", aliases: ["farmacia", "drogaria"], filters: [{ key: "amenity", values: ["pharmacy"] }] },
-  { label: "Ótica", aliases: ["otica", "oculos"], filters: [{ key: "shop", values: ["optician"] }] },
-  { label: "Pet shop", aliases: ["pet shop", "petshop", "pet", "banho e tosa"], filters: [{ key: "shop", values: ["pet", "pet_grooming"] }] },
-  { label: "Veterinário", aliases: ["veterinario", "veterinaria", "clinica veterinaria"], filters: [{ key: "amenity", values: ["veterinary"] }] },
-  { label: "Oficina mecânica", aliases: ["oficina", "mecanica", "mecanico", "auto center"], filters: [{ key: "shop", values: ["car_repair", "tyres"] }] },
-  { label: "Autopeças", aliases: ["autopecas", "auto pecas"], filters: [{ key: "shop", values: ["car_parts"] }] },
-  { label: "Lava-rápido", aliases: ["lava rapido", "lava jato", "lavajato", "estetica automotiva"], filters: [{ key: "amenity", values: ["car_wash"] }] },
-  { label: "Autoescola", aliases: ["autoescola", "auto escola", "cfc"], filters: [{ key: "amenity", values: ["driving_school"] }] },
-  { label: "Hotel", aliases: ["hotel", "hoteis"], filters: [{ key: "tourism", values: ["hotel", "motel"] }] },
-  { label: "Pousada", aliases: ["pousada", "hostel", "hospedagem"], filters: [{ key: "tourism", values: ["guest_house", "hostel"] }] },
-  { label: "Imobiliária", aliases: ["imobiliaria", "corretor", "imoveis"], filters: [{ key: "office", values: ["estate_agent"] }, { key: "shop", values: ["estate_agent"] }] },
-  { label: "Advocacia", aliases: ["advogado", "advogada", "advocacia", "escritorio de advocacia"], filters: [{ key: "office", values: ["lawyer"] }] },
-  { label: "Contabilidade", aliases: ["contabilidade", "contador", "contabil"], filters: [{ key: "office", values: ["accountant", "tax_advisor"] }] },
-  { label: "Arquitetura", aliases: ["arquiteto", "arquitetura"], filters: [{ key: "office", values: ["architect"] }] },
-  { label: "Escola", aliases: ["escola", "colegio"], filters: [{ key: "amenity", values: ["school", "kindergarten"] }] },
-  { label: "Curso de idiomas", aliases: ["idiomas", "curso de ingles", "ingles", "escola de idiomas"], filters: [{ key: "amenity", values: ["language_school"] }] },
-  { label: "Floricultura", aliases: ["floricultura", "flores"], filters: [{ key: "shop", values: ["florist"] }] },
-  { label: "Papelaria", aliases: ["papelaria"], filters: [{ key: "shop", values: ["stationery"] }] },
-  { label: "Gráfica", aliases: ["grafica", "copiadora", "impressao"], filters: [{ key: "shop", values: ["copyshop"] }, { key: "craft", values: ["printer"] }] },
-  { label: "Loja de roupas", aliases: ["roupas", "loja de roupas", "moda", "boutique"], filters: [{ key: "shop", values: ["clothes", "boutique"] }] },
-  { label: "Calçados", aliases: ["calcados", "sapataria", "sapatos"], filters: [{ key: "shop", values: ["shoes"] }] },
-  { label: "Joalheria", aliases: ["joalheria", "joias", "relojoaria"], filters: [{ key: "shop", values: ["jewelry", "watches"] }] },
-  { label: "Móveis", aliases: ["moveis", "loja de moveis", "decoracao"], filters: [{ key: "shop", values: ["furniture", "interior_decoration"] }] },
-  { label: "Material de construção", aliases: ["material de construcao", "construcao", "ferragens", "ferragem"], filters: [{ key: "shop", values: ["hardware", "doityourself", "trade"] }] },
-  { label: "Marcenaria", aliases: ["marcenaria", "marceneiro"], filters: [{ key: "craft", values: ["carpenter", "joiner"] }] },
-  { label: "Eletricista", aliases: ["eletricista"], filters: [{ key: "craft", values: ["electrician"] }] },
-  { label: "Encanador", aliases: ["encanador", "hidraulica"], filters: [{ key: "craft", values: ["plumber"] }] },
-  { label: "Lavanderia", aliases: ["lavanderia"], filters: [{ key: "shop", values: ["laundry", "dry_cleaning"] }] },
-  { label: "Estúdio de tatuagem", aliases: ["tatuagem", "tattoo", "piercing"], filters: [{ key: "shop", values: ["tattoo"] }] },
-  { label: "Loja de celulares", aliases: ["celular", "celulares", "assistencia tecnica"], filters: [{ key: "shop", values: ["mobile_phone", "electronics", "computer"] }] },
-]
-
 /** Chaves que identificam um estabelecimento comercial ou de serviço no OSM. */
 const BUSINESS_KEYS = ["shop", "amenity", "craft", "office", "healthcare", "tourism", "leisure"] as const
-
-export function normalizeTerm(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-}
-
-/** Nichos do catálogo citados no termo digitado (comparação por palavras inteiras, sem acentos). */
-export function matchNiches(keyword: string): NicheEntry[] {
-  const term = ` ${normalizeTerm(keyword)} `
-  return NICHE_CATALOG.filter((entry) => entry.aliases.some((alias) => term.includes(` ${alias} `)))
-}
 
 // --- Construção segura da consulta ---------------------------------------------------
 
@@ -156,6 +72,18 @@ function safeTagToken(value: string): string {
 export type SearchArea =
   | { kind: "around"; latitude: number; longitude: number; radiusMeters: number }
   | { kind: "bbox"; south: number; west: number; north: number; east: number }
+  /** Limite administrativo do OSM: município pelo código IBGE ou estado pelo ISO 3166-2. */
+  | { kind: "admin"; tag: "IBGE:GEOCODIGO" | "ISO3166-2"; value: string }
+
+/** Município (código IBGE de 7 dígitos) ou estado (sigla da UF) escolhido no autocomplete. */
+export type AdminRegion = { kind: "city"; ibge: number; name: string; uf: string } | { kind: "state"; uf: string; name: string }
+
+export function adminArea(region: AdminRegion): Extract<SearchArea, { kind: "admin" }> {
+  if (!/^[A-Z]{2}$/.test(region.uf)) throw new OsmError("invalid_request", "UF inválida")
+  if (region.kind === "state") return { kind: "admin", tag: "ISO3166-2", value: `BR-${region.uf}` }
+  if (!Number.isInteger(region.ibge) || region.ibge < 1_000_000 || region.ibge > 9_999_999) throw new OsmError("invalid_request", "Código IBGE inválido")
+  return { kind: "admin", tag: "IBGE:GEOCODIGO", value: String(region.ibge) }
+}
 
 function coord(n: number): string {
   if (!Number.isFinite(n)) throw new Error("coordenada inválida")
@@ -163,6 +91,7 @@ function coord(n: number): string {
 }
 
 export function areaFilter(area: SearchArea): string {
+  if (area.kind === "admin") return "(area.r)"
   if (area.kind === "around") {
     const radius = Math.round(Math.min(Math.max(area.radiusMeters, 100), MAX_RADIUS_METERS))
     return `(around:${radius},${coord(area.latitude)},${coord(area.longitude)})`
@@ -179,9 +108,19 @@ export function areaFilter(area: SearchArea): string {
  */
 export function buildOverpassQuery(keyword: string, area: SearchArea): string {
   const where = areaFilter(area)
-  const header = `[out:json][timeout:25][maxsize:33554432];`
+  let header = `[out:json][timeout:25][maxsize:33554432];`
+  if (area.kind === "admin") {
+    if (!/^(\d{7}|BR-[A-Z]{2})$/.test(area.value)) throw new OsmError("invalid_request", "Região inválida")
+    const timeout = area.tag === "ISO3166-2" ? 90 : 40
+    // O ".r out ids" devolve a própria área: sem ela, o limite não existe no OSM.
+    header = `[out:json][timeout:${timeout}][maxsize:67108864];area["boundary"="administrative"]["${area.tag}"="${area.value}"]->.r;.r out ids;`
+  }
   const footer = `out center tags qt ${OVERPASS_FETCH_LIMIT};`
   const niches = matchNiches(keyword)
+
+  if (niches.length === 0 && area.kind === "admin" && area.tag === "ISO3166-2") {
+    throw new OsmError("niche_required", "Busca no estado inteiro exige um nicho do catálogo.")
+  }
 
   if (niches.length > 0) {
     const statements: string[] = []
@@ -237,6 +176,7 @@ export type OsmErrorCode =
   | "invalid_request"
   | "region_not_found"
   | "region_too_large"
+  | "niche_required"
   | "rate_limited"
   | "timeout"
   | "unavailable"
@@ -390,6 +330,7 @@ export function parseOverpassResponse(
   const places: OsmCandidate[] = []
   let discarded = 0
   for (const raw of json.elements) {
+    if (isRecord(raw) && raw.type === "area") continue
     const parsed = parseElement(raw, options.region)
     if (!parsed) {
       discarded += 1
@@ -459,6 +400,8 @@ export interface OsmSearchParams {
   region?: string | undefined
   center?: { latitude: number; longitude: number } | undefined
   radiusMeters?: number | undefined
+  /** Cidade ou estado escolhido no autocomplete; tem prioridade sobre `region`. */
+  admin?: AdminRegion | undefined
 }
 
 export interface OsmClient {
@@ -489,13 +432,13 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
   let nominatimQueue: Promise<unknown> = Promise.resolve()
   let lastNominatim = Number.NEGATIVE_INFINITY
 
-  async function request(url: string, init: RequestInit, service: string): Promise<unknown> {
+  async function request(url: string, init: RequestInit, service: string, requestTimeoutMs = timeoutMs): Promise<unknown> {
     let response: Response
     try {
       response = await doFetch(url, {
         ...init,
         headers: { "User-Agent": options.userAgent, Accept: "application/json", ...(init.headers ?? {}) },
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(requestTimeoutMs),
         redirect: "error",
       })
     } catch (error) {
@@ -543,52 +486,72 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
     return value
   }
 
+  async function runOverpass(query: string, requestTimeoutMs: number): Promise<unknown> {
+    const body = new URLSearchParams({ data: query }).toString()
+    let lastError: OsmError | null = null
+    for (const url of overpassUrls) {
+      try {
+        const json = await request(
+          url,
+          { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body },
+          "Overpass",
+          requestTimeoutMs,
+        )
+        if (isRecord(json) && typeof json.remark === "string" && /timed out|out of memory/i.test(json.remark)) {
+          throw new OsmError("timeout", "A busca demorou demais")
+        }
+        if (!isRecord(json) || !Array.isArray(json.elements)) throw new OsmError("invalid_response", "Resposta inesperada do Overpass")
+        return json
+      } catch (error) {
+        // Instância sobrecarregada ou fora do ar: tenta a próxima. Erros da consulta não.
+        if (error instanceof OsmError && (error.code === "invalid_request" || error.code === "invalid_response")) throw error
+        lastError = error instanceof OsmError ? error : new OsmError("unavailable", "Overpass indisponível")
+      }
+    }
+    throw lastError ?? new OsmError("unavailable", "Overpass indisponível")
+  }
+
+  async function searchByText(keyword: string, regionText: string): Promise<OsmSearchResult> {
+    const found = await geocode(regionText)
+    if (!found) throw new OsmError("region_not_found", "Região não encontrada")
+    const { bbox } = found
+    if (bbox.north - bbox.south > MAX_REGION_SPAN_DEGREES || bbox.east - bbox.west > MAX_REGION_SPAN_DEGREES) {
+      throw new OsmError("region_too_large", "Região muito ampla")
+    }
+    const center = { latitude: found.latitude, longitude: found.longitude }
+    const json = await runOverpass(buildOverpassQuery(keyword, { kind: "bbox", ...bbox }), timeoutMs)
+    return { ...parseOverpassResponse(json, { center, region: { city: found.city, state: found.state } }), regionLabel: found.label }
+  }
+
   return {
     geocode,
     async search(params) {
-      let area: SearchArea
       let center: { latitude: number; longitude: number } | undefined
-      let regionCtx: RegionContext = { city: null, state: null }
-      let regionLabel: string | null = null
-
       if (params.center) {
         center = params.center
-        area = { kind: "around", ...params.center, radiusMeters: params.radiusMeters ?? 5_000 }
-      } else if (params.region?.trim()) {
-        const found = await geocode(params.region.trim())
-        if (!found) throw new OsmError("region_not_found", "Região não encontrada")
-        const { bbox } = found
-        if (bbox.north - bbox.south > MAX_REGION_SPAN_DEGREES || bbox.east - bbox.west > MAX_REGION_SPAN_DEGREES) {
-          throw new OsmError("region_too_large", "Região muito ampla")
-        }
-        area = { kind: "bbox", ...bbox }
-        center = { latitude: found.latitude, longitude: found.longitude }
-        regionCtx = { city: found.city, state: found.state }
-        regionLabel = found.label
-      } else {
-        throw new OsmError("invalid_request", "Informe a região ou o centro da busca")
+        const area: SearchArea = { kind: "around", ...params.center, radiusMeters: params.radiusMeters ?? 5_000 }
+        return { ...parseOverpassResponse(await runOverpass(buildOverpassQuery(params.keyword, area), timeoutMs), { center }), regionLabel: null }
       }
 
-      const body = new URLSearchParams({ data: buildOverpassQuery(params.keyword, area) }).toString()
-      let lastError: OsmError | null = null
-      for (const url of overpassUrls) {
-        try {
-          const json = await request(
-            url,
-            { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body },
-            "Overpass",
-          )
-          if (isRecord(json) && typeof json.remark === "string" && /timed out|out of memory/i.test(json.remark)) {
-            throw new OsmError("timeout", "A busca demorou demais")
-          }
-          return { ...parseOverpassResponse(json, { center, region: regionCtx }), regionLabel }
-        } catch (error) {
-          // Instância sobrecarregada ou fora do ar: tenta a próxima. Erros da consulta não.
-          if (error instanceof OsmError && (error.code === "invalid_request" || error.code === "invalid_response")) throw error
-          lastError = error instanceof OsmError ? error : new OsmError("unavailable", "Overpass indisponível")
+      if (params.admin) {
+        const admin = params.admin
+        const isState = admin.kind === "state"
+        const query = buildOverpassQuery(params.keyword, adminArea(admin))
+        // Estado inteiro: o Overpass pode levar mais de um minuto.
+        const json = await runOverpass(query, isState ? Math.max(timeoutMs, 100_000) : Math.max(timeoutMs, 50_000))
+        const areaFound = isRecord(json) && Array.isArray(json.elements) && json.elements.some((e) => isRecord(e) && e.type === "area")
+        if (areaFound) {
+          const region: RegionContext = isState ? { city: null, state: admin.uf } : { city: admin.name, state: admin.uf }
+          const regionLabel = isState ? `${admin.name} (estado)` : `${admin.name} - ${admin.uf}`
+          return { ...parseOverpassResponse(json, { region }), regionLabel }
         }
+        if (isState) throw new OsmError("region_not_found", "Estado não encontrado no OpenStreetMap")
+        // Município sem o código IBGE no OSM: cai para a geocodificação pelo nome.
+        return searchByText(params.keyword, `${admin.name}, ${admin.uf}`)
       }
-      throw lastError ?? new OsmError("unavailable", "Overpass indisponível")
+
+      if (params.region?.trim()) return searchByText(params.keyword, params.region.trim())
+      throw new OsmError("invalid_request", "Informe a região ou o centro da busca")
     },
   }
 }
