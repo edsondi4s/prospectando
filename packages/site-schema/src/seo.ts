@@ -1,4 +1,5 @@
 import { paletteContrastIssues } from "./color"
+import { lintCopy, type CopyLintIssue } from "./copy-lint"
 import type { SiteDocument } from "./document"
 import { walk, type SiteNode } from "./node"
 
@@ -47,6 +48,12 @@ export function auditSiteDocument(doc: SiteDocument): AuditResult {
     const headings: { level: number; id: string }[] = []
     walk(page.root, (n: SiteNode) => {
       if (n.type === "heading") headings.push({ level: n.props.level, id: n.id })
+      // Escrita (avisos): caixa alta, rótulos de ação vagos e enfeites de template.
+      const copy = (text: string, role: "heading" | "action") =>
+        lintCopy(text, role).forEach((c: CopyLintIssue) => issues.push({ rule: c.rule, severity: "warning", page: at, nodeId: n.id, message: c.message }))
+      if (n.type === "heading") copy(n.props.text, "heading")
+      if (n.type === "button") copy(n.props.label, "action")
+      if (n.type === "header" && n.props.cta) copy(n.props.cta.label, "action")
       if (n.type === "image" && n.props.alt.length === 0) {
         issues.push({ rule: "a11y.image_alt", severity: "error", page: at, nodeId: n.id, message: "Imagem sem texto alternativo." })
       }

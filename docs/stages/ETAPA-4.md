@@ -36,7 +36,7 @@ Escopo: `packages/ai` (provedor, prompts versionados, custo), `packages/site-sch
 
 O orçamento mensal da organização é verificado antes de cada chamada ao LLM; o cancelamento é detectado a cada checkpoint e pelo heartbeat (aborta a chamada em andamento).
 
-**Prompts**: `packages/ai/src/prompts/<etapa>/v1.ts`. Regras comuns (dados delimitados como dados, veracidade, sem números/depoimentos inventados, sem citar IA) fazem parte do texto versionado. `prompt_hash` = sha256(system + template + JSON Schema).
+**Prompts**: `packages/ai/src/prompts/<etapa>/v<N>.ts` (versões ativas em `prompts/index.ts`; `visual_identity`, `page_structure` e `copywriting` estão na v2, com as diretrizes de `prompts/design.ts` e verificações que disparam reparo). Regras comuns (dados delimitados como dados, veracidade, sem números/depoimentos inventados, sem citar IA) fazem parte do texto versionado. `prompt_hash` = sha256(system + template + JSON Schema).
 
 **Custo**: tabela em `packages/ai/src/pricing.ts` (USD por MTok; modelo desconhecido usa o maior preço conhecido). Cada chamada grava `ai_generations` + `usage_records` (`ai.llm_call`) e soma em `generation_jobs.cost_micros`.
 

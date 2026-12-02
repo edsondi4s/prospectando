@@ -2,13 +2,13 @@ import { createHash } from "node:crypto"
 import { z } from "zod"
 import type { LlmStep, PipelineState } from "../steps"
 import { analyzeLeadV1 } from "./analyze_lead/v1"
-import { copywritingV1 } from "./copywriting/v1"
-import { pageStructureV1 } from "./page_structure/v1"
+import { copywritingV2 } from "./copywriting/v2"
+import { pageStructureV2 } from "./page_structure/v2"
 import { positioningV1 } from "./positioning/v1"
 import { segmentV1 } from "./segment/v1"
 import { renderTemplate, type PromptDefinition } from "./shared"
 import { sitePlanV1 } from "./site_plan/v1"
-import { visualIdentityV1 } from "./visual_identity/v1"
+import { visualIdentityV2 } from "./visual_identity/v2"
 
 export { BASE_RULES, dataBlock, renderTemplate, type PromptDefinition } from "./shared"
 
@@ -18,9 +18,9 @@ export const ACTIVE_PROMPTS: { [S in LlmStep]: PromptDefinition<S> } = {
   segment: segmentV1,
   positioning: positioningV1,
   site_plan: sitePlanV1,
-  page_structure: pageStructureV1,
-  copywriting: copywritingV1,
-  visual_identity: visualIdentityV1,
+  page_structure: pageStructureV2,
+  copywriting: copywritingV2,
+  visual_identity: visualIdentityV2,
 }
 
 const hashCache = new WeakMap<object, string>()

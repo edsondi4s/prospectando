@@ -155,3 +155,18 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 - O log de erro passa a trazer cada tentativa: instância, código, status HTTP e tempo.
 - Verificado: 45 testes em `core`, com disparo paralelo (relógio simulado) e registro das tentativas.
 - Não verificado aqui: o Overpass real, que está bloqueado neste ambiente.
+
+## Geração de sites: diretrizes de design e escrita (2026-12-02)
+- Os princípios das skills de design (direção de arte, tipografia e escrita para interfaces) foram incorporados ao gerador, reescritos com palavras próprias em `packages/ai/src/prompts/design.ts`.
+- Novos prompts v2, já ativos:
+  - `visual_identity`: conceito tirado do negócio, revisão contra padrões genéricos e sugestão de fontes por segmento.
+  - `page_structure`: hero com o que é mais característico do negócio, home com 3 a 7 seções e sem seções redundantes.
+  - `copywriting`: botões que dizem o que acontece, caixa normal e sem enfeites de template.
+  - As versões v1 continuam no repositório. O `prompt_hash` registra qual versão gerou cada site.
+- Verificações automáticas com reparo (até 2 tentativas):
+  - fontes diferentes da mesma categoria;
+  - creme com terracota ou fundo quase preto com neon, a menos que as instruções do usuário peçam;
+  - botões vagos ("Saiba mais", "Enviar"), títulos em caixa alta, setas, ponto médio e rótulos "palavra — fragmento".
+- A auditoria do site (`site-schema`) passa a mostrar avisos de escrita (`copy.*`) em títulos e botões.
+- Verificado: testes de `site-schema` (12) e de `ai` (21), typecheck e lint.
+- Não verificado aqui: a geração real com o Claude. Rode `pnpm worker:diagnose --gerar-teste` para comparar.
