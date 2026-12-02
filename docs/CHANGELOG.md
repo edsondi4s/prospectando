@@ -50,6 +50,8 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 **Bug corrigido (encontrado pelo e2e completo)**
 - O cliente Redis do rate limiting usava `enableOfflineQueue: false`: comandos emitidos antes de a conexão concluir falhavam e, por ser fail-closed, **as primeiras requisições após cada cold start eram bloqueadas** com "Muitas tentativas" (ex.: cadastro). Agora usa fila offline com `connectTimeout` 2 s e `commandTimeout` 1 s, mantendo falha rápida se o Redis estiver fora. Teste de integração com Redis real (`rate-limit.redis.test.ts`, serviço Redis no job `quality`) e teste de falha rápida sem Redis.
 
+- `pipeline_cards` sem restrição única em `(organization_id, lead_id)`: o PostgREST tratava o embedding do cartão como lista, e a página do lead não exibia o estágio. Corrigido na migration `20261203000300` (+1 teste pgTAP, 87 no total).
+
 **Pendências**
 - Verificar a prospecção com chave real do Google (busca, paginação, importação) e o mapa com chave de navegador + Map ID.
 - UI de múltiplos contatos (`lead_contacts`); notificações de lembretes (Etapa 4).

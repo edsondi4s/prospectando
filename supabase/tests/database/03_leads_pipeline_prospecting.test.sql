@@ -1,7 +1,7 @@
 -- Leads, kanban, importação, quota e métricas: isolamento multi-tenant e RBAC.
 begin;
 \ir _helpers.psql
-select plan(37);
+select plan(38);
 
 create temp table ids (k text primary key, v uuid) on commit drop;
 grant all on ids to authenticated;
@@ -21,6 +21,15 @@ select tests.clear_authentication();
 insert into public.organization_members (organization_id, user_id, role) values
   ((select v from ids where k = 'org_a'), (select v from ids where k = 'sales'), 'sales'),
   ((select v from ids where k = 'org_a'), (select v from ids where k = 'dev'), 'developer');
+
+select ok(exists(
+  select 1 from pg_constraint
+   where conrelid = 'public.pipeline_cards'::regclass and contype = 'u'
+     and conkey = array[
+       (select attnum from pg_attribute where attrelid = 'public.pipeline_cards'::regclass and attname = 'organization_id'),
+       (select attnum from pg_attribute where attrelid = 'public.pipeline_cards'::regclass and attname = 'lead_id')
+     ]::int2[]),
+  'cartão é 1:1 com o lead pela FK composta (embedding do PostgREST)');
 
 select is((select count(*)::int from public.pipeline_stages where organization_id = (select v from ids where k = 'org_a')), 10,
   'nova organização recebe os 10 estágios padrão');
