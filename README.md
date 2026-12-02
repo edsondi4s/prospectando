@@ -4,7 +4,7 @@ Plataforma SaaS multi-tenant de prospecção inteligente (Google Places) e gera�
 
 ## Status
 
-**Etapa 3 — Módulos operacionais: implementada.** Sobre a fundação (auth completa, MFA, organizações multi-tenant com RLS, convites, RBAC, auditoria): central de leads, página do lead (notas, tags, lembretes, histórico, score), kanban com arrastar e soltar acessível, prospecção via Google Places (quota, deduplicação, importação; mapa opcional) e dashboard com dados reais. Próxima: Etapa 4 (geração de websites com IA). Detalhes em [docs/stages/ETAPA-3.md](docs/stages/ETAPA-3.md).
+**Etapa 4 — IA: implementada.** Geração de protótipos de sites a partir dos leads: pipeline de 10 etapas no worker (`apps/worker`, BullMQ) com Claude, prompts versionados, custo e orçamento por organização, retomada por checkpoint, progresso em tempo real e versões. Etapas anteriores: fundação (auth, MFA, multi-tenant com RLS, RBAC, auditoria), leads, kanban, prospecção via Google Places e dashboard. Próxima: Etapa 5 (editor visual). Detalhes em [docs/stages/ETAPA-4.md](docs/stages/ETAPA-4.md) e [docs/stages/ETAPA-3.md](docs/stages/ETAPA-3.md).
 
 ```bash
 pnpm install

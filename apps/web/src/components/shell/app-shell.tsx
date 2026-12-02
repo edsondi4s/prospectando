@@ -3,7 +3,7 @@
 import { can, type OrgRole } from "@leadstudio/security"
 import { Button } from "@leadstudio/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@leadstudio/ui/dialog"
-import { Columns3, LayoutDashboard, Menu, Radar, ScrollText, Settings, Users, UsersRound } from "lucide-react"
+import { Columns3, LayoutDashboard, LayoutTemplate, Menu, Radar, ScrollText, Settings, Users, UsersRound } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 import { LogoMark } from "../logo"
@@ -43,6 +43,9 @@ function SidebarContent({ current, organizations, user, onNavigate }: Omit<Shell
             </NavLink>
             <NavLink href={`${base}/pipeline`} icon={<Columns3 />} onNavigate={onNavigate}>
               Pipeline
+            </NavLink>
+            <NavLink href={`${base}/prototypes`} icon={<LayoutTemplate />} onNavigate={onNavigate}>
+              Protótipos
             </NavLink>
           </div>
           <div className="grid gap-0.5">

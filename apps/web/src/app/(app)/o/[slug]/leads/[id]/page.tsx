@@ -7,6 +7,8 @@ import { ArrowLeft, ExternalLink, Globe, MapPin, Phone, Star } from "lucide-reac
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { GenerationPanel } from "@/components/generation/generation-panel"
+import { toJobView } from "@/components/generation/job-view"
 import { ScoreBadge } from "@/components/leads/lead-badges"
 import {
   DeleteLeadButton,
@@ -22,6 +24,7 @@ import {
   TagEditor,
 } from "@/components/leads/lead-widgets"
 import { requireOrg } from "@/lib/auth"
+import { generatorAvailable, getGeneratorStatus } from "@/lib/generation"
 import { getMembers, getStages, getTags, SOURCE_LABELS } from "@/lib/leads"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
@@ -67,6 +70,12 @@ function activityText(type: string, payload: unknown): string {
       return "excluiu o lead"
     case "restored":
       return "restaurou o lead"
+    case "generation_requested":
+      return "solicitou a geração de um site"
+    case "generation_succeeded":
+      return "concluiu a geração do site"
+    case "generation_failed":
+      return "teve a geração do site interrompida por erro"
     default:
       return type
   }
@@ -86,7 +95,7 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
     .maybeSingle()
   if (!lead) notFound()
 
-  const [stages, members, tags, notes, activities, reminders] = await Promise.all([
+  const [stages, members, tags, notes, activities, reminders, latestJob, budget, generator] = await Promise.all([
     getStages(ctx.org.id),
     getMembers(ctx.org.id),
     getTags(ctx.org.id),
@@ -112,7 +121,18 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
       .order("done_at", { ascending: true, nullsFirst: true })
       .order("remind_at", { ascending: true })
       .limit(50),
+    supabase
+      .from("generation_jobs")
+      .select("id, status, steps, error_message, prototype_id, cost_micros, created_at")
+      .eq("organization_id", ctx.org.id)
+      .eq("lead_id", id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase.rpc("ai_budget_status", { p_org: ctx.org.id }),
+    getGeneratorStatus(),
   ])
+  const budgetRow = budget.data?.[0]
 
   const canWrite = can(ctx.role, "leads.write")
   const canAssign = can(ctx.role, "leads.assign")
@@ -278,6 +298,25 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
 
           <Card>
             <CardHeader>
+              <CardTitle>Site</CardTitle>
+              <CardDescription>Protótipo gerado com IA a partir dos dados do lead.</CardDescription>
+            </CardHeader>
+            <CardContent className="pt-5">
+              <GenerationPanel
+                orgId={ctx.org.id}
+                slug={ctx.org.slug}
+                leadId={lead.id}
+                job={latestJob.data ? toJobView(latestJob.data) : null}
+                canRequest={can(ctx.role, "generation.request")}
+                generatorAvailable={generatorAvailable(generator)}
+                budget={budgetRow ? { usedMicros: Number(budgetRow.used_micros), budgetMicros: Number(budgetRow.budget_micros) } : null}
+                leadDeleted={deleted}
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
               <CardTitle>Contato</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-2.5 pt-5 text-sm">
@@ -385,7 +424,7 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
                   canAssignOthers={canAssign}
                 />
               ) : null}
-              <p className="text-xs text-muted-foreground">Lembretes aparecem aqui e no painel; notificações ativas chegam com os workers da Etapa 4.</p>
+              <p className="text-xs text-muted-foreground">Lembretes aparecem aqui e no painel.</p>
             </CardContent>
           </Card>
         </aside>

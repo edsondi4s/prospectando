@@ -1,0 +1,35 @@
+{
+  "name": "@leadstudio/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env.local src/main.ts",
+    "build": "node build.mjs",
+    "start": "node dist/main.js",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.10.0",
+    "@leadstudio/ai": "workspace:*",
+    "@leadstudio/observability": "workspace:*",
+    "@leadstudio/queue": "workspace:*",
+    "@leadstudio/site-schema": "workspace:*",
+    "@supabase/supabase-js": "2.120.0",
+    "bullmq": "6.7.8",
+    "ioredis": "5.11.1",
+    "pino": "10.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@leadstudio/config": "workspace:*",
+    "@types/node": "22.20.7",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

@@ -93,7 +93,7 @@ export default async function DashboardPage({
   const closed = m.totals.won + m.totals.lost
   const firstName = profile?.full_name?.split(" ")[0]
   const isAdmin = ctx.role === "admin"
-  const pending = isAdmin ? integrationStatuses().filter((i) => i.state === "not_configured") : []
+  const pending = isAdmin ? (await integrationStatuses()).filter((i) => i.state === "not_configured") : []
 
   return (
     <div className="grid gap-6">

@@ -1,0 +1,29 @@
+{
+  "name": "@leadstudio/ai",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./anthropic": "./src/providers/anthropic.ts",
+    "./steps": "./src/steps.ts",
+    "./errors": "./src/errors.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.10.0",
+    "@leadstudio/site-schema": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@leadstudio/config": "workspace:*",
+    "@types/node": "22.20.7",
+    "eslint": "9.39.5",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

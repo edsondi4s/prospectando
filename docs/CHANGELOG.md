@@ -60,3 +60,16 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 **Pendências**
 - Verificar a prospecção com chave real do Google (busca, paginação, importação) e o mapa com chave de navegador + Map ID.
 - UI de múltiplos contatos (`lead_contacts`); notificações de lembretes (Etapa 4).
+
+## Etapa 4 — IA (2026-12-02)
+**Implementado**: ver [stages/ETAPA-4.md](stages/ETAPA-4.md) — `packages/site-schema` (SiteDocument v1, catálogo fechado, contraste, auditoria SEO/a11y), `packages/ai` (interface de provedor, adaptador Anthropic com saída estruturada, esforço por etapa e fallback de recusa no servidor, prompts versionados com hash, custo por chamada, reparo), `packages/queue` (BullMQ + heartbeat), `apps/worker` (pipeline de 10 etapas com checkpoints, retomada, heartbeat, reconciliador), web (gerar site, progresso em tempo real, cancelar/tentar novamente, orçamento, lista e detalhe de protótipos com versões).
+
+**Banco**: migration `20261204000100_ai_generation.sql` (+51 testes pgTAP, 138 no total). Aplicada ao `leadstudio-dev` (versão alinhada; `generation_jobs` no Realtime). Advisors: nenhuma RPC `worker_*` executável por `authenticated`/`anon`; avisos restantes iguais aos da Etapa 3 (RPCs de usuário com validação interna; INFOs de índices).
+
+**Bug corrigido**: excluir um usuário era bloqueado pelos triggers de imutabilidade (`created_by`/`author_id`) e append-only (`actor_id`/`user_id`) que impediam o `on delete set null`. Agora a autoria é anonimizada e qualquer outra alteração segue proibida (coberto por pgTAP).
+
+**Verificado localmente**: lint/typecheck/test em 10 pacotes; build de produção do web e do worker; worker executado (heartbeat, reconciliador, encerramento). Provedor falso apenas nos testes.
+
+**Não verificado**: geração real (requer `ANTHROPIC_API_KEY` no worker); e2e completo roda no CI.
+
+**Dependências da Etapa 5**: worker implantado com a chave da Anthropic e a chave secreta do Supabase; geração real validada.

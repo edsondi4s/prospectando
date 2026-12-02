@@ -1,6 +1,7 @@
 import "server-only"
 
 import { mapsConfig, serverEnv } from "./env"
+import { getGeneratorStatus } from "./generation"
 
 export type IntegrationState = "configured" | "not_configured" | "planned"
 
@@ -16,8 +17,10 @@ export interface IntegrationStatus {
  * Estado real das integrações externas, derivado da configuração do servidor.
  * Nenhum valor secreto é exposto — apenas se está configurado.
  */
-export function integrationStatuses(): IntegrationStatus[] {
+export async function integrationStatuses(): Promise<IntegrationStatus[]> {
   const env = serverEnv()
+  // A chave do LLM fica só no worker: o estado vem do heartbeat que ele publica.
+  const generator = await getGeneratorStatus()
   return [
     { id: "supabase", name: "Supabase", purpose: "Banco de dados, autenticação e armazenamento", state: "configured" },
     {
@@ -44,7 +47,12 @@ export function integrationStatuses(): IntegrationStatus[] {
       purpose: "Mapa da prospecção (opcional)",
       state: mapsConfig() ? "configured" : "not_configured",
     },
-    { id: "llm", name: "Provedor de IA", purpose: "Geração de websites", state: "planned", stage: "Etapa 4" },
+    {
+      id: "llm",
+      name: "Worker de IA",
+      purpose: "Geração de websites (worker com provedor de IA configurado)",
+      state: generator.online && generator.ai ? "configured" : "not_configured",
+    },
     { id: "hosting", name: "Domínios e publicação", purpose: "Sites publicados e SSL", state: "planned", stage: "Etapa 6" },
   ]
 }

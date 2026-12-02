@@ -8,7 +8,7 @@
 | Produção | projeto `leadstudio-prod` (PITR ativo) | Vercel (Production) | Promoção manual com aprovação |
 
 ## 1. Supabase (por ambiente)
-> `leadstudio-dev` (ref `mvoqoacakzmvldzhoknc`, us-east-1) já está com todas as migrations aplicadas. Faltam os passos 2–7 no painel.
+> `leadstudio-dev` (ref `mvoqoacakzmvldzhoknc`, us-east-1) já está com todas as migrations aplicadas (incluindo a da Etapa 4). Faltam os passos 2–7 no painel.
 
 1. Aplicar migrations: `supabase link --project-ref <ref>` e `supabase db push`.
 2. **Authentication → Providers → Email**: confirmação de e-mail ativa; senha mínima 12 com letras maiúsculas/minúsculas e dígitos; *Secure password change* ativo; proteção contra senhas vazadas ativa (plano Pro).
@@ -25,6 +25,12 @@
 - **Google Places (prospecção)**: no Google Cloud, ative *Places API (New)*, crie uma chave **de servidor** restrita a essa API e defina `GOOGLE_PLACES_API_KEY`. Ajuste `PLACES_COST_MICROS_PER_REQUEST` ao SKU contratado (os campos telefone/website usam o SKU *Enterprise* do Text Search). Quota por organização: `organizations.prospecting_monthly_limit` (padrão 300; alterar via SQL/service role).
 - **Mapa (opcional)**: ative *Maps JavaScript API*, crie uma chave **de navegador** restrita por HTTP referrer ao domínio do painel e um *Map ID* (Map Management); defina `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` e `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID`. A CSP libera as origens do Google somente na rota de prospecção.
 - Domínio do painel separado do domínio dos sites publicados (ADR-007/008).
+
+## 2.1 Worker de IA (Railway ou similar, processo Node contínuo)
+- Build: `pnpm install --frozen-lockfile && pnpm --filter @leadstudio/worker build`; start: `pnpm --filter @leadstudio/worker start` (Node 22).
+- Variáveis (ver `apps/worker/.env.example`): `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (chave secreta — **nunca** no app web), `REDIS_URL` (o mesmo do app web), `ANTHROPIC_API_KEY`, opcionais `ANTHROPIC_MODEL`, `WORKER_CONCURRENCY`.
+- `SIGTERM` aguarda os jobs ativos; jobs interrompidos são retomados pelo reconciliador a partir do último checkpoint.
+- Orçamento mensal de IA por organização: `organizations.ai_monthly_budget_micros` (padrão US$ 20; alterar via SQL/service role).
 
 ## 3. CI (GitHub Actions — `.github/workflows/ci.yml`)
 - `quality`: lint, typecheck, testes unitários, build e e2e públicos.

@@ -1,0 +1,58 @@
+import { GENERATION_STEPS, type GenerationStep } from "@leadstudio/ai/steps"
+import type { GenerationStatusEnum } from "@leadstudio/db"
+
+/** Visão serializável de um generation_job para a interface (sem as saídas das etapas). */
+export interface JobView {
+  id: string
+  status: GenerationStatusEnum
+  completedSteps: GenerationStep[]
+  errorMessage: string | null
+  prototypeId: string | null
+  costMicros: number
+  createdAt: string
+}
+
+export interface JobRowLike {
+  id: string
+  status: GenerationStatusEnum
+  steps: unknown
+  error_message: string | null
+  prototype_id: string | null
+  cost_micros: number
+  created_at: string
+}
+
+export function toJobView(row: JobRowLike): JobView {
+  const steps = typeof row.steps === "object" && row.steps !== null ? Object.keys(row.steps) : []
+  return {
+    id: row.id,
+    status: row.status,
+    completedSteps: GENERATION_STEPS.filter((s) => steps.includes(s) || (s === "persist" && row.status === "succeeded")),
+    errorMessage: row.error_message,
+    prototypeId: row.prototype_id,
+    costMicros: Number(row.cost_micros),
+    createdAt: row.created_at,
+  }
+}
+
+export const STATUS_LABELS: Record<GenerationStatusEnum, string> = {
+  queued: "Na fila",
+  running: "Gerando",
+  succeeded: "Concluída",
+  failed: "Falhou",
+  canceled: "Cancelada",
+}
+
+export const STATUS_TONES: Record<GenerationStatusEnum, "neutral" | "primary" | "success" | "danger" | "warning"> = {
+  queued: "neutral",
+  running: "primary",
+  succeeded: "success",
+  failed: "danger",
+  canceled: "warning",
+}
+
+export const isActive = (status: GenerationStatusEnum) => status === "queued" || status === "running"
+
+export function formatUsd(micros: number): string {
+  return (micros / 1_000_000).toLocaleString("pt-BR", { style: "currency", currency: "USD", minimumFractionDigits: 2 })
+}

@@ -16,8 +16,16 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  transpilePackages: ["@leadstudio/ui", "@leadstudio/security", "@leadstudio/db", "@leadstudio/observability"],
-  serverExternalPackages: ["pino", "ioredis"],
+  transpilePackages: [
+    "@leadstudio/ui",
+    "@leadstudio/security",
+    "@leadstudio/db",
+    "@leadstudio/observability",
+    "@leadstudio/ai",
+    "@leadstudio/queue",
+    "@leadstudio/site-schema",
+  ],
+  serverExternalPackages: ["pino", "ioredis", "bullmq"],
   experimental: {
     serverActions: { bodySizeLimit: "1mb" },
   },

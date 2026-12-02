@@ -1,0 +1,31 @@
+import { z } from "zod"
+
+const optional = <T extends z.ZodType>(schema: T) => schema.optional().or(z.literal("").transform(() => undefined))
+
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  SUPABASE_URL: z.url(),
+  SUPABASE_SECRET_KEY: z.string().min(20),
+  REDIS_URL: z.string().regex(/^rediss?:\/\//, "REDIS_URL deve começar com redis:// ou rediss://"),
+  ANTHROPIC_API_KEY: optional(z.string().min(20)),
+  ANTHROPIC_MODEL: z.string().regex(/^[a-z0-9.-]{3,80}$/).default("claude-opus-5-5"),
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
+  /** Segundos sem heartbeat para considerar um job órfão. */
+  STALE_AFTER_SECONDS: z.coerce.number().int().min(60).max(3600).default(120),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
+})
+
+export type WorkerEnv = z.infer<typeof schema>
+
+/** Valida o ambiente; lista as variáveis ausentes sem nunca imprimir valores. */
+export function readWorkerEnv(source: Record<string, string | undefined> = process.env): WorkerEnv {
+  const parsed = schema.safeParse({
+    ...source,
+    SUPABASE_URL: source.SUPABASE_URL || source.NEXT_PUBLIC_SUPABASE_URL,
+  })
+  if (!parsed.success) {
+    const fields = [...new Set(parsed.error.issues.map((i) => String(i.path[0])))]
+    throw new Error(`Configuração do worker ausente ou inválida: ${fields.join(", ")}`)
+  }
+  return parsed.data
+}

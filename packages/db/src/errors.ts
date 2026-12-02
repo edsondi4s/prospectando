@@ -23,6 +23,10 @@ export const DB_ERROR_MESSAGES = {
   invalid_metadata: "Dados inválidos.",
   invalid_position: "Posição inválida no quadro. Atualize a página e tente novamente.",
   quota_exceeded: "A quota mensal de prospecção da organização foi atingida.",
+  ai_budget_exceeded: "O orçamento mensal de IA da organização foi atingido.",
+  generation_active: "Já existe uma geração em andamento para este lead.",
+  generation_not_active: "Esta geração não está mais em andamento.",
+  generation_not_retryable: "Só é possível tentar novamente gerações que falharam ou foram canceladas.",
   unknown: "Não foi possível concluir a operação. Tente novamente.",
 } as const
 

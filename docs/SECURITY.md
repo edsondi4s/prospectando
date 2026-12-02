@@ -56,7 +56,8 @@ Implementação: `packages/security/permissions.ts` (fonte única) usada pelo se
 3. Validação pós-geração: URLs só `https`/`tel`/`mailto`, textos com limites de tamanho, sem HTML.
 4. Quotas de tokens e custo por organização verificadas antes do enfileiramento; limites de `max_tokens` por etapa.
 5. Todas as chamadas registradas em `ai_generations` (modelo, versão do prompt, tokens, custo) sem logar segredos.
-6. Assistente de IA do editor retorna **operações** (patches) sobre nós existentes, validadas antes de aplicar — preservando elementos não modificados.
+6. Implementado (Etapa 4): a chave do LLM e a chave secreta do Supabase existem **somente no worker**; o app web só enfileira. RPCs `worker_*` são executáveis apenas por `service_role`. Saídas brutas e custos (`ai_generations`) são visíveis só para admin/gestor. Links gerados passam pelo `hrefSchema` (http/https/mailto/tel, caminhos internos, âncoras); CTAs sem destino real viram "contato". Orientações do usuário (≤ 1000 caracteres) também entram delimitadas como dados.
+7. Assistente de IA do editor retorna **operações** (patches) sobre nós existentes, validadas antes de aplicar — preservando elementos não modificados.
 
 ## 4. Scripts de terceiros
 1. Preferência por integrações tipadas por ID (GA4, GTM, Meta Pixel…) — o snippet é gerado pela plataforma.

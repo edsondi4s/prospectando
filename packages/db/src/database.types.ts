@@ -22,6 +22,8 @@ export type StageKindEnum =
   | "lost"
 export type ContactKindEnum = "phone" | "email" | "whatsapp" | "instagram" | "website" | "other"
 export type ConsentStatusEnum = "unknown" | "granted" | "denied"
+export type GenerationStatusEnum = "queued" | "running" | "succeeded" | "failed" | "canceled"
+export type PrototypeStatusEnum = "generating" | "draft" | "published" | "archived"
 export type TagColor = "neutral" | "primary" | "success" | "warning" | "danger" | "violet"
 
 type Rel<Name extends string, Col extends string, Ref extends string, One extends boolean = false> = {
@@ -226,6 +228,8 @@ export interface Database {
           label: string | null
           is_primary: boolean
           consent_status: ConsentStatusEnum
+      generation_status: GenerationStatusEnum
+      prototype_status: PrototypeStatusEnum
           consent_at: string | null
           created_at: string
         }
@@ -379,6 +383,117 @@ export interface Database {
         Update: never
         Relationships: []
       }
+      generation_jobs: {
+        Row: {
+          id: string
+          organization_id: string
+          lead_id: string
+          prototype_id: string | null
+          kind: "site"
+          status: GenerationStatusEnum
+          current_step: string | null
+          steps: Json
+          input: Json
+          attempts: number
+          cost_micros: number
+          error_code: string | null
+          error_message: string | null
+          idempotency_key: string
+          requested_by: string | null
+          heartbeat_at: string | null
+          started_at: string | null
+          finished_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [
+          Rel<"generation_jobs_organization_id_lead_id_fkey", "lead_id", "leads">,
+          Rel<"generation_jobs_requested_by_fkey", "requested_by", "profiles">,
+        ]
+      }
+      prototypes: {
+        Row: {
+          id: string
+          organization_id: string
+          lead_id: string | null
+          name: string
+          status: PrototypeStatusEnum
+          schema_version: number
+          theme: Json
+          globals: Json
+          draft_revision: number
+          current_version_id: string | null
+          created_by: string | null
+          deleted_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [Rel<"prototypes_organization_id_lead_id_fkey", "lead_id", "leads">]
+      }
+      prototype_pages: {
+        Row: {
+          id: string
+          organization_id: string
+          prototype_id: string
+          path: string
+          title: string
+          position: number
+          content: Json
+          seo: Json
+          revision: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [Rel<"prototype_pages_organization_id_prototype_id_fkey", "prototype_id", "prototypes">]
+      }
+      prototype_versions: {
+        Row: {
+          id: string
+          organization_id: string
+          prototype_id: string
+          number: number
+          snapshot: Json
+          schema_version: number
+          reason: "generation" | "manual" | "autosave" | "publish" | "restore"
+          created_by: string | null
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [Rel<"prototype_versions_organization_id_prototype_id_fkey", "prototype_id", "prototypes">]
+      }
+      ai_generations: {
+        Row: {
+          id: number
+          organization_id: string
+          job_id: string
+          step: string
+          attempt: number
+          provider: string
+          model: string
+          prompt_id: string
+          prompt_version: number
+          prompt_hash: string
+          input_tokens: number
+          output_tokens: number
+          cache_read_tokens: number
+          cost_micros: number
+          latency_ms: number
+          stop_reason: string | null
+          output: Json | null
+          validation_errors: Json | null
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [Rel<"ai_generations_organization_id_job_id_fkey", "job_id", "generation_jobs">]
+      }
     }
     Views: Record<never, never>
     Functions: {
@@ -452,6 +567,16 @@ export interface Database {
         Returns: { place_id: string; lead_id: string; status: "created" | "duplicate" }[]
       }
       dashboard_metrics: { Args: { p_org: string; p_days?: number }; Returns: Json }
+      ai_budget_status: {
+        Args: { p_org: string }
+        Returns: { used_micros: number; budget_micros: number; resets_at: string }[]
+      }
+      request_site_generation: {
+        Args: { p_org: string; p_lead: string; p_input: Json; p_idempotency_key: string }
+        Returns: { job_id: string; status: GenerationStatusEnum; created: boolean }[]
+      }
+      cancel_generation: { Args: { p_job: string }; Returns: undefined }
+      retry_generation: { Args: { p_job: string }; Returns: { job_id: string; status: GenerationStatusEnum }[] }
     }
     Enums: {
       org_role: OrgRoleEnum
@@ -459,6 +584,8 @@ export interface Database {
       stage_kind: StageKindEnum
       contact_kind: ContactKindEnum
       consent_status: ConsentStatusEnum
+      generation_status: GenerationStatusEnum
+      prototype_status: PrototypeStatusEnum
     }
     CompositeTypes: Record<never, never>
   }

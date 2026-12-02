@@ -55,6 +55,8 @@ RPCs: `begin_prospecting_search` (papel + quota com lock por org + registro de u
 | `prototype_scripts` | organization_id, prototype_id, kind (`custom`), placement (`head`,`body_end`), content, allowed_origins text[], enabled, approved_by | Somente perfis Admin/Dev; auditado (ADR-010). |
 | `prototype_integrations` | organization_id, prototype_id, provider (`ga4`,`gtm`,`meta_pixel`,`tiktok_pixel`,`hotjar`,`clarity`…), config jsonb validado por provider | IDs, nunca código. |
 
+> Implementados na migration `20261204000100`: `prototypes`, `prototype_pages`, `prototype_versions`, `generation_jobs`, `ai_generations` (detalhes em [stages/ETAPA-4.md](stages/ETAPA-4.md)). As demais tabelas desta seção chegam nas Etapas 5–6.
+
 ### IA e jobs
 | Tabela | Colunas principais | Observações |
 |---|---|---|

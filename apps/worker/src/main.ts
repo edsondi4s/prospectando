@@ -1,0 +1,95 @@
+import { AnthropicProvider } from "@leadstudio/ai/anthropic"
+import { createLogger } from "@leadstudio/observability"
+import {
+  createGenerationQueue,
+  enqueueGeneration,
+  GENERATION_QUEUE,
+  generationJobDataSchema,
+  WORKER_HEARTBEAT_INTERVAL_MS,
+  WORKER_HEARTBEAT_KEY,
+  writeWorkerHeartbeat,
+  type GenerationJobData,
+} from "@leadstudio/queue"
+import { Worker } from "bullmq"
+import { Redis } from "ioredis"
+import { readWorkerEnv } from "./env"
+import { processGeneration } from "./processor"
+import { createWorkerRpc } from "./rpc"
+
+const env = readWorkerEnv()
+const logger = createLogger({ service: "worker", level: env.LOG_LEVEL })
+const rpc = createWorkerRpc(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
+const provider = env.ANTHROPIC_API_KEY ? new AnthropicProvider({ apiKey: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL }) : null
+const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 3 })
+const queue = createGenerationQueue(env.REDIS_URL)
+
+const beat = () =>
+  writeWorkerHeartbeat(redis, { ai: provider !== null, pid: process.pid }).catch((err: unknown) =>
+    logger.error({ err }, "falha ao publicar heartbeat"),
+  )
+void beat()
+const heartbeatTimer = setInterval(() => void beat(), WORKER_HEARTBEAT_INTERVAL_MS)
+
+/** Reconciliador (ADR-004): re-enfileira jobs perdidos; o jobId evita duplicar. */
+const reconcile = async () => {
+  try {
+    const ids = await rpc.orphans(env.STALE_AFTER_SECONDS, 50)
+    for (const id of ids) await enqueueGeneration(queue, id)
+    if (ids.length > 0) logger.info({ count: ids.length }, "jobs órfãos re-enfileirados")
+  } catch (err) {
+    logger.error({ err }, "falha no reconciliador")
+  }
+}
+const reconcileTimer = setInterval(() => void reconcile(), 60_000)
+void reconcile()
+
+let worker: Worker<GenerationJobData> | null = null
+if (provider) {
+  worker = new Worker<GenerationJobData>(
+    GENERATION_QUEUE,
+    async (job) => {
+      const data = generationJobDataSchema.parse(job.data)
+      const isLastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1)
+      return processGeneration({
+        jobId: data.generationJobId,
+        isLastAttempt,
+        rpc,
+        provider,
+        logger,
+        staleAfterSeconds: env.STALE_AFTER_SECONDS,
+      })
+    },
+    {
+      connection: { url: env.REDIS_URL, maxRetriesPerRequest: null },
+      concurrency: env.WORKER_CONCURRENCY,
+      lockDuration: 60_000,
+    },
+  )
+  worker.on("failed", (job, err) => logger.warn({ jobId: job?.id, err }, "tentativa falhou"))
+  worker.on("error", (err) => logger.error({ err }, "erro no worker"))
+  logger.info({ concurrency: env.WORKER_CONCURRENCY, model: provider.model }, "worker de geração iniciado")
+} else {
+  logger.warn("ANTHROPIC_API_KEY ausente: IA não configurada; a fila de geração não será consumida")
+}
+
+let stopping = false
+async function shutdown(signal: string) {
+  if (stopping) return
+  stopping = true
+  logger.info({ signal }, "encerrando worker")
+  clearInterval(heartbeatTimer)
+  clearInterval(reconcileTimer)
+  try {
+    // Aguarda os jobs ativos terminarem (ou chegarem a um checkpoint).
+    await worker?.close()
+    await queue.close()
+    await redis.del(WORKER_HEARTBEAT_KEY)
+  } catch (err) {
+    logger.error({ err }, "erro ao encerrar")
+  } finally {
+    redis.disconnect()
+    process.exit(0)
+  }
+}
+process.on("SIGTERM", () => void shutdown("SIGTERM"))
+process.on("SIGINT", () => void shutdown("SIGINT"))

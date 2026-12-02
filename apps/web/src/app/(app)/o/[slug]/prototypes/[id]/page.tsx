@@ -1,0 +1,212 @@
+import { nodeTreeSchema, themeSchema, type SiteNode } from "@leadstudio/site-schema"
+import { Alert } from "@leadstudio/ui/alert"
+import { Badge } from "@leadstudio/ui/badge"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@leadstudio/ui/card"
+import { ArrowLeft } from "lucide-react"
+import type { Metadata } from "next"
+import Link from "next/link"
+import { notFound } from "next/navigation"
+import { z } from "zod"
+import { formatUsd } from "@/components/generation/job-view"
+import { fontLabel, SitePreview } from "@/components/prototypes/site-preview"
+import { requireOrg } from "@/lib/auth"
+import { createClient } from "@/lib/supabase/server"
+import { uuidSchema } from "@/lib/validation"
+
+export const metadata: Metadata = { title: "Protótipo" }
+
+const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" })
+const REASONS: Record<string, string> = {
+  generation: "Gerada por IA",
+  manual: "Salva manualmente",
+  autosave: "Salvamento automático",
+  publish: "Publicação",
+  restore: "Restauração",
+}
+
+const seoSchema = z.object({ title: z.string(), description: z.string() }).partial()
+
+function tree(value: unknown, root: SiteNode["type"]): SiteNode | null {
+  const parsed = nodeTreeSchema(root).safeParse(value)
+  return parsed.success ? parsed.data : null
+}
+
+export default async function PrototypePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string; id: string }>
+  searchParams: Promise<{ page?: string }>
+}) {
+  const { slug, id } = await params
+  const { page: pagePath } = await searchParams
+  const ctx = await requireOrg(slug, "leads.read")
+  if (!uuidSchema.safeParse(id).success) notFound()
+  const supabase = await createClient()
+  const base = `/o/${ctx.org.slug}`
+
+  const { data: proto } = await supabase
+    .from("prototypes")
+    .select("id, name, status, theme, globals, created_at, lead_id, current_version_id, lead:leads(name)")
+    .eq("organization_id", ctx.org.id)
+    .eq("id", id)
+    .is("deleted_at", null)
+    .maybeSingle()
+  if (!proto) notFound()
+
+  const [pages, versions, job] = await Promise.all([
+    supabase.from("prototype_pages").select("id, path, title, position, content, seo").eq("prototype_id", id).order("position"),
+    supabase.from("prototype_versions").select("id, number, reason, created_at").eq("prototype_id", id).order("number", { ascending: false }),
+    supabase.from("generation_jobs").select("cost_micros, steps, finished_at").eq("prototype_id", id).maybeSingle(),
+  ])
+
+  const theme = themeSchema.safeParse(proto.theme)
+  const globals = z.object({ header: z.unknown(), footer: z.unknown() }).safeParse(proto.globals)
+  const header = globals.success ? tree(globals.data.header, "header") : null
+  const footer = globals.success ? tree(globals.data.footer, "footer") : null
+  const pageList = pages.data ?? []
+  const current = pageList.find((p) => p.path === pagePath) ?? pageList[0]
+  const root = current ? tree(current.content, "page") : null
+  const seo = current ? seoSchema.safeParse(current.seo) : null
+  const steps = job.data?.steps as Record<string, { output?: { score?: number; issues?: { message: string; severity: string }[] } }> | undefined
+  const audit = steps?.validation?.output
+
+  return (
+    <div className="grid gap-6">
+      <div className="grid gap-3">
+        <Link href={`${base}/prototypes`} className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft aria-hidden className="size-4" /> Protótipos
+        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-xl font-semibold tracking-tight">{proto.name}</h1>
+          <Badge tone="primary">Rascunho</Badge>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Criado em {dateTime.format(new Date(proto.created_at))}
+          {proto.lead_id && proto.lead ? (
+            <>
+              {" "}· lead{" "}
+              <Link href={`${base}/leads/${proto.lead_id}`} className="text-primary-text underline underline-offset-2 hover:no-underline">
+                {proto.lead.name}
+              </Link>
+            </>
+          ) : null}
+        </p>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid min-w-0 content-start gap-4">
+          {pageList.length > 1 ? (
+            <nav aria-label="Páginas do protótipo" className="flex flex-wrap gap-2">
+              {pageList.map((p) => (
+                <Link
+                  key={p.id}
+                  href={`${base}/prototypes/${id}?page=${encodeURIComponent(p.path)}`}
+                  aria-current={p.id === current?.id ? "page" : undefined}
+                  className="rounded-md border border-border px-3 py-1 text-sm hover:bg-surface-2 aria-[current=page]:bg-surface-3 aria-[current=page]:font-medium"
+                >
+                  {p.title} <span className="text-muted-foreground">{p.path}</span>
+                </Link>
+              ))}
+            </nav>
+          ) : null}
+          <Alert tone="info">
+            Pré-visualização estrutural: textos, seções e cores do tema. Imagens são espaços reservados para fotos do próprio negócio. O editor visual
+            e a publicação chegam nas próximas etapas.
+          </Alert>
+          {theme.success && root ? (
+            <SitePreview theme={theme.data} header={header} footer={footer} root={root} />
+          ) : (
+            <Alert tone="danger">Não foi possível exibir esta página: conteúdo em formato inesperado.</Alert>
+          )}
+        </div>
+
+        <aside className="grid content-start gap-6" aria-label="Detalhes do protótipo">
+          {seo?.success ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>SEO da página</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-1 pt-5 text-sm">
+                <p className="font-medium break-words">{seo.data.title}</p>
+                <p className="text-muted-foreground break-words">{seo.data.description}</p>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {theme.success ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Identidade visual</CardTitle>
+                <CardDescription>
+                  {fontLabel(theme.data.typography.heading)} / {fontLabel(theme.data.typography.body)}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-5">
+                <ul className="grid grid-cols-5 gap-2" aria-label="Paleta de cores">
+                  {Object.entries(theme.data.colors).map(([role, hex]) => (
+                    <li key={role} className="grid gap-1 text-center">
+                      <span className="h-8 rounded-md border border-border" style={{ background: hex }} />
+                      <span className="truncate text-2xs text-muted-foreground" title={`${role}: ${hex}`}>
+                        {role}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {audit ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Qualidade</CardTitle>
+                <CardDescription>Verificação automática de SEO e acessibilidade.</CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-2 pt-5 text-sm">
+                <p>
+                  Pontuação: <span className="font-semibold tabular-nums">{audit.score ?? "—"}</span>/100
+                </p>
+                {(audit.issues ?? []).length > 0 ? (
+                  <ul className="grid list-disc gap-1 pl-4 text-muted-foreground">
+                    {(audit.issues ?? []).slice(0, 8).map((i, n) => (
+                      <li key={n}>{i.message}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted-foreground">Nenhum alerta.</p>
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Versões</CardTitle>
+              {job.data ? <CardDescription>Custo de IA da geração: {formatUsd(Number(job.data.cost_micros))}</CardDescription> : null}
+            </CardHeader>
+            <CardContent className="pt-5">
+              <ol className="grid gap-2 text-sm">
+                {(versions.data ?? []).map((v) => (
+                  <li key={v.id} className="flex items-center justify-between gap-2">
+                    <span>
+                      v{v.number} · {REASONS[v.reason] ?? v.reason}
+                      {v.id === proto.current_version_id ? (
+                        <Badge tone="success" className="ml-1.5">
+                          Atual
+                        </Badge>
+                      ) : null}
+                    </span>
+                    <time dateTime={v.created_at} className="text-xs text-muted-foreground">
+                      {dateTime.format(new Date(v.created_at))}
+                    </time>
+                  </li>
+                ))}
+              </ol>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
+    </div>
+  )
+}
