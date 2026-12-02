@@ -114,3 +114,10 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
   - Layout conferido no navegador.
   - e2e completo ganhou passos para os chips, para a seleção de estado e para o CEP incompleto.
 - Não verificado aqui: a consulta Overpass por limite administrativo, porque o Overpass está bloqueado neste ambiente.
+
+## Geração de protótipos: diagnóstico e execução local (2026-12-02)
+- `pnpm worker:diagnose`: confere as variáveis do worker, o Redis (incluindo a versão), a chave secreta do Supabase (com uma RPC só de leitura) e a chave e o modelo da Anthropic. Não altera dados nem imprime chaves, e cada falha vem com a correção sugerida.
+- `pnpm worker:diagnose --gerar-teste`: executa o pipeline real de 10 etapas com um lead de exemplo, sem gravar no banco. Mostra o custo de cada chamada e salva o `SiteDocument` em `apps/worker/generation-test.json`.
+- Novo guia [GERACAO-LOCAL.md](GERACAO-LOCAL.md) com Redis no Windows (Memurai, Docker ou WSL), chaves, diagnóstico e execução.
+- Verificado neste ambiente: os caminhos de erro do diagnóstico (Redis inacessível, chave da Anthropic inválida com 401 real, variáveis ausentes).
+- **Não verificado**: a geração real. Não há como guardar aqui uma chave da Anthropic como segredo de rede; o teste deve ser feito no computador local com `--gerar-teste`.

@@ -10,6 +10,7 @@ Plataforma SaaS multi-tenant de prospecção inteligente (OpenStreetMap, sem cha
 pnpm install
 pnpm lint && pnpm typecheck && pnpm test   # qualidade
 pnpm test:db                               # migrations + pgTAP (Postgres local)
+pnpm worker:diagnose                       # confere Redis, Supabase e Anthropic do worker
 pnpm build && pnpm test:e2e                # e2e públicos (Playwright + axe)
 ```
 

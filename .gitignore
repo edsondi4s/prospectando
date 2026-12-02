@@ -13,3 +13,6 @@ supabase/.temp
 supabase/.branches
 .DS_Store
 test-results/
+
+# Saída do diagnóstico do worker (pnpm --filter @leadstudio/worker run diagnose --gerar-teste)
+apps/worker/generation-test.json

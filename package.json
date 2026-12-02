@@ -10,6 +10,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:db": "bash scripts/db-test.sh",
+    "worker:diagnose": "pnpm --filter @leadstudio/worker run diagnose",
     "test:e2e": "pnpm --filter @leadstudio/web test:e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
