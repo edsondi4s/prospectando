@@ -61,6 +61,12 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 - Verificar a prospecção com chave real do Google (busca, paginação, importação).
 - UI de múltiplos contatos (`lead_contacts`); notificações de lembretes (Etapa 4).
 
+## Correção: busca OSM estourando o tempo (2026-12-02)
+- Primeiro teste real (no computador do usuário): "padaria" num raio de 2 km retornou "A busca demorou demais". Causa: a busca pelo nome usava uma regex como primeiro filtro, e o Overpass varria o índice global de nomes.
+- A consulta agora usa filtros exatos e indexados para nichos do catálogo (`["shop"="bakery"]`). A busca pelo nome só roda para termos fora do catálogo, restrita a estabelecimentos da área. A saída usa `qt`, que é mais barata.
+- Fallback entre instâncias públicas do Overpass quando uma está sobrecarregada.
+- 26 testes em `core`. Ainda falta confirmar com dados reais no computador do usuário (o ambiente de nuvem continua bloqueado pelos servidores do OSM).
+
 ## Prospecção com OpenStreetMap (2026-12-02)
 - **Busca de empresas sem chave e sem custo**: o Google Places foi substituído por dados abertos do OpenStreetMap: Overpass para os estabelecimentos e Nominatim para a região digitada (`packages/core/src/osm.ts`). Catálogo com ~50 nichos em português mapeados para tags do OSM, mais busca pelo nome sem acento.
 - Região por texto (bairro/cidade; estados são recusados) ou clique no mapa com raio de 1 a 50 km. Até 100 resultados por busca, os mais promissores primeiro. Os resultados voltam ao mapa como pontos (roxos = sem website).

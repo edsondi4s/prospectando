@@ -15,7 +15,8 @@ A prospecção usava o Google Places (Text Search New), que exige conta de fatur
 
 ## Uso justo das instâncias públicas
 - Nominatim: no máximo 1 requisição/s por processo (fila + intervalo de 1,1 s), cache de 24 h, `User-Agent` identificando o app.
-- Overpass: `timeout:25`, `maxsize` 32 MB, até 400 elementos, 100 exibidos (os mais promissores).
+- Overpass: `timeout:25`, `maxsize` 32 MB, até 400 elementos, 100 exibidos (os mais promissores). Nichos do catálogo usam filtros de valor exato (indexados); a busca pelo nome (regex) só roda para termos fora do catálogo e apenas sobre estabelecimentos já restritos à área. Uma regex no nome como primeiro filtro varre o índice global e estoura o tempo.
+- Instâncias públicas em sequência quando uma está sobrecarregada (timeout, 429, 5xx): overpass-api.de → overpass.private.coffee → overpass.kumi.systems. Com `OVERPASS_URL`, só ela é usada.
 - Rate limit por usuário (30 buscas / 10 min) e quota mensal por organização.
 - Para volume alto: instâncias próprias ou contratadas via `OVERPASS_URL` / `NOMINATIM_URL` (somente https), e um provedor de tiles no lugar de `tile.openstreetmap.org`.
 

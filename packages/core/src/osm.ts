@@ -14,6 +14,15 @@ import { computeOpportunityScore, type ScoreResult } from "./scoring"
  */
 
 export const DEFAULT_OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+/**
+ * Instâncias públicas usadas em sequência quando a anterior está sobrecarregada
+ * (timeout, 429, 5xx). Com OVERPASS_URL configurado, só ela é usada.
+ */
+export const PUBLIC_OVERPASS_URLS = [
+  DEFAULT_OVERPASS_URL,
+  "https://overpass.private.coffee/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+] as const
 export const DEFAULT_NOMINATIM_URL = "https://nominatim.openstreetmap.org"
 export const OSM_ATTRIBUTION = "© colaboradores do OpenStreetMap (ODbL)"
 export const OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright"
@@ -161,22 +170,36 @@ export function areaFilter(area: SearchArea): string {
   return `(${coord(area.south)},${coord(area.west)},${coord(area.north)},${coord(area.east)})`
 }
 
+/**
+ * Consulta Overpass. Desempenho importa: filtros por valor exato usam o índice de
+ * tags e a área é aplicada junto; regex no nome NÃO pode ser o primeiro filtro (o
+ * Overpass varreria o índice global de nomes). Por isso a busca pelo nome só roda
+ * quando o termo não é um nicho do catálogo, e apenas sobre estabelecimentos já
+ * restritos à área.
+ */
 export function buildOverpassQuery(keyword: string, area: SearchArea): string {
   const where = areaFilter(area)
-  const statements: string[] = []
-  for (const entry of matchNiches(keyword)) {
-    for (const filter of entry.filters) {
-      const values = filter.values.map(safeTagToken).join("|")
-      const cuisine = filter.cuisine ? `["cuisine"~"${filter.cuisine.map(safeTagToken).join("|")}"]` : ""
-      statements.push(`nwr["${safeTagToken(filter.key)}"~"^(${values})$"]${cuisine}["name"]${where};`)
+  const header = `[out:json][timeout:25][maxsize:33554432];`
+  const footer = `out center tags qt ${OVERPASS_FETCH_LIMIT};`
+  const niches = matchNiches(keyword)
+
+  if (niches.length > 0) {
+    const statements: string[] = []
+    for (const entry of niches) {
+      for (const filter of entry.filters) {
+        const cuisine = filter.cuisine ? `["cuisine"~"${filter.cuisine.map(safeTagToken).join("|")}"]` : ""
+        for (const value of filter.values) {
+          statements.push(`nwr["${safeTagToken(filter.key)}"="${safeTagToken(value)}"]${cuisine}["name"]${where};`)
+        }
+      }
     }
+    return `${header}(${[...new Set(statements)].join("")});${footer}`
   }
+
   const pattern = accentInsensitivePattern(keyword)
-  if (pattern) {
-    statements.push(`nwr["name"~"${pattern}",i][~"^(${BUSINESS_KEYS.join("|")})$"~"."]${where};`)
-  }
-  if (statements.length === 0) throw new OsmError("invalid_request", "Termo de busca muito curto.")
-  return `[out:json][timeout:25][maxsize:33554432];(${statements.join("")});out center tags ${OVERPASS_FETCH_LIMIT};`
+  if (!pattern) throw new OsmError("invalid_request", "Termo de busca muito curto.")
+  const businesses = BUSINESS_KEYS.map((key) => `nwr["${key}"]["name"]${where};`).join("")
+  return `${header}(${businesses})->.biz;nwr.biz["name"~"${pattern}",i];${footer}`
 }
 
 // --- Resultado -----------------------------------------------------------------------
@@ -455,7 +478,9 @@ const GEOCODE_CACHE_MAX = 500
 export function createOsmClient(options: OsmClientOptions): OsmClient {
   const doFetch: FetchLike = options.fetch ?? ((input, init) => fetch(input, init))
   const timeoutMs = options.timeoutMs ?? 30_000
-  const overpassUrl = requireHttps(options.overpassUrl ?? DEFAULT_OVERPASS_URL, "OVERPASS_URL")
+  const overpassUrls = options.overpassUrl
+    ? [requireHttps(options.overpassUrl, "OVERPASS_URL")]
+    : PUBLIC_OVERPASS_URLS.map((url) => requireHttps(url, "OVERPASS_URL"))
   const nominatimUrl = requireHttps(options.nominatimUrl ?? DEFAULT_NOMINATIM_URL, "NOMINATIM_URL")
   const now = options.now ?? (() => Date.now())
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
@@ -544,20 +569,26 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
         throw new OsmError("invalid_request", "Informe a região ou o centro da busca")
       }
 
-      const query = buildOverpassQuery(params.keyword, area)
-      const json = await request(
-        overpassUrl,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ data: query }).toString(),
-        },
-        "Overpass",
-      )
-      if (isRecord(json) && typeof json.remark === "string" && /timed out|out of memory/i.test(json.remark)) {
-        throw new OsmError("timeout", "A busca demorou demais")
+      const body = new URLSearchParams({ data: buildOverpassQuery(params.keyword, area) }).toString()
+      let lastError: OsmError | null = null
+      for (const url of overpassUrls) {
+        try {
+          const json = await request(
+            url,
+            { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body },
+            "Overpass",
+          )
+          if (isRecord(json) && typeof json.remark === "string" && /timed out|out of memory/i.test(json.remark)) {
+            throw new OsmError("timeout", "A busca demorou demais")
+          }
+          return { ...parseOverpassResponse(json, { center, region: regionCtx }), regionLabel }
+        } catch (error) {
+          // Instância sobrecarregada ou fora do ar: tenta a próxima. Erros da consulta não.
+          if (error instanceof OsmError && (error.code === "invalid_request" || error.code === "invalid_response")) throw error
+          lastError = error instanceof OsmError ? error : new OsmError("unavailable", "Overpass indisponível")
+        }
       }
-      return { ...parseOverpassResponse(json, { center, region: regionCtx }), regionLabel }
+      throw lastError ?? new OsmError("unavailable", "Overpass indisponível")
     },
   }
 }

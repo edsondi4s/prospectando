@@ -99,19 +99,27 @@ describe("osm: catálogo e consulta", () => {
     expect(accentInsensitivePattern("ab")).toBeNull()
   })
 
-  it("monta a consulta com tags do catálogo, busca por nome e área", () => {
+  it("nicho conhecido usa filtros exatos (indexados) e não faz regex global no nome", () => {
     const q = buildOverpassQuery("pizzaria", { kind: "around", latitude: -23.5, longitude: -46.6, radiusMeters: 999_999 })
-    expect(q).toContain('[out:json][timeout:25]')
-    expect(q).toContain('nwr["amenity"~"^(restaurant|fast_food|cafe)$"]["cuisine"~"pizza"]["name"](around:50000,-23.500000,-46.600000);')
-    expect(q).toContain('nwr["name"~"p[iíìîï]zz[aáàâãä]r[iíìîï][aáàâãä]",i]')
-    expect(q).toContain("out center tags 400;")
+    expect(q).toContain("[out:json][timeout:25]")
+    expect(q).toContain('nwr["amenity"="restaurant"]["cuisine"~"pizza"]["name"](around:50000,-23.500000,-46.600000);')
+    expect(q).toContain('nwr["amenity"="fast_food"]["cuisine"~"pizza"]["name"](around:50000,-23.500000,-46.600000);')
+    expect(q).not.toContain('["name"~')
+    expect(q).toContain("out center tags qt 400;")
     const box = buildOverpassQuery("padaria", { kind: "bbox", south: -23.6, west: -46.7, north: -23.5, east: -46.6 })
-    expect(box).toContain('nwr["shop"~"^(bakery)$"]["name"](-23.600000,-46.700000,-23.500000,-46.600000);')
+    expect(box).toContain('nwr["shop"="bakery"]["name"](-23.600000,-46.700000,-23.500000,-46.600000);')
+  })
+
+  it("termo livre busca pelo nome só entre estabelecimentos da área", () => {
+    const q = buildOverpassQuery("Zé do Pastel", { kind: "around", latitude: 0, longitude: 0, radiusMeters: 1000 })
+    expect(q).toContain('nwr["shop"]["name"](around:1000,0.000000,0.000000);')
+    expect(q).toContain(")->.biz;nwr.biz[")
+    expect(q).toMatch(/nwr\.biz\["name"~"[^"]+",i\];out center tags qt 400;$/)
   })
 
   it("termos maliciosos não escapam da string da consulta", () => {
     const q = buildOverpassQuery('loja"]; node(1); out; ("', { kind: "around", latitude: 0, longitude: 0, radiusMeters: 1000 })
-    const nameClause = q.match(/nwr\["name"~"([^"]*)",i]/)
+    const nameClause = q.match(/nwr\.biz\["name"~"([^"]*)",i]/)
     expect(nameClause?.[1]).toMatch(/^[a-z0-9[\] áàâãäéèêëíìîïóòôõöúùûüç-]+$/)
     expect(q.split('"').length % 2).toBe(1)
   })
@@ -277,6 +285,24 @@ describe("osm: cliente", () => {
     await expect(remark.search({ keyword: "padaria", center })).rejects.toMatchObject({ code: "timeout" })
     const net = createOsmClient({ userAgent: "x", fetch: vi.fn(async () => { throw new TypeError("fetch failed") }) })
     await expect(net.search({ keyword: "padaria", center })).rejects.toMatchObject({ code: "unavailable" })
+  })
+
+  it("tenta a próxima instância pública quando o Overpass está sobrecarregado", async () => {
+    const urls: string[] = []
+    const fetch = fakeFetch((url) => {
+      urls.push(url)
+      if (url.includes("overpass-api.de")) return new Response("", { status: 504 })
+      return new Response(JSON.stringify(overpassOk), { status: 200 })
+    })
+    const client = createOsmClient({ userAgent: "x", fetch })
+    const r = await client.search({ keyword: "padaria", center: { latitude: 0, longitude: 0 } })
+    expect(r.places).toHaveLength(1)
+    expect(urls).toEqual(["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"])
+
+    const only = fakeFetch(() => new Response("", { status: 504 }))
+    const custom = createOsmClient({ userAgent: "x", fetch: only, overpassUrl: "https://meu-overpass.example/api/interpreter" })
+    await expect(custom.search({ keyword: "padaria", center: { latitude: 0, longitude: 0 } })).rejects.toMatchObject({ code: "timeout" })
+    expect(only).toHaveBeenCalledTimes(1)
   })
 
   it("aceita somente URLs https para os serviços", () => {
