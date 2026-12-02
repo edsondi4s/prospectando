@@ -23,6 +23,10 @@
   --primary-soft: color-mix(in oklab, #635bff 10%, transparent);
   --primary-text: #4f46e5;
   --secondary: #8b5cf6;
+  --violet-text: #6d28d9;
+  --chart-1: #5b53f5;
+  --chart-grid: #e9ebf0;
+  --violet-soft: color-mix(in oklab, #8b5cf6 12%, transparent);
   --success: #047857;
   --success-soft: color-mix(in oklab, #10b981 12%, transparent);
   --warning: #b45309;
@@ -51,6 +55,10 @@
   --primary-soft: color-mix(in oklab, #635bff 18%, transparent);
   --primary-text: #a5a0ff;
   --secondary: #8b5cf6;
+  --violet-text: #c4b5fd;
+  --chart-1: #7c75ff;
+  --chart-grid: #232937;
+  --violet-soft: color-mix(in oklab, #8b5cf6 18%, transparent);
   --success: #34d399;
   --success-soft: color-mix(in oklab, #10b981 16%, transparent);
   --warning: #fbbf24;
@@ -78,6 +86,10 @@
   --color-primary-soft: var(--primary-soft);
   --color-primary-text: var(--primary-text);
   --color-secondary: var(--secondary);
+  --color-violet-text: var(--violet-text);
+  --color-chart-1: var(--chart-1);
+  --color-chart-grid: var(--chart-grid);
+  --color-violet-soft: var(--violet-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);

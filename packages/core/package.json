@@ -1,0 +1,23 @@
+{
+  "name": "@leadstudio/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./scoring": "./src/scoring.ts",
+    "./places": "./src/places.ts",
+    "./contact": "./src/contact.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@leadstudio/config": "workspace:*",
+    "@types/node": "22.20.7",
+    "eslint": "9.39.5",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

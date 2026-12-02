@@ -8,6 +8,88 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type OrgRoleEnum = "admin" | "manager" | "developer" | "sales"
+export type LeadSourceEnum = "google_places" | "instagram" | "manual" | "import"
+export type StageKindEnum =
+  | "new"
+  | "analysis"
+  | "qualified"
+  | "prototype_in_progress"
+  | "prototype_done"
+  | "proposal_ready"
+  | "proposal_sent"
+  | "negotiation"
+  | "won"
+  | "lost"
+export type ContactKindEnum = "phone" | "email" | "whatsapp" | "instagram" | "website" | "other"
+export type ConsentStatusEnum = "unknown" | "granted" | "denied"
+export type TagColor = "neutral" | "primary" | "success" | "warning" | "danger" | "violet"
+
+type Rel<Name extends string, Col extends string, Ref extends string, One extends boolean = false> = {
+  foreignKeyName: Name
+  columns: [Col]
+  isOneToOne: One
+  referencedRelation: Ref
+  referencedColumns: ["id"]
+}
+
+export type LeadRow = {
+  id: string
+  organization_id: string
+  name: string
+  normalized_name: string | null
+  category: string | null
+  niche: string | null
+  website_url: string | null
+  has_website: boolean
+  phone_e164: string | null
+  phone_display: string | null
+  email: string | null
+  address: string | null
+  city: string | null
+  state: string | null
+  latitude: number | null
+  longitude: number | null
+  rating: number | null
+  ratings_count: number | null
+  google_maps_url: string | null
+  source: LeadSourceEnum
+  opportunity_score: number
+  score_breakdown: Json
+  score_version: number
+  owner_id: string | null
+  do_not_contact: boolean
+  created_by: string | null
+  deleted_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+type LeadEditable = Partial<
+  Pick<
+    LeadRow,
+    | "name"
+    | "category"
+    | "niche"
+    | "website_url"
+    | "phone_e164"
+    | "phone_display"
+    | "email"
+    | "address"
+    | "city"
+    | "state"
+    | "latitude"
+    | "longitude"
+    | "rating"
+    | "ratings_count"
+    | "google_maps_url"
+    | "opportunity_score"
+    | "score_breakdown"
+    | "score_version"
+    | "owner_id"
+    | "do_not_contact"
+    | "deleted_at"
+  >
+>
 
 export interface Database {
   __InternalSupabase: { PostgrestVersion: "12.2" }
@@ -19,6 +101,7 @@ export interface Database {
           name: string
           slug: string
           require_mfa: boolean
+          prospecting_monthly_limit: number
           created_by: string | null
           created_at: string
           updated_at: string
@@ -112,6 +195,190 @@ export interface Database {
           },
         ]
       }
+      leads: {
+        Row: LeadRow
+        Insert: LeadEditable & { organization_id: string; name: string; source?: LeadSourceEnum }
+        Update: LeadEditable
+        Relationships: []
+      }
+      lead_sources: {
+        Row: {
+          id: string
+          organization_id: string
+          lead_id: string
+          provider: LeadSourceEnum
+          external_id: string
+          raw_payload: Json
+          fetched_at: string
+          expires_at: string | null
+        }
+        Insert: never
+        Update: never
+        Relationships: [Rel<"lead_sources_organization_id_lead_id_fkey", "lead_id", "leads">]
+      }
+      lead_contacts: {
+        Row: {
+          id: string
+          organization_id: string
+          lead_id: string
+          kind: ContactKindEnum
+          value: string
+          label: string | null
+          is_primary: boolean
+          consent_status: ConsentStatusEnum
+          consent_at: string | null
+          created_at: string
+        }
+        Insert: {
+          organization_id: string
+          lead_id: string
+          kind: ContactKindEnum
+          value: string
+          label?: string | null
+          is_primary?: boolean
+          consent_status?: ConsentStatusEnum
+          consent_at?: string | null
+        }
+        Update: {
+          kind?: ContactKindEnum
+          value?: string
+          label?: string | null
+          is_primary?: boolean
+          consent_status?: ConsentStatusEnum
+          consent_at?: string | null
+        }
+        Relationships: [Rel<"lead_contacts_organization_id_lead_id_fkey", "lead_id", "leads">]
+      }
+      tags: {
+        Row: { id: string; organization_id: string; name: string; color: TagColor; created_at: string }
+        Insert: { organization_id: string; name: string; color?: TagColor }
+        Update: { name?: string; color?: TagColor }
+        Relationships: []
+      }
+      lead_tags: {
+        Row: { organization_id: string; lead_id: string; tag_id: string; created_at: string }
+        Insert: { organization_id: string; lead_id: string; tag_id: string }
+        Update: never
+        Relationships: [
+          Rel<"lead_tags_organization_id_lead_id_fkey", "lead_id", "leads">,
+          Rel<"lead_tags_organization_id_tag_id_fkey", "tag_id", "tags">,
+        ]
+      }
+      lead_notes: {
+        Row: {
+          id: string
+          organization_id: string
+          lead_id: string
+          author_id: string | null
+          body: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: { organization_id: string; lead_id: string; author_id: string; body: string }
+        Update: { body?: string }
+        Relationships: [
+          Rel<"lead_notes_organization_id_lead_id_fkey", "lead_id", "leads">,
+          Rel<"lead_notes_author_id_fkey", "author_id", "profiles">,
+        ]
+      }
+      lead_activities: {
+        Row: {
+          id: number
+          organization_id: string
+          lead_id: string
+          actor_id: string | null
+          type: string
+          payload: Json
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [
+          Rel<"lead_activities_organization_id_lead_id_fkey", "lead_id", "leads">,
+          Rel<"lead_activities_actor_id_fkey", "actor_id", "profiles">,
+        ]
+      }
+      pipeline_stages: {
+        Row: {
+          id: string
+          organization_id: string
+          kind: StageKindEnum
+          name: string
+          position: number
+          color: TagColor
+          created_at: string
+        }
+        Insert: never
+        Update: { name?: string; color?: TagColor }
+        Relationships: []
+      }
+      pipeline_cards: {
+        Row: {
+          id: string
+          organization_id: string
+          lead_id: string
+          stage_id: string
+          position: number
+          entered_stage_at: string
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [
+          Rel<"pipeline_cards_organization_id_lead_id_fkey", "lead_id", "leads", true>,
+          Rel<"pipeline_cards_organization_id_stage_id_fkey", "stage_id", "pipeline_stages">,
+        ]
+      }
+      reminders: {
+        Row: {
+          id: string
+          organization_id: string
+          lead_id: string
+          user_id: string
+          remind_at: string
+          note: string
+          done_at: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: { organization_id: string; lead_id: string; user_id: string; remind_at: string; note: string }
+        Update: { remind_at?: string; note?: string; done_at?: string | null }
+        Relationships: [Rel<"reminders_organization_id_lead_id_fkey", "lead_id", "leads">]
+      }
+      prospecting_searches: {
+        Row: {
+          id: string
+          organization_id: string
+          user_id: string | null
+          provider: LeadSourceEnum
+          params: Json
+          status: "pending" | "completed" | "failed"
+          from_cache: boolean
+          results_count: number | null
+          imported_count: number
+          error_code: string | null
+          created_at: string
+          completed_at: string | null
+        }
+        Insert: never
+        Update: never
+        Relationships: [Rel<"prospecting_searches_user_id_fkey", "user_id", "profiles">]
+      }
+      usage_records: {
+        Row: {
+          id: number
+          organization_id: string
+          user_id: string | null
+          kind: string
+          units: number
+          cost_micros: number
+          reference_id: string | null
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
     }
     Views: Record<never, never>
     Functions: {
@@ -160,8 +427,39 @@ export interface Database {
         }[]
       }
       revoke_my_session: { Args: { p_session: string }; Returns: undefined }
+      move_pipeline_card: {
+        Args: { p_card: string; p_stage: string; p_before?: string | null; p_after?: string | null }
+        Returns: { stage_id: string; position: number }[]
+      }
+      prospecting_quota: {
+        Args: { p_org: string }
+        Returns: { used: number; monthly_limit: number; resets_at: string }[]
+      }
+      begin_prospecting_search: {
+        Args: { p_org: string; p_params: Json; p_from_cache: boolean; p_cost_micros: number }
+        Returns: { search_id: string; used: number; monthly_limit: number }[]
+      }
+      complete_prospecting_search: {
+        Args: { p_search: string; p_status: "completed" | "failed"; p_results: number; p_error_code?: string | null }
+        Returns: undefined
+      }
+      check_lead_duplicates: {
+        Args: { p_org: string; p_items: Json }
+        Returns: { place_id: string; lead_id: string | null }[]
+      }
+      import_places_leads: {
+        Args: { p_org: string; p_search: string | null; p_items: Json }
+        Returns: { place_id: string; lead_id: string; status: "created" | "duplicate" }[]
+      }
+      dashboard_metrics: { Args: { p_org: string; p_days?: number }; Returns: Json }
     }
-    Enums: { org_role: OrgRoleEnum }
+    Enums: {
+      org_role: OrgRoleEnum
+      lead_source: LeadSourceEnum
+      stage_kind: StageKindEnum
+      contact_kind: ContactKindEnum
+      consent_status: ConsentStatusEnum
+    }
     CompositeTypes: Record<never, never>
   }
 }

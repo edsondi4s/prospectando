@@ -1,0 +1,105 @@
+import AxeBuilder from "@axe-core/playwright"
+import { expect, test } from "@playwright/test"
+import { signUpAndConfirm } from "./helpers"
+
+/**
+ * Etapa 3 contra Supabase real: lead manual → nota/tag → mudança de estágio →
+ * kanban → dashboard → prospecção sem chave ("não configurado").
+ */
+test.describe.configure({ mode: "serial" })
+
+const run = `${Date.now().toString(36)}l`
+const owner = { name: "Lia Gestora", email: `lia-${run}@e2e.test` }
+const slug = `leads-${run}`
+
+test("cria organização e um lead manual", async ({ page }) => {
+  await signUpAndConfirm(page, owner.name, owner.email)
+  await expect(page).toHaveURL(/\/onboarding/)
+  await page.getByLabel("Nome da organização").fill(`Leads ${run}`)
+  await page.getByLabel("Identificador").fill(slug)
+  await page.getByRole("button", { name: "Criar organização" }).click()
+  await expect(page).toHaveURL(new RegExp(`/o/${slug}$`))
+
+  await page.goto(`/o/${slug}/leads`)
+  await expect(page.getByText("Nenhum lead ainda")).toBeVisible()
+  await page.getByRole("button", { name: "Novo lead" }).click()
+  await page.getByLabel("Nome da empresa").fill("Padaria São João")
+  await page.getByLabel("Nicho").fill("Padaria")
+  await page.getByLabel("Telefone").fill("(11) 99999-0001")
+  await page.getByLabel("Website").fill("javascript:alert(1)")
+  await page.getByRole("button", { name: "Criar lead" }).click()
+  await expect(page.getByText("Informe uma URL válida (http/https).")).toBeVisible()
+  await page.getByLabel("Website").fill("")
+  await page.getByRole("button", { name: "Criar lead" }).click()
+
+  await expect(page).toHaveURL(new RegExp(`/o/${slug}/leads/[0-9a-f-]{36}$`))
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Padaria São João")
+  // Sem website (45) + telefone (15) = 60
+  await expect(page.getByTitle("Oportunidade média").first()).toContainText("60")
+  await expect(page.getByText("criou o lead (Manual)")).toBeVisible()
+})
+
+test("nota, tag e mudança de estágio entram no histórico", async ({ page }) => {
+  await page.goto("/login")
+  await page.getByLabel("E-mail").fill(owner.email)
+  await page.getByLabel("Senha").fill("SenhaForte2026!x")
+  await page.getByRole("button", { name: "Entrar" }).click()
+  await expect(page).not.toHaveURL(/\/login/)
+
+  await page.goto(`/o/${slug}/leads?q=sao joao`)
+  await page.getByRole("link", { name: "Padaria São João" }).click()
+
+  await page.getByLabel("Nova nota").fill("Cliente prefere contato à tarde.")
+  await page.getByRole("button", { name: "Adicionar nota" }).click()
+  await expect(page.getByText("Cliente prefere contato à tarde.")).toBeVisible()
+
+  await page.getByLabel("Nova tag").fill("Quente")
+  await page.getByRole("button", { name: "Adicionar tag" }).click()
+  await expect(page.getByRole("button", { name: "Remover tag Quente" })).toBeVisible()
+
+  await page.getByLabel("Estágio no pipeline").selectOption({ label: "Qualificado" })
+  await expect(page.getByText(/moveu de “Novo lead” para “Qualificado”/)).toBeVisible()
+
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()
+  expect(axe.violations).toEqual([])
+})
+
+test("kanban mostra o cartão no estágio e permite mover pelo menu", async ({ page }) => {
+  await page.goto("/login")
+  await page.getByLabel("E-mail").fill(owner.email)
+  await page.getByLabel("Senha").fill("SenhaForte2026!x")
+  await page.getByRole("button", { name: "Entrar" }).click()
+  await expect(page).not.toHaveURL(/\/login/)
+
+  await page.goto(`/o/${slug}/pipeline`)
+  const qualified = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: /Qualificado/ }) })
+  await expect(qualified.getByRole("link", { name: "Padaria São João" })).toBeVisible()
+
+  await page.getByRole("button", { name: "Mover Padaria São João para…" }).click()
+  await page.getByRole("menuitemradio", { name: "Em negociação" }).click()
+  const negotiation = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: /Em negociação/ }) })
+  await expect(negotiation.getByRole("link", { name: "Padaria São João" })).toBeVisible()
+  await page.reload()
+  await expect(negotiation.getByRole("link", { name: "Padaria São João" })).toBeVisible()
+
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()
+  expect(axe.violations).toEqual([])
+})
+
+test("dashboard reflete os dados e prospecção sem chave mostra estado não configurado", async ({ page }) => {
+  await page.goto("/login")
+  await page.getByLabel("E-mail").fill(owner.email)
+  await page.getByLabel("Senha").fill("SenhaForte2026!x")
+  await page.getByRole("button", { name: "Entrar" }).click()
+  await expect(page).not.toHaveURL(/\/login/)
+
+  await page.goto(`/o/${slug}`)
+  await expect(page.getByText("Leads ativos")).toBeVisible()
+  await expect(page.getByRole("list", { name: "Leads por estágio" })).toContainText("Em negociação")
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()
+  expect(axe.violations).toEqual([])
+
+  await page.goto(`/o/${slug}/prospecting`)
+  await expect(page.getByText("Google Places não configurado")).toBeVisible()
+  await expect(page.getByText("GOOGLE_PLACES_API_KEY")).toBeVisible()
+})

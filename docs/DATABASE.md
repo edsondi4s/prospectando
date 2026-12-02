@@ -20,23 +20,27 @@
 | `organization_members` | organization_id, user_id, role `org_role` (`admin`,`manager`,`developer`,`sales`), status | `unique(organization_id, user_id)`; invariante: ≥1 admin por org (trigger). |
 | `organization_invitations` | organization_id, email citext, role, token_hash, expires_at, accepted_at | Token armazenado apenas como hash. |
 
-### Leads e prospecção
+### Leads e prospecção (implementado — migrations `20261203000100`, `20261203000200`)
 | Tabela | Colunas principais | Observações |
 |---|---|---|
-| `lead_sources` | organization_id, provider (`google_places`,`instagram`,`manual`,`import`), external_id, raw_payload jsonb, fetched_at, **expires_at** | `unique(organization_id, provider, external_id)`; `expires_at` atende restrições de cache (R-01). |
-| `leads` | organization_id, name, normalized_name, category, niche, website_url, has_website, phone_e164, address, location geography(Point), rating, ratings_count, digital_presence jsonb, opportunity_score int, score_breakdown jsonb, score_version, status, owner_id, primary_source_id, do_not_contact bool, deleted_at | Índices: GIN trgm em `normalized_name`, GiST em `location`, btree `(organization_id, status)`, `(organization_id, opportunity_score desc)`, parcial `where has_website = false`. Deduplicação: `unique(organization_id, phone_e164) where phone_e164 is not null` + heurística nome/raio. |
-| `lead_contacts` | organization_id, lead_id, kind (`phone`,`email`,`whatsapp`,`instagram`…), value, is_primary, consent_status, consent_at | Consentimento já modelado para automação futura (R-05). |
-| `lead_tags` / `lead_tag_links` | tag (org-scoped, nome único por org, cor) / vínculo N:N | O requisito `lead_tags` vira par tag + vínculo para reaproveitar tags. |
-| `lead_notes` | organization_id, lead_id, author_id, body (texto puro/markdown sanitizado) | |
-| `lead_activities` | organization_id, lead_id, actor_id, type, payload jsonb | Linha do tempo: mudança de estágio, nota, geração, publicação… Append-only. |
-| `prospecting_searches` | organization_id, query, niche, center geography, radius_m, filters jsonb, result_count, cost_units, created_by | Histórico de buscas e base para cache/controle de custo. |
+| `leads` | organization_id, name, normalized_name (trigger), category, niche, website_url (somente http/https), has_website (gerada), phone_e164 + phone_display, email, address, city, state, latitude/longitude (`double precision`), rating, ratings_count, google_maps_url, source, opportunity_score (0–100), score_breakdown, score_version, owner_id, do_not_contact, deleted_at (lixeira) | Índices: trigram em `normalized_name`, `(org, opportunity_score desc)`, `(org, created_at desc)`, `(org, phone_e164)`, `(org, latitude, longitude)`. `owner_id` → FK composta para `organization_members` (só membros da própria org; `set null` ao remover). Atribuir/excluir: somente admin/gestor (trigger). |
+| `lead_sources` | lead_id, provider, external_id (place_id), raw_payload (≤16 KB, mínimo), fetched_at, **expires_at** (30 dias) | `unique(organization_id, provider, external_id)` — importação idempotente. TTL atende R-01. |
+| `lead_contacts` | lead_id, kind, value, label, is_primary, consent_status, consent_at | Consentimento modelado para automação futura (R-05). UI nas próximas etapas. |
+| `tags` / `lead_tags` | tag por org (nome citext único, cor) / vínculo N:N | Tags criadas sob demanda ao vincular. |
+| `lead_notes` | lead_id, author_id (= `auth.uid()`), body (texto puro, ≤5000) | Autor edita/exclui; gestor exclui. |
+| `lead_activities` | lead_id, actor_id, type, payload | Append-only. Gerado por triggers: criação, atualização, responsável, exclusão/restauração, nota, mudança de estágio. |
+| `reminders` | lead_id, user_id (membro), remind_at, note, done_at | Comercial cria apenas para si; gestor para qualquer membro. Exibidos na UI (disparo ativo: Etapa 4). |
+| `prospecting_searches` | user_id, provider, params (sem resultados), status, results_count, imported_count, error_code | **Resultados do Google não são armazenados nem cacheados** (termos do Places); apenas o histórico da requisição. |
+| `usage_records` | kind (`places.text_search`), units, cost_micros, reference_id | Append-only. Base da quota mensal e do custo estimado. |
+| `organizations.prospecting_monthly_limit` | inteiro (padrão 300) | Definido pelo operador da plataforma (chaves da plataforma); não editável pela organização. |
+
+RPCs: `begin_prospecting_search` (papel + quota com lock por org + registro de uso), `complete_prospecting_search` (somente o autor, `pending` → `completed/failed`), `check_lead_duplicates`, `import_places_leads` (≤60 itens, transacional, dedupe por place_id → telefone → nome normalizado a ~150 m, auditoria `leads.imported`), `prospecting_quota`.
 
 ### Pipeline (Kanban)
 | Tabela | Colunas principais | Observações |
 |---|---|---|
-| `pipeline_stages` | organization_id, name, position, kind (`new`,`analysis`,`qualified`,`prototype_in_progress`,`prototype_done`,`proposal_ready`,`proposal_sent`,`negotiation`,`won`,`lost`), color | 10 estágios padrão criados ao criar a org. `kind` alimenta métricas mesmo se o usuário renomear. |
-| `pipeline_cards` | organization_id, lead_id (único por org), stage_id, position (numeric para reordenação sem reescrita), assignee_id, due_at | Movimentação via RPC `move_card()` transacional que grava `lead_activities`. |
-| `reminders` | organization_id, lead_id, user_id, remind_at, note, done_at | Disparo de `notifications` pelo worker. |
+| `pipeline_stages` | organization_id, kind (10 fixos), name (renomeável por admin), position, color | Criados por trigger ao criar a organização (e semeados para orgs existentes). |
+| `pipeline_cards` | lead_id (único), stage_id, position `numeric`, entered_stage_at | Criado por trigger com o lead. Escrita **somente** via RPC `move_pipeline_card(card, stage, before, after)`: posição fracionária calculada a partir dos vizinhos validados no mesmo estágio; registra `stage_changed`. |
 
 ### Protótipos e websites
 | Tabela | Colunas principais | Observações |
@@ -92,7 +96,7 @@ create policy leads_delete on leads for delete using (app.has_role(organization_
 - Testes pgTAP para cada tabela: membro da org A não lê/escreve dados da org B; cada papel só executa o permitido pela matriz em `SECURITY.md`.
 
 ## 4. Métricas do dashboard
-Funções SQL `SECURITY INVOKER` (respeitam RLS) por organização e período: totais de leads, sem website, qualificados, protótipos gerados/publicados, propostas, conversões (`stage.kind = 'won'`), taxa de conversão, série temporal por dia/semana, distribuição por nicho, funil por `kind`. Se o volume exigir, materialização incremental por org na Etapa 7.
+`dashboard_metrics(org, days)` — `SECURITY INVOKER` (a RLS se aplica), período de 7 a 365 dias: totais (leads ativos, novos no período, sem website, score médio, convertidos/perdidos), contagem por estágio (funil por `kind`), top 8 nichos, série diária de criação, origem. Métricas de protótipos/propostas entram com as Etapas 4–6. Se o volume exigir, materialização incremental por org na Etapa 7.
 
 ## 5. Migrations e ambientes
 - `supabase/migrations/<timestamp>_<descricao>.sql`, somente para frente; mudanças destrutivas em duas fases (expand → migrate → contract).

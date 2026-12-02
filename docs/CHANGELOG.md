@@ -32,3 +32,21 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 - Sentry (aguarda DSN).
 
 **Dependências da Etapa 3**: projeto Supabase de desenvolvimento, Redis gerenciado (TCP), chaves Google Places API (New) + Maps JavaScript API (restrita por referrer).
+
+## Etapa 3 — Módulos operacionais (2026-12-02)
+**Implementado**: ver [stages/ETAPA-3.md](stages/ETAPA-3.md) §6 — leads, página do lead, kanban, prospecção via Google Places, dashboard, renomeação de estágios.
+
+**Decisão revista**: cache Redis de resultados do Places removido (termos do Google proíbem armazenar o conteúdo além de `place_id`); o custo é controlado por quota.
+
+**Verificado localmente**
+- 86 testes pgTAP (37 novos: isolamento, RBAC por papel, kanban, append-only, importação/dedupe, quota, métricas).
+- Testes unitários: 13 (`packages/core`) + 23 (web) + demais pacotes; lint e typecheck limpos em 18 tarefas do Turbo; build de produção.
+- 27 e2e públicos sem regressão.
+
+**CI**
+- Job `e2e-full` corrigido: compatibilidade com Supabase CLI 3.x (`[local_smtp]`, versão fixada), serviço Redis (o rate limit é fail-closed em produção), espera de conclusão do login nos helpers, impressão do contexto de falha.
+- Novo e2e `e2e/full/leads-pipeline.spec.ts` (lead manual → nota/tag → estágio → kanban → dashboard → prospecção "não configurada", com axe).
+
+**Pendências**
+- Verificar a prospecção com chave real do Google (busca, paginação, importação) e o mapa com chave de navegador + Map ID.
+- UI de múltiplos contatos (`lead_contacts`); notificações de lembretes (Etapa 4).

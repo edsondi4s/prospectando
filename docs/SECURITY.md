@@ -41,6 +41,15 @@ Implementação: `packages/security/permissions.ts` (fonte única) usada pelo se
 | Dependências | Lockfile, Dependabot/Renovate, `pnpm audit` no CI, CodeQL. |
 | Backups | PITR + dumps diários + restauração testada. |
 
+## 2.1 Controles da Etapa 3 (leads e prospecção)
+- **Isolamento**: todas as tabelas com `organization_id`, RLS forçada e FKs compostas `(organization_id, id)` — um lead, tag, estágio ou membro de outra organização não pode ser referenciado (testado em pgTAP).
+- **RBAC em profundidade**: matriz no servidor + políticas por operação + triggers (atribuir/excluir lead somente admin/gestor; lembrete para terceiros somente gestor). Cartões do kanban só mudam via RPC.
+- **Prospecção**: chave Google somente no servidor; host fixo (sem SSRF), `redirect: "error"`, timeout de 10 s, FieldMask mínimo, resposta validada campo a campo (URLs só `http/https`, Maps só `https`). Quota mensal com lock por organização, rate limit por usuário (30 buscas/10 min) e registro de uso append-only.
+- **Importação**: o cliente não é fonte confiável — Zod no servidor, score e URLs recalculados, constraints no banco, limite de 60 itens, auditoria `leads.imported`.
+- **XSS**: notas e dados externos renderizados como texto pelo React; links externos com `rel="noopener noreferrer nofollow"`.
+- **CSP**: origens do Google Maps liberadas apenas na rota de prospecção e somente quando o mapa está configurado.
+- **LGPD**: campo "Não contatar" no lead; exclusão lógica com restauração; dados do Google com expiração de procedência (30 dias).
+
 ## 3. Controles específicos de IA
 1. A IA **nunca produz código executável**: saída estruturada validada pelo schema Zod de um catálogo fechado de componentes.
 2. Dados do lead entram no prompt como **dados delimitados**, nunca como instruções (mitigação de prompt injection via nomes/descrições de empresas).

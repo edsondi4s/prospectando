@@ -64,7 +64,7 @@ export async function signUpAndConfirm(page: Page, name: string, email: string) 
   await page.getByLabel("Senha").fill(PASSWORD)
   await page.getByRole("checkbox").check()
   await page.getByRole("button", { name: "Criar conta" }).click()
-  await expect(page).toHaveURL(/\/verify-email/)
+  await expect(page).toHaveURL(/\/verify-email/, { timeout: 20_000 })
   const link = await waitForEmailLink(email, "Confirme seu e-mail", "/auth/confirm")
   await page.goto(link)
 }
@@ -74,6 +74,8 @@ export async function signIn(page: Page, email: string) {
   await page.getByLabel("E-mail").fill(email)
   await page.getByLabel("Senha").fill(PASSWORD)
   await page.getByRole("button", { name: "Entrar" }).click()
+  // Aguarda a conclusão do login antes de qualquer navegação seguinte.
+  await expect(page).not.toHaveURL(/\/login(?:\?|$)/, { timeout: 20_000 })
 }
 
 export async function signOut(page: Page) {

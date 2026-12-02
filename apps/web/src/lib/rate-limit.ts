@@ -22,6 +22,7 @@ export const LIMITS = {
   mfaVerify: { limit: 10, windowMs: 10 * 60_000 },
   invite: { limit: 30, windowMs: 60 * 60_000 },
   mutation: { limit: 120, windowMs: 60_000 },
+  prospecting: { limit: 30, windowMs: 10 * 60_000 },
 } as const
 
 export type LimitName = keyof typeof LIMITS

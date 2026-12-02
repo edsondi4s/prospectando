@@ -20,12 +20,14 @@
 ## 2. App web (Vercel)
 - Root directory: `apps/web`; build: `pnpm turbo run build --filter=@leadstudio/web`.
 - Variáveis: ver `apps/web/.env.example`. Em produção **REDIS_URL é obrigatório** (o rate limiting recusa operar sem Redis).
+- **Google Places (prospecção)**: no Google Cloud, ative *Places API (New)*, crie uma chave **de servidor** restrita a essa API e defina `GOOGLE_PLACES_API_KEY`. Ajuste `PLACES_COST_MICROS_PER_REQUEST` ao SKU contratado (os campos telefone/website usam o SKU *Enterprise* do Text Search). Quota por organização: `organizations.prospecting_monthly_limit` (padrão 300; alterar via SQL/service role).
+- **Mapa (opcional)**: ative *Maps JavaScript API*, crie uma chave **de navegador** restrita por HTTP referrer ao domínio do painel e um *Map ID* (Map Management); defina `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` e `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID`. A CSP libera as origens do Google somente na rota de prospecção.
 - Domínio do painel separado do domínio dos sites publicados (ADR-007/008).
 
 ## 3. CI (GitHub Actions — `.github/workflows/ci.yml`)
 - `quality`: lint, typecheck, testes unitários, build e e2e públicos.
 - `database`: migrations + pgTAP (RLS e isolamento multi-tenant) em Postgres 16.
-- `e2e-full`: sobe a stack Supabase (`supabase start`) e executa o fluxo completo (cadastro, e-mail, organização, convite, RBAC, MFA, auditoria).
+- `e2e-full`: sobe a stack Supabase (CLI 3.5.0 fixada) e um Redis de serviço, e executa os fluxos completos (cadastro, e-mail, organização, convite, RBAC, MFA, auditoria; leads, kanban, dashboard). Em falha, imprime o `error-context.md` do Playwright no log.
 
 ## 4. Desenvolvimento local
 ```bash

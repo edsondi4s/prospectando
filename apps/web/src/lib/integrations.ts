@@ -1,6 +1,6 @@
 import "server-only"
 
-import { serverEnv } from "./env"
+import { mapsConfig, serverEnv } from "./env"
 
 export type IntegrationState = "configured" | "not_configured" | "planned"
 
@@ -32,7 +32,18 @@ export function integrationStatuses(): IntegrationStatus[] {
       purpose: "Envio de convites da organização",
       state: env.EMAIL_PROVIDER ? "configured" : "not_configured",
     },
-    { id: "places", name: "Google Places", purpose: "Prospecção de empresas", state: "planned", stage: "Etapa 3" },
+    {
+      id: "places",
+      name: "Google Places",
+      purpose: "Prospecção de empresas",
+      state: env.GOOGLE_PLACES_API_KEY ? "configured" : "not_configured",
+    },
+    {
+      id: "maps",
+      name: "Google Maps (mapa)",
+      purpose: "Mapa da prospecção (opcional)",
+      state: mapsConfig() ? "configured" : "not_configured",
+    },
     { id: "llm", name: "Provedor de IA", purpose: "Geração de websites", state: "planned", stage: "Etapa 4" },
     { id: "hosting", name: "Domínios e publicação", purpose: "Sites publicados e SSL", state: "planned", stage: "Etapa 6" },
   ]

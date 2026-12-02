@@ -1,142 +1,286 @@
-import { ROLE_LABELS, permissionsFor } from "@leadstudio/security"
+import { can, ROLE_LABELS } from "@leadstudio/security"
 import { Badge } from "@leadstudio/ui/badge"
 import { Button } from "@leadstudio/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@leadstudio/ui/card"
+import { cn } from "@leadstudio/ui/cn"
 import { PageHeader } from "@leadstudio/ui/page-header"
-import { CheckCircle2, CircleDashed, CircleSlash, ShieldAlert, ShieldCheck } from "lucide-react"
+import { AlarmClock, CheckCircle2, CircleSlash, Radar, ShieldAlert } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
-import { getAssurance, requireOrg } from "@/lib/auth"
-import { integrationStatuses, type IntegrationState } from "@/lib/integrations"
+import { z } from "zod"
+import { BarList, DailyColumns } from "@/components/dashboard/charts"
+import { requireOrg } from "@/lib/auth"
+import { integrationStatuses } from "@/lib/integrations"
+import { SOURCE_LABELS } from "@/lib/leads"
 import { getMyProfile } from "@/lib/profile"
 import { createClient } from "@/lib/supabase/server"
 
-export const metadata: Metadata = { title: "Visão geral" }
+export const metadata: Metadata = { title: "Dashboard" }
 
-const STATE_BADGE: Record<IntegrationState, { tone: "success" | "warning" | "neutral"; label: string; icon: React.ReactNode }> = {
-  configured: { tone: "success", label: "Configurado", icon: <CheckCircle2 aria-hidden /> },
-  not_configured: { tone: "warning", label: "Não configurado", icon: <CircleSlash aria-hidden /> },
-  planned: { tone: "neutral", label: "Planejado", icon: <CircleDashed aria-hidden /> },
+const RANGES = [7, 30, 90] as const
+
+const metricsSchema = z.object({
+  range_days: z.number(),
+  totals: z.object({
+    leads: z.number(),
+    new_in_range: z.number(),
+    without_website: z.number(),
+    avg_score: z.number(),
+    won: z.number(),
+    lost: z.number(),
+    won_in_range: z.number(),
+  }),
+  stages: z.array(z.object({ kind: z.string(), name: z.string(), count: z.number() })),
+  niches: z.array(z.object({ niche: z.string(), count: z.number() })),
+  daily: z.array(z.object({ day: z.string(), created: z.number() })),
+  sources: z.array(z.object({ source: z.string(), count: z.number() })),
+})
+
+const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" })
+
+function pct(part: number, whole: number): string {
+  if (whole === 0) return "—"
+  return `${Math.round((part / whole) * 100).toLocaleString("pt-BR")}%`
 }
 
-export default async function OrgOverviewPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params
-  const ctx = await requireOrg(slug)
-  const supabase = await createClient()
-  const isAdmin = ctx.role === "admin"
+/** Server Component: avaliado uma vez por requisição. */
+function isPast(iso: string): boolean {
+  return new Date(iso).getTime() < Date.now()
+}
 
-  const [members, invitations, profile, aal, factors] = await Promise.all([
-    supabase.from("organization_members").select("user_id", { count: "exact", head: true }).eq("organization_id", ctx.org.id),
-    isAdmin
-      ? supabase
-          .from("organization_invitations")
-          .select("id", { count: "exact", head: true })
-          .eq("organization_id", ctx.org.id)
-          .is("accepted_at", null)
-          .is("revoked_at", null)
-          .gt("expires_at", new Date().toISOString())
-      : Promise.resolve({ count: null }),
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardDescription>{label}</CardDescription>
+        <CardTitle className="text-3xl font-semibold">{value}</CardTitle>
+      </CardHeader>
+      {hint ? <CardContent className="pt-1 text-xs text-muted-foreground">{hint}</CardContent> : null}
+    </Card>
+  )
+}
+
+export default async function DashboardPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>
+  searchParams: Promise<{ range?: string }>
+}) {
+  const { slug } = await params
+  const ctx = await requireOrg(slug, "dashboard.read")
+  const { range: rangeParam } = await searchParams
+  const range = RANGES.find((r) => String(r) === rangeParam) ?? 30
+  const supabase = await createClient()
+  const base = `/o/${ctx.org.slug}`
+
+  const [metricsResult, reminders, profile] = await Promise.all([
+    supabase.rpc("dashboard_metrics", { p_org: ctx.org.id, p_days: range }),
+    supabase
+      .from("reminders")
+      .select("id, remind_at, note, lead:leads!inner(id, name)")
+      .eq("organization_id", ctx.org.id)
+      .eq("user_id", ctx.user.id)
+      .is("done_at", null)
+      .is("lead.deleted_at", null)
+      .order("remind_at")
+      .limit(8),
     getMyProfile(),
-    getAssurance(),
-    supabase.auth.mfa.listFactors(),
   ])
-  const hasMfa = (factors.data?.totp ?? []).some((f) => f.status === "verified")
+  const parsed = metricsSchema.safeParse(metricsResult.data)
+  if (!parsed.success) throw new Error("Falha ao carregar métricas")
+  const m = parsed.data
+  const closed = m.totals.won + m.totals.lost
   const firstName = profile?.full_name?.split(" ")[0]
+  const isAdmin = ctx.role === "admin"
+  const pending = isAdmin ? integrationStatuses().filter((i) => i.state === "not_configured") : []
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-6">
       <PageHeader
-        title={firstName ? `Olá, ${firstName}` : "Visão geral"}
+        title={firstName ? `Olá, ${firstName}` : "Dashboard"}
         description={`${ctx.org.name} · você atua como ${ROLE_LABELS[ctx.role]}.`}
+        actions={
+          <nav aria-label="Período" className="inline-flex rounded-lg border border-border bg-surface p-0.5">
+            {RANGES.map((r) => (
+              <Link
+                key={r}
+                href={r === 30 ? base : `${base}?range=${r}`}
+                aria-current={r === range ? "page" : undefined}
+                className={cn(
+                  "rounded-md px-3 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground",
+                  r === range && "bg-surface-3 font-medium text-foreground",
+                )}
+              >
+                {r} dias
+              </Link>
+            ))}
+          </nav>
+        }
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      {m.totals.leads === 0 ? (
         <Card>
-          <CardHeader>
-            <CardDescription>Membros</CardDescription>
-            <CardTitle className="text-3xl tabular-nums">{members.count ?? 0}</CardTitle>
-          </CardHeader>
-          <CardContent className="pt-3">
-            <Link href={`/o/${ctx.org.slug}/settings/members`} className="text-sm text-primary-text hover:underline">
-              Ver equipe
-            </Link>
+          <CardContent className="flex flex-col items-start gap-3 py-6 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-medium">Comece encontrando seus primeiros leads</p>
+              <p className="text-sm text-muted-foreground">Busque empresas por nicho e região e importe as melhores oportunidades.</p>
+            </div>
+            {can(ctx.role, "prospecting.run") ? (
+              <Button asChild>
+                <Link href={`${base}/prospecting`}>
+                  <Radar aria-hidden /> Prospectar
+                </Link>
+              </Button>
+            ) : null}
           </CardContent>
         </Card>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Stat label="Leads ativos" value={m.totals.leads.toLocaleString("pt-BR")} hint={`Score médio ${m.totals.avg_score}`} />
+        <Stat label={`Novos em ${range} dias`} value={m.totals.new_in_range.toLocaleString("pt-BR")} />
+        <Stat
+          label="Sem website"
+          value={m.totals.without_website.toLocaleString("pt-BR")}
+          hint={`${pct(m.totals.without_website, m.totals.leads)} da base`}
+        />
+        <Stat
+          label="Taxa de conversão"
+          value={pct(m.totals.won, closed)}
+          hint={`${m.totals.won} convertidos · ${m.totals.lost} perdidos (${m.totals.won_in_range} no período)`}
+        />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card>
           <CardHeader>
-            <CardDescription>Convites pendentes</CardDescription>
-            <CardTitle className="text-3xl tabular-nums">{isAdmin ? (invitations.count ?? 0) : "—"}</CardTitle>
+            <CardTitle>Leads criados por dia</CardTitle>
+            <CardDescription>Últimos {range} dias.</CardDescription>
           </CardHeader>
-          <CardContent className="pt-3 text-sm text-muted-foreground">
-            {isAdmin ? "Expiram em 7 dias." : "Visível para administradores."}
+          <CardContent className="pt-5">
+            <DailyColumns label="Leads criados" data={m.daily.map((d) => ({ day: d.day, value: d.created }))} />
           </CardContent>
         </Card>
+
         <Card>
           <CardHeader>
-            <CardDescription>Sua segurança</CardDescription>
-            <CardTitle className="flex items-center gap-2 text-base">
-              {hasMfa ? (
-                <>
-                  <ShieldCheck aria-hidden className="size-5 text-success" /> MFA ativo
-                </>
-              ) : (
-                <>
-                  <ShieldAlert aria-hidden className="size-5 text-warning" /> MFA desativado
-                </>
-              )}
+            <CardTitle className="flex items-center gap-2">
+              <AlarmClock aria-hidden className="size-4 text-muted-foreground" /> Meus lembretes
             </CardTitle>
           </CardHeader>
-          <CardContent className="pt-3">
-            {hasMfa ? (
-              <p className="text-sm text-muted-foreground">Sessão atual: {aal.current === "aal2" ? "verificada" : "não verificada"}.</p>
+          <CardContent className="pt-5">
+            {(reminders.data ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nenhum lembrete pendente.</p>
             ) : (
-              <Button asChild size="sm" variant="secondary">
-                <Link href="/account/security">Ativar MFA</Link>
-              </Button>
+              <ul className="grid gap-2.5">
+                {(reminders.data ?? []).map((r) => {
+                  const overdue = isPast(r.remind_at)
+                  return (
+                    <li key={r.id} className="text-sm">
+                      <Link href={`${base}/leads/${r.lead.id}`} className="font-medium hover:underline">
+                        {r.lead.name}
+                      </Link>
+                      <p className="text-muted-foreground">{r.note}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {dateTime.format(new Date(r.remind_at))}
+                        {overdue ? (
+                          <Badge tone="danger" className="ml-1.5">
+                            Vencido
+                          </Badge>
+                        ) : null}
+                      </p>
+                    </li>
+                  )
+                })}
+              </ul>
             )}
           </CardContent>
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Integrações da plataforma</CardTitle>
-          <CardDescription>Estado real da configuração do ambiente. Recursos dependentes ficam indisponíveis até a configuração.</CardDescription>
-        </CardHeader>
-        <CardContent className="p-0 pt-4">
-          <ul className="divide-y divide-border border-t border-border">
-            {integrationStatuses().map((integration) => {
-              const badge = STATE_BADGE[integration.state]
-              return (
-                <li key={integration.id} className="flex items-center justify-between gap-4 px-5 py-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">{integration.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">{integration.purpose}</p>
-                  </div>
-                  <Badge tone={badge.tone}>
-                    {badge.icon}
-                    {integration.state === "planned" && integration.stage ? integration.stage : badge.label}
-                  </Badge>
-                </li>
-              )
-            })}
-          </ul>
-        </CardContent>
-      </Card>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Funil do pipeline</CardTitle>
+            <CardDescription>Leads ativos por estágio.</CardDescription>
+          </CardHeader>
+          <CardContent className="pt-5">
+            <BarList
+              label="Leads por estágio"
+              emptyText="Nenhum lead no pipeline."
+              items={m.stages.map((s) => ({ key: s.kind, name: s.name, value: s.count, hint: pct(s.count, m.totals.leads) }))}
+            />
+            <Link href={`${base}/pipeline`} className="mt-4 inline-block text-sm text-primary-text hover:underline">
+              Abrir pipeline
+            </Link>
+          </CardContent>
+        </Card>
+        <div className="grid content-start gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Principais nichos</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-5">
+              <BarList
+                label="Leads por nicho"
+                emptyText="Sem dados de nicho."
+                items={m.niches.map((n) => ({ key: n.niche, name: n.niche, value: n.count }))}
+              />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Origem dos leads</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-5">
+              <BarList
+                label="Leads por origem"
+                emptyText="Sem leads."
+                items={m.sources.map((s) => ({ key: s.source, name: SOURCE_LABELS[s.source] ?? s.source, value: s.count }))}
+              />
+            </CardContent>
+          </Card>
+        </div>
+      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Suas permissões</CardTitle>
-          <CardDescription>Definidas pelo papel {ROLE_LABELS[ctx.role]} e aplicadas no servidor e no banco de dados.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-1.5">
-          {permissionsFor(ctx.role).map((p) => (
-            <Badge key={p} className="font-mono">
-              {p}
-            </Badge>
-          ))}
-        </CardContent>
-      </Card>
+      {isAdmin ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Configuração da plataforma</CardTitle>
+            <CardDescription>Integrações e segurança da organização.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 pt-5 text-sm">
+            {pending.length === 0 ? (
+              <p className="flex items-center gap-2">
+                <CheckCircle2 aria-hidden className="size-4 text-success" /> Todas as integrações disponíveis estão configuradas.
+              </p>
+            ) : (
+              <ul className="grid gap-2">
+                {pending.map((i) => (
+                  <li key={i.id} className="flex items-center gap-2">
+                    <CircleSlash aria-hidden className="size-4 text-warning" />
+                    <span>
+                      <span className="font-medium">{i.name}</span> não configurado — {i.purpose.toLowerCase()}.
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!ctx.org.requireMfa ? (
+              <p className="flex items-center gap-2">
+                <ShieldAlert aria-hidden className="size-4 text-warning" />
+                <span>
+                  MFA não é obrigatório para os membros.{" "}
+                  <Link href={`${base}/settings`} className="text-primary-text hover:underline">
+                    Ajustar
+                  </Link>
+                </span>
+              </p>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
     </div>
   )
 }

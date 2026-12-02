@@ -3,7 +3,7 @@
 import { can, type OrgRole } from "@leadstudio/security"
 import { Button } from "@leadstudio/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@leadstudio/ui/dialog"
-import { LayoutDashboard, Menu, ScrollText, Settings, Users } from "lucide-react"
+import { Columns3, LayoutDashboard, Menu, Radar, ScrollText, Settings, Users, UsersRound } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 import { LogoMark } from "../logo"
@@ -28,7 +28,21 @@ function SidebarContent({ current, organizations, user, onNavigate }: Omit<Shell
         <nav aria-label="Navegação principal" className="grid gap-5">
           <div className="grid gap-0.5">
             <NavLink href={base} exact icon={<LayoutDashboard />} onNavigate={onNavigate}>
-              Visão geral
+              Dashboard
+            </NavLink>
+          </div>
+          <div className="grid gap-0.5">
+            <p className="px-2.5 pb-1 text-2xs font-medium tracking-wide text-muted-foreground uppercase">Comercial</p>
+            {can(role, "prospecting.run") ? (
+              <NavLink href={`${base}/prospecting`} icon={<Radar />} onNavigate={onNavigate}>
+                Prospecção
+              </NavLink>
+            ) : null}
+            <NavLink href={`${base}/leads`} icon={<UsersRound />} onNavigate={onNavigate}>
+              Leads
+            </NavLink>
+            <NavLink href={`${base}/pipeline`} icon={<Columns3 />} onNavigate={onNavigate}>
+              Pipeline
             </NavLink>
           </div>
           <div className="grid gap-0.5">
@@ -82,7 +96,7 @@ export function AppShell({ children, ...props }: ShellProps) {
       </Dialog>
 
       <main id="conteudo" className="min-w-0">
-        <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8 sm:py-10">{children}</div>
+        <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 sm:py-10">{children}</div>
       </main>
     </div>
   )

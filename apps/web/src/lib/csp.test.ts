@@ -10,6 +10,14 @@ describe("buildAdminCsp", () => {
     expect(csp).not.toContain("unsafe-eval")
     expect(csp).toContain("upgrade-insecure-requests")
   })
+  it("libera Google Maps somente quando solicitado", () => {
+    const without = buildAdminCsp({ nonce: "n", dev: false })
+    expect(without).not.toContain("googleapis")
+    const withMaps = buildAdminCsp({ nonce: "n", dev: false, googleMaps: true })
+    expect(withMaps).toContain("connect-src 'self' https://maps.googleapis.com")
+    expect(withMaps).toContain("https://maps.gstatic.com")
+    expect(withMaps).toContain("font-src 'self' https://fonts.gstatic.com")
+  })
   it("gera nonces distintos", () => {
     expect(generateNonce()).not.toBe(generateNonce())
   })

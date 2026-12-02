@@ -2,7 +2,7 @@ import { type Database } from "@leadstudio/db"
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 import { buildAdminCsp, generateNonce } from "./lib/csp"
-import { readPublicEnv } from "./lib/env"
+import { mapsConfig, readPublicEnv } from "./lib/env"
 import { allowsPendingMfa, isAuthPage, isIndexable, isProtectedPath } from "./lib/routes"
 
 /**
@@ -20,6 +20,7 @@ export async function proxy(request: NextRequest) {
     nonce,
     supabaseUrl: envStatus.ok ? envStatus.env.NEXT_PUBLIC_SUPABASE_URL : undefined,
     dev,
+    googleMaps: mapsConfig() !== null && /^\/o\/[^/]+\/prospecting(?:\/|$)/.test(request.nextUrl.pathname),
   })
 
   const requestHeaders = new Headers(request.headers)

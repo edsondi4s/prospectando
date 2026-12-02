@@ -3,8 +3,14 @@
  * Scripts somente com nonce por requisição + 'strict-dynamic'; sem inline/eval
  * em produção. Conexões permitidas apenas à própria origem e ao Supabase.
  */
-export function buildAdminCsp(options: { nonce: string; supabaseUrl?: string | undefined; dev: boolean }): string {
-  const { nonce, supabaseUrl, dev } = options
+export function buildAdminCsp(options: {
+  nonce: string
+  supabaseUrl?: string | undefined
+  dev: boolean
+  /** Libera as origens do Google Maps JS (somente quando o mapa está configurado). */
+  googleMaps?: boolean | undefined
+}): string {
+  const { nonce, supabaseUrl, dev, googleMaps } = options
   const supabase = supabaseUrl ? new URL(supabaseUrl) : null
   const connect = ["'self'"]
   const img = ["'self'", "data:", "blob:"]
@@ -13,13 +19,21 @@ export function buildAdminCsp(options: { nonce: string; supabaseUrl?: string | u
     img.push(supabase.origin)
   }
   if (dev) connect.push("ws:")
+  const font = ["'self'"]
+  const style = ["'self'", "'unsafe-inline'"]
+  if (googleMaps) {
+    connect.push("https://maps.googleapis.com", "https://*.googleapis.com")
+    img.push("https://maps.gstatic.com", "https://*.googleapis.com", "https://*.ggpht.com")
+    font.push("https://fonts.gstatic.com")
+    style.push("https://fonts.googleapis.com")
+  }
 
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     "script-src": ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])],
-    "style-src": ["'self'", "'unsafe-inline'"],
+    "style-src": style,
     "img-src": img,
-    "font-src": ["'self'"],
+    "font-src": font,
     "connect-src": connect,
     "frame-src": ["'none'"],
     "frame-ancestors": ["'none'"],

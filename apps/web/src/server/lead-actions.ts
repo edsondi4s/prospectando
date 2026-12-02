@@ -1,0 +1,343 @@
+"use server"
+
+import { computeOpportunityScore } from "@leadstudio/core/scoring"
+import { dbErrorMessage } from "@leadstudio/db"
+import { revalidatePath } from "next/cache"
+import { z } from "zod"
+import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
+import { authorizeOrgAction } from "@/lib/auth"
+import {
+  leadFormSchema,
+  noteSchema,
+  reminderSchema,
+  stageNameSchema,
+  tagColorSchema,
+  tagNameSchema,
+  type LeadFormValues,
+} from "@/lib/lead-validation"
+import { checkRateLimit } from "@/lib/rate-limit"
+import { createClient } from "@/lib/supabase/server"
+import { uuidSchema } from "@/lib/validation"
+
+const FORBIDDEN = failure("Você não tem permissão para esta ação.", { code: "forbidden" })
+const NOT_FOUND = failure("Lead não encontrado.", { code: "not_found" })
+
+type Permission = Parameters<typeof authorizeOrgAction>[1]
+
+/** Autoriza (papel + MFA), aplica rate limit e devolve o contexto. */
+async function guard(orgId: string, permission: Permission) {
+  const ctx = await authorizeOrgAction(orgId, permission)
+  if (!ctx) return { ok: false as const, result: FORBIDDEN }
+  if (!(await checkRateLimit("mutation", ctx.user.id))) return { ok: false as const, result: RATE_LIMITED }
+  return { ok: true as const, ctx, supabase: await createClient() }
+}
+
+function revalidateOrg(slug: string) {
+  revalidatePath(`/o/${slug}`, "layout")
+}
+
+function leadColumns(values: LeadFormValues, rating: number | null, ratingsCount: number | null) {
+  const score = computeOpportunityScore({
+    websiteUrl: values.websiteUrl,
+    hasPhone: values.phone.e164 !== null,
+    rating,
+    ratingsCount,
+  })
+  return {
+    name: values.name,
+    niche: values.niche,
+    category: values.category,
+    website_url: values.websiteUrl,
+    phone_e164: values.phone.e164,
+    phone_display: values.phone.display,
+    email: values.email,
+    address: values.address,
+    city: values.city,
+    state: values.state,
+    do_not_contact: values.doNotContact,
+    opportunity_score: score.score,
+    score_breakdown: score.breakdown.map((f) => ({ ...f })),
+    score_version: score.version,
+  }
+}
+
+// --- Leads -------------------------------------------------------------------------
+
+const createLeadSchema = z.object({ orgId: uuidSchema, values: leadFormSchema })
+
+export async function createLeadAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  const parsed = parseInput(createLeadSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "leads.write")
+  if (!g.ok) return g.result
+
+  const { data, error } = await g.supabase
+    .from("leads")
+    .insert({
+      organization_id: parsed.data.orgId,
+      source: "manual",
+      owner_id: g.ctx.org.role === "sales" ? g.ctx.user.id : null,
+      ...leadColumns(parsed.data.values, null, null),
+    })
+    .select("id")
+    .single()
+  if (error || !data) return failure(dbErrorMessage(error))
+  revalidateOrg(g.ctx.org.slug)
+  return success({ id: data.id }, "Lead criado.")
+}
+
+const updateLeadSchema = z.object({ orgId: uuidSchema, leadId: uuidSchema, values: leadFormSchema })
+
+export async function updateLeadAction(input: unknown): Promise<ActionResult<null>> {
+  const parsed = parseInput(updateLeadSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "leads.write")
+  if (!g.ok) return g.result
+
+  const { data: current } = await g.supabase
+    .from("leads")
+    .select("rating, ratings_count")
+    .eq("organization_id", parsed.data.orgId)
+    .eq("id", parsed.data.leadId)
+    .maybeSingle()
+  if (!current) return NOT_FOUND
+
+  const { data, error } = await g.supabase
+    .from("leads")
+    .update(leadColumns(parsed.data.values, current.rating, current.ratings_count))
+    .eq("organization_id", parsed.data.orgId)
+    .eq("id", parsed.data.leadId)
+    .select("id")
+  if (error) return failure(dbErrorMessage(error))
+  if (!data?.length) return NOT_FOUND
+  revalidateOrg(g.ctx.org.slug)
+  return success(null, "Lead atualizado.")
+}
+
+const ownerSchema = z.object({ orgId: uuidSchema, leadId: uuidSchema, ownerId: uuidSchema.nullable() })
+
+export async function setLeadOwnerAction(input: unknown): Promise<ActionResult<null>> {
+  const parsed = parseInput(ownerSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "leads.assign")
+  if (!g.ok) return g.result
+  const { data, error } = await g.supabase
+    .from("leads")
+    .update({ owner_id: parsed.data.ownerId })
+    .eq("organization_id", parsed.data.orgId)
+    .eq("id", parsed.data.leadId)
+    .select("id")
+  if (error) return failure(dbErrorMessage(error))
+  if (!data?.length) return NOT_FOUND
+  revalidateOrg(g.ctx.org.slug)
+  return success(null, parsed.data.ownerId ? "Responsável atualizado." : "Responsável removido.")
+}
+
+const leadRefSchema = z.object({ orgId: uuidSchema, leadId: uuidSchema })
+
+async function setDeleted(input: unknown, deleted: boolean): Promise<ActionResult<null>> {
+  const parsed = parseInput(leadRefSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "leads.delete")
+  if (!g.ok) return g.result
+  const { data, error } = await g.supabase
+    .from("leads")
+    .update({ deleted_at: deleted ? new Date().toISOString() : null })
+    .eq("organization_id", parsed.data.orgId)
+    .eq("id", parsed.data.leadId)
+    .select("id")
+  if (error) return failure(dbErrorMessage(error))
+  if (!data?.length) return NOT_FOUND
+  revalidateOrg(g.ctx.org.slug)
+  return success(null, deleted ? "Lead movido para a lixeira." : "Lead restaurado.")
+}
+
+export async function deleteLeadAction(input: unknown) {
+  return setDeleted(input, true)
+}
+
+export async function restoreLeadAction(input: unknown) {
+  return setDeleted(input, false)
+}
+
+// --- Notas --------------------------------------------------------------------------
+
+const addNoteSchema = z.object({ orgId: uuidSchema, leadId: uuidSchema, body: noteSchema })
+
+export async function addNoteAction(input: unknown): Promise<ActionResult<null>> {
+  const parsed = parseInput(addNoteSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "leads.write")
+  if (!g.ok) return g.result
+  const { error } = await g.supabase.from("lead_notes").insert({
+    organization_id: parsed.data.orgId,
+    lead_id: parsed.data.leadId,
+    author_id: g.ctx.user.id,
+    body: parsed.data.body,
+  })
+  if (error) return failure(dbErrorMessage(error))
+  revalidateOrg(g.ctx.org.slug)
+  return success(null, "Nota adicionada.")
+}
+
+const noteRefSchema = z.object({ orgId: uuidSchema, noteId: uuidSchema })
+
+export async function deleteNoteAction(input: unknown): Promise<ActionResult<null>> {
+  const parsed = parseInput(noteRefSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "leads.read")
+  if (!g.ok) return g.result
+  const { data, error } = await g.supabase
+    .from("lead_notes")
+    .delete()
+    .eq("organization_id", parsed.data.orgId)
+    .eq("id", parsed.data.noteId)
+    .select("id")
+  if (error) return failure(dbErrorMessage(error))
+  if (!data?.length) return FORBIDDEN
+  revalidateOrg(g.ctx.org.slug)
+  return success(null, "Nota excluída.")
+}
+
+// --- Tags ----------------------------------------------------------------------------
+
+const addTagSchema = z.object({
+  orgId: uuidSchema,
+  leadId: uuidSchema,
+  name: tagNameSchema,
+  color: tagColorSchema.default("neutral"),
+})
+
+/** Vincula a tag ao lead, criando-a se ainda não existir na organização. */
+export async function addTagAction(input: unknown): Promise<ActionResult<{ tagId: string }>> {
+  const parsed = parseInput(addTagSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "leads.write")
+  if (!g.ok) return g.result
+  const { orgId, leadId, name, color } = parsed.data
+
+  let { data: tag } = await g.supabase.from("tags").select("id").eq("organization_id", orgId).eq("name", name).maybeSingle()
+  if (!tag) {
+    const created = await g.supabase.from("tags").insert({ organization_id: orgId, name, color }).select("id").single()
+    if (created.error || !created.data) return failure(dbErrorMessage(created.error))
+    tag = created.data
+  }
+  const { error } = await g.supabase.from("lead_tags").upsert(
+    { organization_id: orgId, lead_id: leadId, tag_id: tag.id },
+    { onConflict: "lead_id,tag_id", ignoreDuplicates: true },
+  )
+  if (error) return failure(dbErrorMessage(error))
+  revalidateOrg(g.ctx.org.slug)
+  return success({ tagId: tag.id })
+}
+
+const removeTagSchema = z.object({ orgId: uuidSchema, leadId: uuidSchema, tagId: uuidSchema })
+
+export async function removeTagAction(input: unknown): Promise<ActionResult<null>> {
+  const parsed = parseInput(removeTagSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "leads.write")
+  if (!g.ok) return g.result
+  const { error } = await g.supabase
+    .from("lead_tags")
+    .delete()
+    .eq("organization_id", parsed.data.orgId)
+    .eq("lead_id", parsed.data.leadId)
+    .eq("tag_id", parsed.data.tagId)
+  if (error) return failure(dbErrorMessage(error))
+  revalidateOrg(g.ctx.org.slug)
+  return success(null)
+}
+
+// --- Lembretes -------------------------------------------------------------------------
+
+const createReminderSchema = reminderSchema.extend({
+  orgId: uuidSchema,
+  leadId: uuidSchema,
+  userId: uuidSchema.optional(),
+})
+
+export async function createReminderAction(input: unknown): Promise<ActionResult<null>> {
+  const parsed = parseInput(createReminderSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "leads.write")
+  if (!g.ok) return g.result
+  const userId = parsed.data.userId ?? g.ctx.user.id
+  if (userId !== g.ctx.user.id && g.ctx.org.role !== "admin" && g.ctx.org.role !== "manager") return FORBIDDEN
+  const { error } = await g.supabase.from("reminders").insert({
+    organization_id: parsed.data.orgId,
+    lead_id: parsed.data.leadId,
+    user_id: userId,
+    remind_at: parsed.data.remindAt,
+    note: parsed.data.note,
+  })
+  if (error) return failure(dbErrorMessage(error))
+  revalidateOrg(g.ctx.org.slug)
+  return success(null, "Lembrete criado.")
+}
+
+const toggleReminderSchema = z.object({ orgId: uuidSchema, reminderId: uuidSchema, done: z.boolean() })
+
+export async function toggleReminderAction(input: unknown): Promise<ActionResult<null>> {
+  const parsed = parseInput(toggleReminderSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "leads.read")
+  if (!g.ok) return g.result
+  const { data, error } = await g.supabase
+    .from("reminders")
+    .update({ done_at: parsed.data.done ? new Date().toISOString() : null })
+    .eq("organization_id", parsed.data.orgId)
+    .eq("id", parsed.data.reminderId)
+    .select("id")
+  if (error) return failure(dbErrorMessage(error))
+  if (!data?.length) return FORBIDDEN
+  revalidateOrg(g.ctx.org.slug)
+  return success(null, parsed.data.done ? "Lembrete concluído." : "Lembrete reaberto.")
+}
+
+// --- Pipeline ---------------------------------------------------------------------------
+
+const moveCardSchema = z.object({
+  orgId: uuidSchema,
+  cardId: uuidSchema,
+  stageId: uuidSchema,
+  beforeId: uuidSchema.nullable(),
+  afterId: uuidSchema.nullable(),
+})
+
+export async function moveCardAction(input: unknown): Promise<ActionResult<{ stageId: string; position: number }>> {
+  const parsed = parseInput(moveCardSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "leads.write")
+  if (!g.ok) return g.result
+  const { data, error } = await g.supabase.rpc("move_pipeline_card", {
+    p_card: parsed.data.cardId,
+    p_stage: parsed.data.stageId,
+    p_before: parsed.data.beforeId,
+    p_after: parsed.data.afterId,
+  })
+  const row = data?.[0]
+  if (error || !row) return failure(dbErrorMessage(error))
+  revalidatePath(`/o/${g.ctx.org.slug}/leads`, "layout")
+  revalidatePath(`/o/${g.ctx.org.slug}`, "page")
+  return success({ stageId: row.stage_id, position: Number(row.position) })
+}
+
+const renameStageSchema = z.object({ orgId: uuidSchema, stageId: uuidSchema, name: stageNameSchema })
+
+export async function renameStageAction(input: unknown): Promise<ActionResult<null>> {
+  const parsed = parseInput(renameStageSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "org.manage")
+  if (!g.ok) return g.result
+  const { data, error } = await g.supabase
+    .from("pipeline_stages")
+    .update({ name: parsed.data.name })
+    .eq("organization_id", parsed.data.orgId)
+    .eq("id", parsed.data.stageId)
+    .select("id")
+  if (error) return failure(dbErrorMessage(error))
+  if (!data?.length) return FORBIDDEN
+  revalidateOrg(g.ctx.org.slug)
+  return success(null, "Estágio renomeado.")
+}
