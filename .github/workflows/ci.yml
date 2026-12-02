@@ -67,7 +67,7 @@ jobs:
           cache: pnpm
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
       - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector
       - name: Exporta configuração do Supabase local
         run: |
