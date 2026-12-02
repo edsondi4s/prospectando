@@ -1,0 +1,18 @@
+# Architecture Decision Records
+
+Formato: contexto → alternativas → decisão → consequências. Status: `proposto` até validação.
+
+| ADR | Título | Status |
+|---|---|---|
+| 001 | Monorepo pnpm + Turborepo | proposto (resumo em ARCHITECTURE §4) |
+| 002 | Multi-tenancy por `organization_id` + RLS | proposto (detalhe em DATABASE §3) |
+| 003 | Client do usuário por padrão; service role restrito | proposto (resumo em ARCHITECTURE §4) |
+| [004](./004-filas.md) | BullMQ com Postgres como fonte da verdade | proposto |
+| [005](./005-site-document.md) | Websites como `SiteDocument` JSON tipado | proposto |
+| [006](./006-editor.md) | Editor visual próprio sobre dnd-kit | **requer validação** |
+| 007 | Sites publicados em app e domínio isolados | proposto (ARCHITECTURE §6.4) |
+| [008](./008-hospedagem-dominios.md) | Hospedagem e domínios customizados | **requer validação** |
+| [009](./009-ia.md) | Camada de IA independente de provedor | proposto |
+| 010 | Scripts de terceiros tipados + custom restrito | proposto (SECURITY §4) |
+| 011 | Google Maps JS para exibição de resultados do Places | proposto (exigência dos termos) |
+| 012 | Fontes auto-hospedadas em catálogo curado | proposto |

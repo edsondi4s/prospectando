@@ -1,0 +1,13 @@
+# Roadmap de Implementação
+
+Cada etapa termina com: testes executados, erros verificados, revisão de arquitetura, correções, documentação atualizada, registro em `docs/CHANGELOG.md` e identificação das dependências da próxima etapa.
+
+| Etapa | Entregas | Critérios de saída | Depende de |
+|---|---|---|---|
+| **1 — Análise e arquitetura** ✅ (concluída) | `ARCHITECTURE.md`, `DATABASE.md`, `SECURITY.md`, ADRs, riscos | Decisões validadas pelo responsável do produto | — |
+| **2 — Fundação** | Monorepo (pnpm/Turbo), config TS estrita, ESLint, design system (`packages/ui`, tokens claro/escuro), Supabase (migrations de identidade, organizações, membros, convites, audit), RLS + pgTAP, auth completa (cadastro, login, verificação, reset, MFA, sessões, perfil, organização, convites, papéis), shell do admin (sidebar, troca de org), CI (lint, typecheck, unit, pgTAP, e2e de auth) | Testes multi-tenant passando; e2e de cadastro→MFA→convite; Lighthouse do login ≥ metas | Projeto Supabase dev, SMTP |
+| **3 — Módulos operacionais** | Migrations de leads/pipeline/prospecção; central de leads + página detalhada; kanban com DnD, histórico, responsáveis, tags, lembretes; prospecção com Places (busca, mapa, raio, filtros, seleção em massa, importação, dedupe, score, cache, quotas); dashboard com dados reais | Testes de API/permissão por papel; e2e prospecção→lead→kanban | Chaves Google, Redis |
+| **4 — IA** | `packages/ai` (provider, prompts versionados, custo), `site-schema` v1, pipeline de 10 etapas no worker, retomada, status em tempo real, histórico/versões | Geração ponta a ponta com saída validada; testes de falha/retomada com provedor fake **somente em testes** | Chave do LLM |
+| **5 — Editor** | `editor-core` (comandos, undo/redo, seleção, agrupamento), `renderer` completo, UI (canvas, camadas, propriedades, responsivo, biblioteca, animações), autosave com revisão/409, versões, preview, assistente IA por patches | Testes unitários do core; e2e de edição/autosave/conflito | Etapa 4 |
+| **6 — Publicação** | `apps/sites`, subdomínios, domínios custom + verificação DNS + SSL via provedor, despublicação, preview privado assinado, SEO (meta, OG, Twitter, JSON-LD, sitemap, robots, canonical), auditoria e score SEO, integrações/pixels, scripts com CSP | e2e de publicar/despublicar; Lighthouse dos sites ≥ metas | Conta de hospedagem, domínios |
+| **7 — Qualidade** | Testes de segurança (headers, CSP, IDOR, rate limit), performance, responsividade, documentação de deploy/runbooks, monitoramento, backups testados, ambientes dev/staging/prod | Checklist ASVS L2 revisado; pipeline de deploy automatizado | Todas |
