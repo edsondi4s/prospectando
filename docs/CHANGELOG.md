@@ -4,3 +4,31 @@
 - Repositório inspecionado: vazio (greenfield), sem dependências herdadas.
 - Definidos: arquitetura de 3 apps (`web`, `sites`, `worker`) + pacotes compartilhados; modelo de dados multi-tenant com RLS; matriz RBAC; controles de segurança; estratégia de IA, filas, editor e publicação; riscos (Places ToS, LGPD, Instagram, WhatsApp opt-in, SSRF, XSS).
 - Pendências para iniciar a Etapa 2: validação de ADR-006 (editor) e ADR-008 (hospedagem); projeto Supabase de desenvolvimento; provedor SMTP.
+
+## Etapa 2 — Fundação (2026-12-02)
+Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Supabase (ADR-008), Anthropic como provedor inicial de IA, chaves da plataforma com quotas por organização.
+
+**Implementado**
+- Monorepo pnpm + Turborepo, TypeScript estrito, ESLint (sem `any`).
+- `packages/ui`: tokens (claro/escuro, contraste AA verificado), Button, Input, Field, Card, Badge, Alert, Dialog, DropdownMenu, Switch, Table, Tooltip, Avatar, Toaster etc.
+- `packages/security`: matriz RBAC, rate limiting em Redis (janela deslizante atômica, fail-closed em produção), `safeRedirectPath`.
+- `packages/observability`: logger pino com redação de segredos. `packages/db`: tipos e mapeamento de erros.
+- Banco: `organizations`, `profiles`, `organization_members`, `organization_invitations`, `audit_logs`; RLS forçada; FKs anti-IDOR; invariante "≥1 admin"; MFA por organização aplicado nas políticas; RPCs transacionais com auditoria; gestão de sessões.
+- App web (Next.js 16): proxy com renovação de sessão, CSP com nonce, `noindex` no painel, desvio para MFA pendente; cadastro, verificação, login, recuperação/redefinição de senha, MFA (cadastro, desafio, remoção), sessões (listar/encerrar), perfil, onboarding, organizações, membros, convites (e-mail via Resend ou link manual), papéis, auditoria paginada, exclusão/saída de organização; tela explícita de "configuração necessária".
+- CI: lint, typecheck, unitários, build, e2e público, pgTAP, e2e completo com Supabase local.
+
+**Verificado localmente**
+- 49 testes pgTAP (RLS, RBAC, MFA, convites, auditoria append-only, sessões, cascata).
+- 54 testes unitários. 27 e2e públicos (desktop e mobile), incluindo axe WCAG 2.1 AA nos temas claro e escuro.
+- Lighthouse da landing (mobile): Performance 96–98, Acessibilidade 100, Boas práticas 100, SEO 100. LCP com throttling real (DevTools): 1,6 s. A estimativa simulada (Lantern) indica 2,5–2,9 s, embora o LCP observado ocorra em 0,1 s. Monitorar com dados de campo (Web Vitals) na Etapa 7.
+
+**Não verificado neste ambiente (sem Docker)**
+- `e2e/full/organization-lifecycle.spec.ts` e a aplicação das migrations sobre o schema `auth` real do Supabase: executados apenas pelo job `e2e-full` do CI.
+
+**Pendências registradas**
+- Páginas de Termos de Uso e Política de Privacidade (conteúdo jurídico) — o cadastro já exige o aceite.
+- Troca de e-mail da conta e upload de avatar.
+- Tipos do banco gerados automaticamente (`supabase gen types`) no CI.
+- Sentry (aguarda DSN).
+
+**Dependências da Etapa 3**: projeto Supabase de desenvolvimento, Redis gerenciado (TCP), chaves Google Places API (New) + Maps JavaScript API (restrita por referrer).
