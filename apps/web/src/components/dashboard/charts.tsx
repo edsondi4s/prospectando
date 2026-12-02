@@ -40,7 +40,7 @@ export function DailyColumns({ data, label }: { data: { day: string; value: numb
   return (
     <figure className="grid gap-2">
       <div className="relative">
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full overflow-visible" role="img" aria-label={`${label}: ${total} no período`}>
+        <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full overflow-visible" role="group" aria-label={`${label}: ${total} no período`}>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke="var(--chart-grid)" strokeWidth={1} />
@@ -68,7 +68,7 @@ export function DailyColumns({ data, label }: { data: { day: string; value: numb
                   height={innerH}
                   fill="transparent"
                   tabIndex={0}
-                  role="button"
+                  role="img"
                   aria-label={`${fullDayFormat.format(new Date(d.day))}: ${d.value}`}
                   className="outline-none focus-visible:stroke-ring focus-visible:stroke-2"
                   onPointerEnter={() => setActive(i)}

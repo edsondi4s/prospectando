@@ -272,7 +272,7 @@ export default async function DashboardPage({
                 <ShieldAlert aria-hidden className="size-4 text-warning" />
                 <span>
                   MFA não é obrigatório para os membros.{" "}
-                  <Link href={`${base}/settings`} className="text-primary-text hover:underline">
+                  <Link href={`${base}/settings`} className="text-primary-text underline underline-offset-2 hover:no-underline">
                     Ajustar
                   </Link>
                 </span>
