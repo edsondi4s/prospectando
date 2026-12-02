@@ -89,7 +89,7 @@ Cada decisão está detalhada em `docs/adr/`. Resumo:
 | ADR-008 | Hospedagem e domínios custom | Vercel; Cloudflare for SaaS; Caddy on-demand TLS self-hosted | **Vercel (web + sites) + Vercel Domains API** atrás de interface `DomainProvider`; worker + Redis em Railway/Fly. **Requer validação.** |
 | ADR-009 | IA | SDK de um provedor acoplado; gateway | **Interface `LLMProvider`** com saída estruturada (JSON Schema derivado de Zod), adaptador inicial Anthropic, prompts versionados em código com hash persistido, orçamento por organização. |
 | ADR-010 | Scripts de terceiros | HTML livre; somente integrações tipadas | **Integrações tipadas por ID** (GA4, GTM, Meta Pixel, TikTok, etc.) + scripts custom restritos (perfil Admin/Dev, auditados, nunca executados no admin/editor, CSP por site). |
-| ADR-011 | Prospecção e mapas | Google Places + Maps JS; OpenStreetMap | **OpenStreetMap (Overpass + Nominatim + Leaflet), sem chave** — gratuito; atribuição ODbL obrigatória. Revisado em 2026-12-02 (antes: Google Places). Ver `docs/adr/011-prospeccao-openstreetmap.md`. |
+| ADR-011 | Prospecção e mapas | Google Places + Maps JS; OpenStreetMap | **OpenStreetMap (Overpass + Nominatim), sem chave; mapa removido por enquanto** — gratuito; atribuição ODbL obrigatória. Revisado em 2026-12-02 (antes: Google Places). Ver `docs/adr/011-prospeccao-openstreetmap.md`. |
 | ADR-012 | Fontes dos sites | Google Fonts CDN; self-host | **Catálogo curado auto-hospedado** (performance + LGPD). |
 
 ## 5. Módulos e responsabilidades
@@ -100,7 +100,7 @@ Cada decisão está detalhada em `docs/adr/`. Resumo:
 | Dashboard | `db` (funções SQL agregadas `SECURITY INVOKER`) | `web` | — |
 | Leads | `db`, `security` | `web` | — |
 | Kanban | `db` (movimentação via RPC transacional com histórico) | `web` | — |
-| Prospecção | `core/osm`, `queue`, scoring | `web` (busca, mapa), `worker` (importação em massa, enriquecimento) | OpenStreetMap: Overpass, Nominatim, tiles |
+| Prospecção | `core/osm`, `queue`, scoring | `web` (busca por nicho, região e quantidade), `worker` (importação em massa, enriquecimento) | OpenStreetMap: Overpass, Nominatim, tiles |
 | Geração IA | `ai`, `site-schema`, `queue` | `worker` (pipeline), `web` (status em tempo real via Supabase Realtime) | Provedor LLM |
 | Protótipos | `db`, `site-schema` | `web` | Storage |
 | Editor | `editor-core`, `renderer`, `site-schema` | `web` | — |
@@ -143,7 +143,7 @@ Saídas inválidas da IA são re-solicitadas com o erro de validação (máx. N 
 5. Domínio custom: registro no provedor → instruções DNS (CNAME + TXT de verificação) → worker verifica periodicamente → SSL emitido pelo provedor → status `active`.
 
 ## 7. Estratégia de renderização e performance
-- Admin: Server Components por padrão; componentes cliente apenas onde há interação (editor, kanban, mapa). Code splitting do editor e do mapa (`next/dynamic`).
+- Admin: Server Components por padrão; componentes cliente apenas onde há interação (editor, kanban). Code splitting do editor (`next/dynamic`).
 - Sites publicados: HTML estático via ISR, CSS gerado a partir dos tokens do tema (sem runtime de CSS-in-JS), JS mínimo (ilhas apenas para formulário/galeria/animações), imagens via loader com transformação + `width/height` explícitos (CLS), `fetchpriority=high` na imagem LCP, fontes `woff2` auto-hospedadas com `font-display: swap` e preload.
 - Metas Lighthouse (≥90/95/95/95) aplicadas como gate de CI via Lighthouse CI sobre sites de referência gerados.
 
@@ -177,7 +177,7 @@ Saídas inválidas da IA são re-solicitadas com o erro de validação (máx. N 
 | Supabase (3 projetos: dev, staging, prod) | Banco, Auth, Storage | Etapa 2 |
 | SMTP transacional (ex.: Resend/Postmark) | E-mails de verificação/recuperação/convite | Etapa 2 |
 | Redis gerenciado (TCP, não HTTP) | BullMQ, rate limit | Etapa 3 |
-| OpenStreetMap (Overpass, Nominatim, tiles) — sem conta | Prospecção e mapa | Etapa 3 (revisado) |
+| OpenStreetMap (Overpass, Nominatim) — sem conta | Prospecção | Etapa 3 (revisado) |
 | Provedor LLM (chave de API) | Geração de websites | Etapa 4 |
 | Vercel (ou alternativa escolhida) + domínio do admin + domínio dos sites | Deploy, domínios custom, SSL | Etapa 6 |
 | Sentry | Monitoramento | Etapa 2 (opcional) / Etapa 7 |
