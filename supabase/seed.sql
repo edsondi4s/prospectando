@@ -1,0 +1,2 @@
+-- Seed intencionalmente vazio: nenhum dado fictício é inserido.
+-- Dados de referência (ex.: estágios padrão do pipeline) são criados por migrations/funções.
