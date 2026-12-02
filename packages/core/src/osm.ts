@@ -35,6 +35,12 @@ export const MAX_RADIUS_METERS = 50_000
 export const MAX_REGION_SPAN_DEGREES = 1.2
 export const MAX_RESULTS = 100
 const OVERPASS_FETCH_LIMIT = 400
+/** Limite que a consulta pede ao Overpass (raio, caixa); o cliente espera mais (fila do servidor). */
+const OVERPASS_QUERY_TIMEOUT_S = 20
+/** Margem para a fila do Overpass: o cliente não desiste antes do servidor responder. */
+const OVERPASS_QUEUE_MARGIN_MS = 15_000
+/** Sem resposta da instância nesse prazo, a próxima começa em paralelo (vale a primeira). */
+export const OVERPASS_HEDGE_DELAY_MS = 6_000
 
 /**
  * Quantos elementos pedir ao Overpass para entregar `maxResults` leads: uma folga
@@ -142,7 +148,7 @@ export function areaFilter(area: SearchArea): string {
  */
 export function buildOverpassQuery(keyword: string, area: SearchArea, maxResults: number = MAX_RESULTS): string {
   const where = areaFilter(area)
-  let header = `[out:json][timeout:25][maxsize:33554432];`
+  let header = `[out:json][timeout:${OVERPASS_QUERY_TIMEOUT_S}][maxsize:33554432];`
   if (area.kind === "admin") {
     if (!/^(\d{7}|BR-[A-Z]{2})$/.test(area.value)) throw new OsmError("invalid_request", "Região inválida")
     const timeout = area.tag === "ISO3166-2" ? 90 : 40
@@ -223,7 +229,16 @@ export type OsmErrorCode =
   | "unavailable"
   | "invalid_response"
 
+export interface OverpassAttempt {
+  url: string
+  code: OsmErrorCode
+  status: number | null
+  ms: number
+}
+
 export class OsmError extends Error {
+  /** Tentativas por instância (para o log; nunca exibido ao usuário). */
+  attempts: OverpassAttempt[] = []
   constructor(
     readonly code: OsmErrorCode,
     message: string,
@@ -524,7 +539,7 @@ const GEOCODE_CACHE_MAX = 500
 
 export function createOsmClient(options: OsmClientOptions): OsmClient {
   const doFetch: FetchLike = options.fetch ?? ((input, init) => fetch(input, init))
-  const timeoutMs = options.timeoutMs ?? 25_000
+  const timeoutMs = options.timeoutMs ?? OVERPASS_QUERY_TIMEOUT_S * 1000 + OVERPASS_QUEUE_MARGIN_MS
   const overpassUrls = options.overpassUrl
     ? [requireHttps(options.overpassUrl, "OVERPASS_URL")]
     : PUBLIC_OVERPASS_URLS.map((url) => requireHttps(url, "OVERPASS_URL"))
@@ -536,13 +551,13 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
   let nominatimQueue: Promise<unknown> = Promise.resolve()
   let lastNominatim = Number.NEGATIVE_INFINITY
 
-  async function request(url: string, init: RequestInit, service: string, requestTimeoutMs = timeoutMs): Promise<unknown> {
+  async function request(url: string, init: RequestInit, service: string, requestTimeoutMs = timeoutMs, cancel?: AbortSignal): Promise<unknown> {
     let response: Response
     try {
       response = await doFetch(url, {
         ...init,
         headers: { "User-Agent": options.userAgent, Accept: "application/json", ...(init.headers ?? {}) },
-        signal: AbortSignal.timeout(requestTimeoutMs),
+        signal: cancel ? AbortSignal.any([AbortSignal.timeout(requestTimeoutMs), cancel]) : AbortSignal.timeout(requestTimeoutMs),
         redirect: "error",
       })
     } catch (error) {
@@ -616,38 +631,94 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
   const unhealthyUntil = new Map<string, number>()
   const resultCache = new Map<string, { at: number; value: unknown }>()
 
+  async function attemptOverpass(url: string, body: string, requestTimeoutMs: number, cancel: AbortSignal): Promise<unknown> {
+    const json = await request(
+      url,
+      { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body },
+      "Overpass",
+      requestTimeoutMs,
+      cancel,
+    )
+    if (isRecord(json) && typeof json.remark === "string" && /timed out|out of memory/i.test(json.remark)) {
+      throw new OsmError("timeout", "A busca demorou demais")
+    }
+    if (!isRecord(json) || !Array.isArray(json.elements)) throw new OsmError("invalid_response", "Resposta inesperada do Overpass")
+    return json
+  }
+
+  /**
+   * Instâncias em sequência escalonada: a próxima começa quando a anterior falha
+   * ou demora mais que OVERPASS_HEDGE_DELAY_MS; a primeira resposta válida vence
+   * e as demais são canceladas. Instâncias que falharam há pouco vão para o fim.
+   */
   async function runOverpass(query: string, requestTimeoutMs: number): Promise<unknown> {
     const hit = resultCache.get(query)
     if (hit && now() - hit.at < RESULT_TTL_MS) return hit.value
     const body = new URLSearchParams({ data: query }).toString()
     const ordered = [...overpassUrls].sort((a, b) => Number((unhealthyUntil.get(a) ?? 0) > now()) - Number((unhealthyUntil.get(b) ?? 0) > now()))
-    let lastError: OsmError | null = null
-    for (const url of ordered) {
-      try {
-        const json = await request(
-          url,
-          { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body },
-          "Overpass",
-          requestTimeoutMs,
-        )
-        if (isRecord(json) && typeof json.remark === "string" && /timed out|out of memory/i.test(json.remark)) {
-          throw new OsmError("timeout", "A busca demorou demais")
-        }
-        if (!isRecord(json) || !Array.isArray(json.elements)) throw new OsmError("invalid_response", "Resposta inesperada do Overpass")
-        unhealthyUntil.delete(url)
-        if (resultCache.size >= RESULT_CACHE_MAX) resultCache.delete(resultCache.keys().next().value as string)
-        resultCache.set(query, { at: now(), value: json })
-        return json
-      } catch (error) {
-        // Instância sobrecarregada ou fora do ar: tenta a próxima. Erros da consulta não.
-        if (error instanceof OsmError && (error.code === "invalid_request" || error.code === "invalid_response")) throw error
-        unhealthyUntil.set(url, now() + UNHEALTHY_MS)
-        const current = error instanceof OsmError ? error : new OsmError("unavailable", "Overpass indisponível")
-        // "timeout" (consulta pesada) é mais útil ao usuário que "busy"; mantém o mais informativo.
-        if (!lastError || current.code === "timeout") lastError = current
+    const cancel = new AbortController()
+    const attempts: OverpassAttempt[] = []
+    const started = Date.now()
+
+    const json = await new Promise<unknown>((resolve, reject) => {
+      let next = 0
+      let pending = 0
+      let settled = false
+      let hedgeTimer: ReturnType<typeof setTimeout> | undefined
+      let lastError: OsmError | null = null
+
+      const finish = () => {
+        if (pending > 0 || next < ordered.length || settled) return
+        settled = true
+        const error = lastError ?? new OsmError("unavailable", "Overpass indisponível")
+        error.attempts = attempts
+        reject(error)
       }
-    }
-    throw lastError ?? new OsmError("unavailable", "Overpass indisponível")
+
+      const launch = () => {
+        if (settled || next >= ordered.length) return
+        const url = ordered[next++] as string
+        pending += 1
+        clearTimeout(hedgeTimer)
+        if (next < ordered.length) hedgeTimer = setTimeout(launch, OVERPASS_HEDGE_DELAY_MS)
+        attemptOverpass(url, body, requestTimeoutMs, cancel.signal).then(
+          (value) => {
+            pending -= 1
+            if (settled) return
+            settled = true
+            clearTimeout(hedgeTimer)
+            unhealthyUntil.delete(url)
+            cancel.abort()
+            resolve(value)
+          },
+          (error: unknown) => {
+            pending -= 1
+            if (settled) return
+            const current = error instanceof OsmError ? error : new OsmError("unavailable", "Overpass indisponível")
+            attempts.push({ url, code: current.code, status: current.status, ms: Date.now() - started })
+            // Erro da própria consulta: outra instância não resolveria.
+            if (current.code === "invalid_request" || current.code === "invalid_response") {
+              settled = true
+              clearTimeout(hedgeTimer)
+              cancel.abort()
+              current.attempts = attempts
+              reject(current)
+              return
+            }
+            unhealthyUntil.set(url, now() + UNHEALTHY_MS)
+            // "timeout" (consulta pesada) é mais útil ao usuário que "busy"; mantém o mais informativo.
+            if (!lastError || current.code === "timeout") lastError = current
+            launch()
+            finish()
+          },
+        )
+      }
+      launch()
+    })
+
+    if (resultCache.size >= RESULT_CACHE_MAX) resultCache.delete(resultCache.keys().next().value as string)
+    resultCache.set(query, { at: now(), value: json })
+    return json
   }
 
   async function searchByText(keyword: string, regionText: string, maxResults: number | undefined): Promise<OsmSearchResult> {
@@ -688,7 +759,7 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
         const isState = admin.kind === "state"
         const query = buildOverpassQuery(params.keyword, adminArea(admin), params.limit)
         // Estado inteiro: o Overpass pode levar mais de um minuto.
-        const json = await runOverpass(query, isState ? Math.max(timeoutMs, 100_000) : Math.max(timeoutMs, 50_000))
+        const json = await runOverpass(query, isState ? Math.max(timeoutMs, 90_000 + OVERPASS_QUEUE_MARGIN_MS) : Math.max(timeoutMs, 40_000 + OVERPASS_QUEUE_MARGIN_MS))
         const areaFound = isRecord(json) && Array.isArray(json.elements) && json.elements.some((e) => isRecord(e) && e.type === "area")
         if (areaFound) {
           const region: RegionContext = isState ? { city: null, state: admin.uf } : { city: admin.name, state: admin.uf }

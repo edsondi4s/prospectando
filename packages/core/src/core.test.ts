@@ -7,6 +7,7 @@ import {
   matchNiches,
   MAX_RESULTS,
   OsmError,
+  OVERPASS_HEDGE_DELAY_MS,
   parseElement,
   parseNominatimResponse,
   parseOutline,
@@ -104,7 +105,7 @@ describe("osm: catálogo e consulta", () => {
 
   it("nicho conhecido usa filtros exatos (indexados) e não faz regex global no nome", () => {
     const q = buildOverpassQuery("pizzaria", { kind: "around", latitude: -23.5, longitude: -46.6, radiusMeters: 999_999 })
-    expect(q).toContain("[out:json][timeout:25]")
+    expect(q).toContain("[out:json][timeout:20]")
     // Raio limitado a 50 km e convertido em caixa (filtro espacial indexado).
     expect(q).not.toContain("around")
     expect(q).toContain('nwr["amenity"="restaurant"]["cuisine"~"pizza"]["name"](-23.949156,-47.089778,-23.050844,-46.110222);')
@@ -354,6 +355,42 @@ describe("osm: cliente", () => {
     expect(r.places).toHaveLength(10)
     expect(r.total).toBe(30)
     expect(decodeURIComponent(String(must(fetch.mock.calls[0])[1].body)).replace(/\+/g, " ")).toContain("out center tags qt 40;")
+  })
+
+  it("instância lenta: a próxima começa em paralelo e a primeira resposta vence", async () => {
+    vi.useFakeTimers()
+    try {
+      let slowAborted = false
+      const fetch = vi.fn((url: string, init: RequestInit) => {
+        if (url.includes("overpass-api.de")) {
+          return new Promise<Response>((_, reject) => {
+            init.signal?.addEventListener("abort", () => {
+              slowAborted = true
+              reject(Object.assign(new Error("aborted"), { name: "AbortError" }))
+            })
+          })
+        }
+        return Promise.resolve(new Response(JSON.stringify(overpassOk), { status: 200 }))
+      })
+      const client = createOsmClient({ userAgent: "x", fetch })
+      const pending = client.search({ keyword: "padaria", center: { latitude: -23.55, longitude: -46.63 } })
+      await vi.advanceTimersByTimeAsync(OVERPASS_HEDGE_DELAY_MS)
+      const r = await pending
+      expect(r.places).toHaveLength(1)
+      expect(fetch.mock.calls.map(([u]) => u)).toEqual(["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"])
+      expect(slowAborted).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("registra as tentativas de cada instância quando todas falham", async () => {
+    const fetch = fakeFetch(() => new Response("", { status: 504 }))
+    const client = createOsmClient({ userAgent: "x", fetch })
+    const error = await client.search({ keyword: "padaria", center: { latitude: -23.55, longitude: -46.63 } }).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(OsmError)
+    expect((error as OsmError).code).toBe("busy")
+    expect((error as OsmError).attempts.map((a) => [a.code, a.status])).toEqual([["busy", 504], ["busy", 504], ["busy", 504]])
   })
 
   it("reaproveita a mesma consulta por 10 min", async () => {

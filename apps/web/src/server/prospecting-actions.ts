@@ -139,7 +139,8 @@ export async function searchPlacesAction(input: unknown): Promise<ActionResult<S
     })
   } catch (error) {
     const code: OsmErrorCode = error instanceof OsmError ? error.code : "unavailable"
-    logger.error({ err: error, code }, "osm: falha na busca")
+    // Tentativas por instância (URL, código, status, ms) ajudam a diagnosticar sobrecarga x rede local.
+    logger.error({ err: error, code, attempts: error instanceof OsmError ? error.attempts : undefined }, "osm: falha na busca")
     await supabase.rpc("complete_prospecting_search", {
       p_search: reservation.search_id,
       p_status: "failed",

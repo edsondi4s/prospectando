@@ -147,3 +147,11 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
   - Typecheck, lint e build.
   - Formulário conferido no navegador.
   - O e2e confere que o mapa não aparece e que o campo de quantidade funciona.
+
+## Correção: "servidores sobrecarregados" em buscas pequenas (2026-12-02)
+- Causa: o cliente esperava 25 s, o mesmo limite pedido ao Overpass, e desistia enquanto a consulta ainda estava na fila do servidor público.
+- Agora a consulta pede 20 s e o cliente espera 35 s. Para cidade são 40 s e 55 s; para estado, 90 s e 105 s.
+- Se uma instância não responder em 6 s, a próxima começa em paralelo. A primeira resposta válida vence e as outras são canceladas.
+- O log de erro passa a trazer cada tentativa: instância, código, status HTTP e tempo.
+- Verificado: 45 testes em `core`, com disparo paralelo (relógio simulado) e registro das tentativas.
+- Não verificado aqui: o Overpass real, que está bloqueado neste ambiente.

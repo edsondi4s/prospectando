@@ -19,6 +19,7 @@ A prospecção usava o Google Places (Text Search New), que exige conta de fatur
 - Nominatim: no máximo 1 requisição/s por processo (fila + intervalo de 1,1 s), cache de 24 h, `User-Agent` identificando o app.
 - Overpass: `timeout:25`, `maxsize` 32 MB, até 400 elementos, 100 exibidos (os mais promissores). Nichos do catálogo usam filtros de valor exato (indexados); a busca pelo nome (regex) só roda para termos fora do catálogo e apenas sobre estabelecimentos já restritos à área. Uma regex no nome como primeiro filtro varre o índice global e estoura o tempo.
 - Instâncias públicas em sequência quando uma está sobrecarregada (timeout, 429, 5xx): overpass-api.de → overpass.private.coffee → overpass.kumi.systems. Com `OVERPASS_URL`, só ela é usada.
+- Consulta pede `timeout:20` ao Overpass e o cliente espera 35 s (margem para a fila do servidor); se uma instância não responder em 6 s, a próxima começa em paralelo e a primeira resposta vence (as demais são canceladas). Falhas registram no log a URL, o código, o status e o tempo de cada tentativa.
 - Resultado da mesma consulta reaproveitado por 10 min; instância que falha (timeout, 429, 5xx) vai para o fim da fila por 3 min.
 - Sem resposta da instância no prazo = "servidores sobrecarregados" (não é culpa da consulta); só o aviso do próprio Overpass de consulta pesada pede para reduzir a área.
 - Quantidade de leads escolhida pelo usuário (10–100): o Overpass recebe só 4× esse número (mín. 40, máx. 400) para ordenar os mais promissores.
