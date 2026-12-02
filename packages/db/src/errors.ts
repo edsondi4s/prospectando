@@ -1,0 +1,48 @@
+/**
+ * Mapeamento de erros do Postgres/PostgREST para códigos de domínio estáveis.
+ * As funções SQL levantam exceções com HINT = código (ver migrations).
+ */
+export const DB_ERROR_MESSAGES = {
+  unauthenticated: "Sua sessão expirou. Entre novamente.",
+  forbidden: "Você não tem permissão para esta ação.",
+  mfa_required: "Esta ação exige verificação em duas etapas (MFA).",
+  not_found: "Registro não encontrado.",
+  slug_taken: "Este identificador já está em uso.",
+  org_limit: "Limite de organizações criadas atingido.",
+  last_admin: "A organização precisa manter ao menos um administrador.",
+  already_member: "Esta pessoa já é membro da organização.",
+  invitation_limit: "Limite de convites pendentes atingido.",
+  invitation_invalid: "Convite inválido ou revogado.",
+  invitation_used: "Este convite já foi utilizado.",
+  invitation_expired: "Este convite expirou. Solicite um novo.",
+  invitation_not_pending: "Este convite não está mais pendente.",
+  invitation_email_mismatch: "Este convite foi enviado para outro e-mail.",
+  email_not_verified: "Confirme seu e-mail antes de continuar.",
+  confirmation_mismatch: "A confirmação digitada não confere.",
+  invalid_action: "Ação inválida.",
+  invalid_metadata: "Dados inválidos.",
+  unknown: "Não foi possível concluir a operação. Tente novamente.",
+} as const
+
+export type DbErrorCode = keyof typeof DB_ERROR_MESSAGES
+
+export interface PostgrestLikeError {
+  code?: string | null
+  message?: string | null
+  hint?: string | null
+  details?: string | null
+}
+
+export function toDbErrorCode(error: PostgrestLikeError | null | undefined): DbErrorCode {
+  if (!error) return "unknown"
+  const hint = error.hint ?? ""
+  if (hint in DB_ERROR_MESSAGES) return hint as DbErrorCode
+  if (error.code === "42501") return "forbidden"
+  if (error.code === "PGRST116" || error.code === "P0002") return "not_found"
+  if (error.code === "28000" || error.code === "PGRST301") return "unauthenticated"
+  return "unknown"
+}
+
+export function dbErrorMessage(error: PostgrestLikeError | null | undefined): string {
+  return DB_ERROR_MESSAGES[toDbErrorCode(error)]
+}

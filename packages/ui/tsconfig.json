@@ -1,0 +1,1 @@
+{ "extends": "@leadstudio/config/tsconfig/library.json", "include": ["src"] }

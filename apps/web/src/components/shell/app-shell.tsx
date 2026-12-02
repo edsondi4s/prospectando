@@ -1,0 +1,89 @@
+"use client"
+
+import { can, type OrgRole } from "@leadstudio/security"
+import { Button } from "@leadstudio/ui/button"
+import { Dialog, DialogContent, DialogTitle } from "@leadstudio/ui/dialog"
+import { LayoutDashboard, Menu, ScrollText, Settings, Users } from "lucide-react"
+import Link from "next/link"
+import * as React from "react"
+import { LogoMark } from "../logo"
+import { NavLink } from "./nav-link"
+import { OrgSwitcher, type OrgOption } from "./org-switcher"
+import { UserMenu } from "./user-menu"
+
+export interface ShellProps {
+  current: OrgOption | null
+  organizations: OrgOption[]
+  user: { name: string; email: string }
+  children: React.ReactNode
+}
+
+function SidebarContent({ current, organizations, user, onNavigate }: Omit<ShellProps, "children"> & { onNavigate?: () => void }) {
+  const base = current ? `/o/${current.slug}` : null
+  const role: OrgRole | null = current?.role ?? null
+  return (
+    <div className="flex h-full flex-col gap-4 p-3">
+      <OrgSwitcher current={current} organizations={organizations} />
+      {base ? (
+        <nav aria-label="Navegação principal" className="grid gap-5">
+          <div className="grid gap-0.5">
+            <NavLink href={base} exact icon={<LayoutDashboard />} onNavigate={onNavigate}>
+              Visão geral
+            </NavLink>
+          </div>
+          <div className="grid gap-0.5">
+            <p className="px-2.5 pb-1 text-2xs font-medium tracking-wide text-muted-foreground uppercase">Organização</p>
+            <NavLink href={`${base}/settings`} exact icon={<Settings />} onNavigate={onNavigate}>
+              Configurações
+            </NavLink>
+            <NavLink href={`${base}/settings/members`} icon={<Users />} onNavigate={onNavigate}>
+              Membros
+            </NavLink>
+            {can(role, "audit.read") ? (
+              <NavLink href={`${base}/settings/audit`} icon={<ScrollText />} onNavigate={onNavigate}>
+                Auditoria
+              </NavLink>
+            ) : null}
+          </div>
+        </nav>
+      ) : null}
+      <div className="mt-auto">
+        <UserMenu name={user.name} email={user.email} />
+      </div>
+    </div>
+  )
+}
+
+export function AppShell({ children, ...props }: ShellProps) {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
+      <aside className="sticky top-0 hidden h-dvh border-r border-border bg-surface/60 lg:block">
+        <SidebarContent {...props} />
+      </aside>
+
+      <div className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur lg:hidden">
+        <Button variant="ghost" size="icon-sm" aria-label="Abrir menu" onClick={() => setOpen(true)}>
+          <Menu />
+        </Button>
+        <Link href={props.current ? `/o/${props.current.slug}` : "/onboarding"} className="flex items-center gap-2">
+          <LogoMark className="size-6" />
+          <span className="truncate text-sm font-semibold">{props.current?.name ?? "LeadStudio AI"}</span>
+        </Link>
+      </div>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          hideClose
+          className="top-0 left-0 h-dvh max-w-[280px] translate-x-0 translate-y-0 rounded-none border-y-0 border-l-0 p-0 data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left"
+        >
+          <DialogTitle className="sr-only">Menu</DialogTitle>
+          <SidebarContent {...props} onNavigate={() => setOpen(false)} />
+        </DialogContent>
+      </Dialog>
+
+      <main id="conteudo" className="min-w-0">
+        <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8 sm:py-10">{children}</div>
+      </main>
+    </div>
+  )
+}
