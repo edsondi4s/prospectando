@@ -53,6 +53,8 @@ describe("prospecção", () => {
     expect(prospectingSearchSchema.safeParse({ keyword: "p" }).success).toBe(false)
     expect(prospectingSearchSchema.safeParse({ keyword: "padaria", radiusKm: 80 }).success).toBe(false)
     expect(prospectingSearchSchema.parse({ keyword: "padaria", region: "Moema" })).toMatchObject({ center: null, radiusKm: 5 })
+    expect(prospectingSearchSchema.parse({ keyword: "padaria", region: "Moema" }).limit).toBe(20)
+    expect(prospectingSearchSchema.safeParse({ keyword: "padaria", region: "Moema", limit: 500 }).success).toBe(false)
   })
 
   it("limita a importação a 60 itens", () => {

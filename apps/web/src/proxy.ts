@@ -20,7 +20,6 @@ export async function proxy(request: NextRequest) {
     nonce,
     supabaseUrl: envStatus.ok ? envStatus.env.NEXT_PUBLIC_SUPABASE_URL : undefined,
     dev,
-    osmTiles: /^\/o\/[^/]+\/prospecting(?:\/|$)/.test(request.nextUrl.pathname),
   })
 
   const requestHeaders = new Headers(request.headers)

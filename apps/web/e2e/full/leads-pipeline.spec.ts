@@ -101,10 +101,13 @@ test("dashboard reflete os dados e prospecção sem chave mostra estado não con
   expect(axe.violations).toEqual([])
 
   await page.goto(`/o/${slug}/prospecting`)
-  // Prospecção sem chave: formulário e mapa disponíveis (a busca externa não é executada no CI).
+  // Prospecção sem chave: formulário disponível (a busca externa não é executada no CI).
   await expect(page.getByLabel("Nicho ou palavra-chave")).toBeVisible()
   await expect(page.getByRole("button", { name: "Buscar empresas" })).toBeVisible()
-  await expect(page.getByRole("application", { name: /Mapa/ })).toBeVisible()
+  // Sem mapa por enquanto: só nicho, região e quantidade de leads.
+  await expect(page.getByRole("application", { name: /Mapa/ })).toHaveCount(0)
+  await expect(page.getByLabel("Quantidade de leads")).toHaveValue("20")
+  await page.getByLabel("Quantidade de leads").selectOption("10")
 
   // Sugestão de nichos: o chip preenche o termo e o nicho é reconhecido.
   await page.getByRole("button", { name: "Padaria", exact: true }).click()

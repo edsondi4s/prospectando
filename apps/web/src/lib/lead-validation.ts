@@ -129,6 +129,8 @@ export const prospectingSearchSchema = z.object({
     .nullable()
     .default(null),
   radiusKm: z.number().min(0.5).max(50).default(5),
+  /** Quantidade de leads a prospectar (limita também o que é pedido ao OpenStreetMap). */
+  limit: z.number().int().min(1, "Mínimo de 1 lead.").max(100, "Máximo de 100 leads por busca.").default(20),
   /** Cidade ou estado escolhido no autocomplete (dados do IBGE). */
   place: placeSchema.nullable().default(null),
 })

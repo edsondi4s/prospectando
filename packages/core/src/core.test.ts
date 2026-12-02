@@ -346,6 +346,16 @@ describe("osm: cliente", () => {
     expect(r.places.map((p) => p.placeId)).toEqual(["node/123"])
   })
 
+  it("respeita a quantidade de leads pedida e pede ao Overpass só uma folga proporcional", async () => {
+    const many = { elements: Array.from({ length: 30 }, (_, i) => ({ ...node, id: 1000 + i, lat: -23.55 + i * 1e-5 })) }
+    const fetch = fakeFetch(() => new Response(JSON.stringify(many), { status: 200 }))
+    const client = createOsmClient({ userAgent: "x", fetch })
+    const r = await client.search({ keyword: "padaria", center: { latitude: -23.55, longitude: -46.63 }, radiusMeters: 2000, limit: 10 })
+    expect(r.places).toHaveLength(10)
+    expect(r.total).toBe(30)
+    expect(decodeURIComponent(String(must(fetch.mock.calls[0])[1].body)).replace(/\+/g, " ")).toContain("out center tags qt 40;")
+  })
+
   it("reaproveita a mesma consulta por 10 min", async () => {
     let t = 0
     const fetch = fakeFetch(() => new Response(JSON.stringify(overpassOk), { status: 200 }))

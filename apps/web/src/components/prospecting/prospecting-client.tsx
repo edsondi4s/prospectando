@@ -10,14 +10,13 @@ import { Input } from "@leadstudio/ui/input"
 import { NativeSelect } from "@leadstudio/ui/select"
 import { Switch } from "@leadstudio/ui/switch"
 import { toast } from "@leadstudio/ui/toaster"
-import { Crosshair, Download, ExternalLink, Globe, Mail, MapPin, Phone, Search, Sparkles, X } from "lucide-react"
+import { Download, ExternalLink, Globe, Mail, MapPin, Phone, Search, Sparkles } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 import { FormError } from "@/components/form-error"
 import { prospectingSearchSchema, type PlaceInput } from "@/lib/lead-validation"
-import { importLeadsAction, resolvePlaceAction, searchPlacesAction, type CepOutcome, type ProspectResult } from "@/server/prospecting-actions"
+import { importLeadsAction, searchPlacesAction, type CepOutcome, type ProspectResult } from "@/server/prospecting-actions"
 import { ScoreBadge } from "../leads/lead-badges"
-import { ProspectMap, type MapBoundary } from "./prospect-map"
 import { RegionCombobox } from "./region-combobox"
 
 interface Quota {
@@ -28,8 +27,11 @@ interface Quota {
 interface SearchState {
   keyword: string
   region: string
+  /** Centro do bairro quando a região veio de um CEP (busca num raio fixo). */
   center: { latitude: number; longitude: number } | null
   radiusKm: number
+  /** Quantidade de leads a prospectar. */
+  limit: number
   /** Cidade ou estado escolhido na lista; null quando a região é texto livre. */
   place: PlaceInput | null
 }
@@ -44,7 +46,9 @@ function nicheHint(keyword: string): string {
   return `Nicho reconhecido: ${found.map((n) => n.label).join(", ")} (busca por categoria, mais completa).`
 }
 
-const RADIUS_OPTIONS = [1, 2, 5, 10, 20, 50] as const
+/** Raio usado quando a região vem de um CEP. */
+const CEP_RADIUS_KM = 2
+const LIMIT_OPTIONS = [10, 20, 50, 100] as const
 
 export function ProspectingClient({
   orgId,
@@ -55,17 +59,13 @@ export function ProspectingClient({
   slug: string
   initialQuota: Quota
 }) {
-  const [form, setForm] = React.useState<SearchState>({ keyword: "", region: "", center: null, radiusKm: 5, place: null })
+  const [form, setForm] = React.useState<SearchState>({ keyword: "", region: "", center: null, radiusKm: CEP_RADIUS_KM, limit: 20, place: null })
   const [errors, setErrors] = React.useState<{ keyword?: string; region?: string }>({})
   const [formError, setFormError] = React.useState<string | null>(null)
   const [lastQuery, setLastQuery] = React.useState<SearchState | null>(null)
   const [results, setResults] = React.useState<ProspectResult[]>([])
   const [searchId, setSearchId] = React.useState<string | null>(null)
   const [summary, setSummary] = React.useState<{ total: number; regionLabel: string | null } | null>(null)
-  /** Contorno da região mostrado no mapa (cidade/estado escolhido ou região buscada por texto). */
-  const [boundary, setBoundary] = React.useState<MapBoundary | null>(null)
-  const [locating, setLocating] = React.useState(false)
-  const placeRequest = React.useRef(0)
   const [quota, setQuota] = React.useState(initialQuota)
   const [selected, setSelected] = React.useState<Set<string>>(new Set())
   const [imported, setImported] = React.useState<Record<string, string>>({})
@@ -86,11 +86,6 @@ export function ProspectingClient({
       setQuota(result.data.quota)
       setSearchId(result.data.searchId)
       setSummary({ total: result.data.total, regionLabel: result.data.regionLabel })
-      // Região digitada à mão: o mapa passa a mostrar a área que foi consultada.
-      const area = result.data.area
-      if (area?.kind === "bbox") {
-        setBoundary({ bbox: { south: area.south, west: area.west, north: area.north, east: area.east }, outline: null })
-      }
       setLastQuery(query)
       setResults(result.data.places)
       setSelected(new Set())
@@ -110,7 +105,7 @@ export function ProspectingClient({
       return
     }
     if (!form.region.trim() && !form.center && !form.place) {
-      setErrors({ region: "Informe a região ou clique no mapa." })
+      setErrors({ region: "Informe a região." })
       return
     }
     setErrors({})
@@ -169,58 +164,17 @@ export function ProspectingClient({
     })
   }
 
-  const points = React.useMemo(
-    () =>
-      visible.flatMap((p) =>
-        p.latitude !== null && p.longitude !== null
-          ? [{ id: p.placeId, name: p.name, latitude: p.latitude, longitude: p.longitude, highlighted: !p.websiteUrl }]
-          : [],
-      ),
-    [visible],
-  )
-  /** Clique no mapa: a busca passa a ser o círculo; a região escolhida antes deixa de valer. */
-  const pickCenter = React.useCallback((center: { latitude: number; longitude: number }) => {
-    placeRequest.current += 1
-    setBoundary(null)
-    setLocating(false)
-    setForm((f) => ({ ...f, center, place: null, region: f.place || f.region ? "" : f.region }))
-  }, [])
+  const selectPlace = (place: PlaceInput, label: string) => setForm((f) => ({ ...f, region: label, place, center: null }))
 
-  /** Cidade/estado escolhido: busca o contorno para o mapa (a busca usa o limite oficial mesmo sem ele). */
-  const showPlace = (place: PlaceInput) => {
-    const id = ++placeRequest.current
-    setBoundary(null)
-    setLocating(true)
-    void resolvePlaceAction({ orgId, place }).then((result) => {
-      if (id !== placeRequest.current) return
-      setLocating(false)
-      if (result.ok && result.data) setBoundary({ bbox: result.data.bbox, outline: result.data.outline })
-    })
-  }
+  /** CEP: busca num raio fixo em torno do bairro; sem o bairro, na cidade do CEP. */
+  const selectCep = (cep: CepOutcome) =>
+    setForm((f) =>
+      cep.center
+        ? { ...f, region: cep.label, place: null, center: cep.center, radiusKm: CEP_RADIUS_KM }
+        : { ...f, region: cep.label, place: cep.city, center: null },
+    )
 
-  const selectPlace = (place: PlaceInput, label: string) => {
-    setForm((f) => ({ ...f, region: label, place, center: null }))
-    showPlace(place)
-  }
-
-  const selectCep = (cep: CepOutcome) => {
-    if (cep.center) {
-      placeRequest.current += 1
-      setBoundary(null)
-      setLocating(false)
-      setForm((f) => ({ ...f, region: cep.label, place: null, center: cep.center, radiusKm: 2 }))
-      return
-    }
-    setForm((f) => ({ ...f, region: cep.label, place: cep.city, center: null }))
-    if (cep.city) showPlace(cep.city)
-  }
-
-  const changeRegionText = (text: string) => {
-    placeRequest.current += 1
-    setBoundary(null)
-    setLocating(false)
-    setForm((f) => ({ ...f, region: text, place: null }))
-  }
+  const changeRegionText = (text: string) => setForm((f) => ({ ...f, region: text, place: null, center: null }))
 
   return (
     <div className="grid gap-6">
@@ -261,13 +215,11 @@ export function ProspectingClient({
                 label="Região"
                 description={
                   form.center
-                    ? `Buscando no círculo de ${form.radiusKm} km do mapa.`
+                    ? `CEP: busca num raio de ${form.radiusKm} km do bairro.`
                     : form.place
                       ? form.place.kind === "state"
                         ? "Estado inteiro: use um nicho da lista."
-                        : locating
-                          ? "Localizando no mapa…"
-                          : "Cidade inteira, pelo limite oficial do município."
+                        : "Cidade inteira, pelo limite oficial do município."
                       : "Cidade, estado, bairro + cidade ou CEP."
                 }
                 error={errors.region}
@@ -306,34 +258,21 @@ export function ProspectingClient({
                   })}
                 </div>
               </div>
-              <Field id="p-radius" label="Raio a partir do centro" description={form.center ? "Centro definido no mapa." : "Clique no mapa para definir o centro."}>
+              <Field
+                id="p-limit"
+                label="Quantidade de leads"
+                description="Os mais promissores primeiro. Quantidades menores deixam a busca mais rápida."
+              >
                 {(p) => (
-                  <NativeSelect
-                    {...p}
-                    value={String(form.radiusKm)}
-                    disabled={!form.center}
-                    onChange={(e) => setForm((f) => ({ ...f, radiusKm: Number(e.target.value) }))}
-                  >
-                    {RADIUS_OPTIONS.map((r) => (
-                      <option key={r} value={r}>
-                        {r} km
+                  <NativeSelect {...p} value={String(form.limit)} onChange={(e) => setForm((f) => ({ ...f, limit: Number(e.target.value) }))}>
+                    {LIMIT_OPTIONS.map((n) => (
+                      <option key={n} value={n}>
+                        Até {n} leads
                       </option>
                     ))}
                   </NativeSelect>
                 )}
               </Field>
-            </div>
-            <div className="grid gap-2">
-              <ProspectMap center={form.center} radiusKm={form.radiusKm} boundary={boundary} points={points} onPickCenter={pickCenter} />
-              {form.center ? (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Crosshair aria-hidden className="size-3.5" />
-                  Centro: {form.center.latitude.toFixed(4)}, {form.center.longitude.toFixed(4)}
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setForm((f) => ({ ...f, center: null }))}>
-                    <X aria-hidden /> Remover
-                  </Button>
-                </div>
-              ) : null}
             </div>
             <div className="flex justify-end">
               <Button type="submit" loading={searching} disabled={quotaLeft === 0}>
@@ -356,7 +295,7 @@ export function ProspectingClient({
                 <span className="font-normal text-muted-foreground"> · exibindo {visible.length}</span>
               </h2>
               <p className="text-sm text-muted-foreground">
-                “{lastQuery.keyword}”{lastQuery.center ? ` num raio de ${lastQuery.radiusKm} km` : summary?.regionLabel ? ` em ${summary.regionLabel}` : ""}. Dados ©{" "}
+                “{lastQuery.keyword}”{lastQuery.center ? ` num raio de ${lastQuery.radiusKm} km de ${lastQuery.region}` : summary?.regionLabel ? ` em ${summary.regionLabel}` : ""}. Dados ©{" "}
                 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">
                   colaboradores do OpenStreetMap
                 </a>

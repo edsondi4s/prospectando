@@ -36,6 +36,19 @@ export const MAX_REGION_SPAN_DEGREES = 1.2
 export const MAX_RESULTS = 100
 const OVERPASS_FETCH_LIMIT = 400
 
+/**
+ * Quantos elementos pedir ao Overpass para entregar `maxResults` leads: uma folga
+ * para ordenar pelos mais promissores e descartar itens sem nome ou fora do raio,
+ * sem baixar 400 elementos quando o usuário quer 10.
+ */
+export function fetchLimitFor(maxResults: number): number {
+  return Math.min(Math.max(Math.round(maxResults) * 4, 40), OVERPASS_FETCH_LIMIT)
+}
+
+function clampResults(maxResults: number | undefined): number {
+  return Math.min(Math.max(Math.round(maxResults ?? MAX_RESULTS), 1), MAX_RESULTS)
+}
+
 /** Chaves que identificam um estabelecimento comercial ou de serviço no OSM. */
 const BUSINESS_KEYS = ["shop", "amenity", "craft", "office", "healthcare", "tourism", "leisure"] as const
 
@@ -127,7 +140,7 @@ export function areaFilter(area: SearchArea): string {
  * quando o termo não é um nicho do catálogo, e apenas sobre estabelecimentos já
  * restritos à área.
  */
-export function buildOverpassQuery(keyword: string, area: SearchArea): string {
+export function buildOverpassQuery(keyword: string, area: SearchArea, maxResults: number = MAX_RESULTS): string {
   const where = areaFilter(area)
   let header = `[out:json][timeout:25][maxsize:33554432];`
   if (area.kind === "admin") {
@@ -136,7 +149,7 @@ export function buildOverpassQuery(keyword: string, area: SearchArea): string {
     // O ".r out ids" devolve a própria área: sem ela, o limite não existe no OSM.
     header = `[out:json][timeout:${timeout}][maxsize:67108864];area["boundary"="administrative"]["${area.tag}"="${area.value}"]->.r;.r out ids;`
   }
-  const footer = `out center tags qt ${OVERPASS_FETCH_LIMIT};`
+  const footer = `out center tags qt ${fetchLimitFor(clampResults(maxResults))};`
   const niches = matchNiches(keyword)
 
   if (niches.length === 0 && area.kind === "admin" && area.tag === "ISO3166-2") {
@@ -351,7 +364,12 @@ function distanceSq(a: { latitude: number | null; longitude: number | null }, la
 
 export function parseOverpassResponse(
   json: unknown,
-  options: { center?: { latitude: number; longitude: number } | undefined; region?: RegionContext; radiusMeters?: number | undefined } = {},
+  options: {
+    center?: { latitude: number; longitude: number } | undefined
+    region?: RegionContext
+    radiusMeters?: number | undefined
+    maxResults?: number | undefined
+  } = {},
 ): Omit<OsmSearchResult, "regionLabel" | "area"> {
   if (!isRecord(json) || !Array.isArray(json.elements)) throw new OsmError("invalid_response", "Resposta inesperada do Overpass")
   const seen = new Set<string>()
@@ -376,7 +394,7 @@ export function parseOverpassResponse(
   const center = options.center
   // Mais promissores primeiro; empate decidido pela distância ao centro.
   places.sort((a, b) => b.score.score - a.score.score || (center ? distanceSq(a, center.latitude, center.longitude) - distanceSq(b, center.latitude, center.longitude) : 0))
-  return { places: places.slice(0, MAX_RESULTS), total: places.length, discarded }
+  return { places: places.slice(0, clampResults(options.maxResults)), total: places.length, discarded }
 }
 
 // --- Geocodificação (Nominatim) ------------------------------------------------------
@@ -435,6 +453,8 @@ export interface OsmSearchParams {
   radiusMeters?: number | undefined
   /** Cidade ou estado escolhido no autocomplete; tem prioridade sobre `region`. */
   admin?: AdminRegion | undefined
+  /** Quantidade de leads desejada (1–100; padrão 100). Também limita o que é pedido ao Overpass. */
+  limit?: number | undefined
 }
 
 export interface AdminBoundary {
@@ -630,7 +650,7 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
     throw lastError ?? new OsmError("unavailable", "Overpass indisponível")
   }
 
-  async function searchByText(keyword: string, regionText: string): Promise<OsmSearchResult> {
+  async function searchByText(keyword: string, regionText: string, maxResults: number | undefined): Promise<OsmSearchResult> {
     const found = await geocode(regionText)
     if (!found) throw new OsmError("region_not_found", "Região não encontrada")
     const { bbox } = found
@@ -638,9 +658,9 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
       throw new OsmError("region_too_large", "Região muito ampla")
     }
     const center = { latitude: found.latitude, longitude: found.longitude }
-    const json = await runOverpass(buildOverpassQuery(keyword, { kind: "bbox", ...bbox }), timeoutMs)
+    const json = await runOverpass(buildOverpassQuery(keyword, { kind: "bbox", ...bbox }, maxResults), timeoutMs)
     return {
-      ...parseOverpassResponse(json, { center, region: { city: found.city, state: found.state } }),
+      ...parseOverpassResponse(json, { center, region: { city: found.city, state: found.state }, maxResults }),
       regionLabel: found.label,
       area: { kind: "bbox", ...bbox },
     }
@@ -655,9 +675,9 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
         center = params.center
         const radiusMeters = clampRadius(params.radiusMeters ?? 5_000)
         const area: SearchArea = { kind: "around", ...params.center, radiusMeters }
-        const json = await runOverpass(buildOverpassQuery(params.keyword, area), timeoutMs)
+        const json = await runOverpass(buildOverpassQuery(params.keyword, area, params.limit), timeoutMs)
         return {
-          ...parseOverpassResponse(json, { center, radiusMeters }),
+          ...parseOverpassResponse(json, { center, radiusMeters, maxResults: params.limit }),
           regionLabel: null,
           area: { kind: "circle", ...params.center, radiusMeters },
         }
@@ -666,21 +686,21 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
       if (params.admin) {
         const admin = params.admin
         const isState = admin.kind === "state"
-        const query = buildOverpassQuery(params.keyword, adminArea(admin))
+        const query = buildOverpassQuery(params.keyword, adminArea(admin), params.limit)
         // Estado inteiro: o Overpass pode levar mais de um minuto.
         const json = await runOverpass(query, isState ? Math.max(timeoutMs, 100_000) : Math.max(timeoutMs, 50_000))
         const areaFound = isRecord(json) && Array.isArray(json.elements) && json.elements.some((e) => isRecord(e) && e.type === "area")
         if (areaFound) {
           const region: RegionContext = isState ? { city: null, state: admin.uf } : { city: admin.name, state: admin.uf }
           const regionLabel = isState ? `${admin.name} (estado)` : `${admin.name} - ${admin.uf}`
-          return { ...parseOverpassResponse(json, { region }), regionLabel, area: null }
+          return { ...parseOverpassResponse(json, { region, maxResults: params.limit }), regionLabel, area: null }
         }
         if (isState) throw new OsmError("region_not_found", "Estado não encontrado no OpenStreetMap")
         // Município sem o código IBGE no OSM: cai para a geocodificação pelo nome.
-        return searchByText(params.keyword, `${admin.name}, ${admin.uf}`)
+        return searchByText(params.keyword, `${admin.name}, ${admin.uf}`, params.limit)
       }
 
-      if (params.region?.trim()) return searchByText(params.keyword, params.region.trim())
+      if (params.region?.trim()) return searchByText(params.keyword, params.region.trim(), params.limit)
       throw new OsmError("invalid_request", "Informe a região ou o centro da busca")
     },
   }

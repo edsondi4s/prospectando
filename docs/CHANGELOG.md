@@ -135,3 +135,15 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
   - 148 pgTAP (2 novos).
   - Typecheck e lint.
 - **Não verificado aqui**: Overpass e Nominatim reais, porque estão bloqueados neste ambiente.
+
+## Prospecção sem mapa e com quantidade de leads (2026-12-02)
+- Mapa removido da prospecção por enquanto, por causa da instabilidade dos servidores públicos do OpenStreetMap. Também saíram o raio e o clique no mapa, a dependência Leaflet e a liberação de `tile.openstreetmap.org` na CSP.
+- A busca usa nicho, região (cidade ou estado da lista, CEP ou bairro + cidade) e **quantidade de leads** (10, 20, 50 ou 100; padrão 20).
+- O CEP busca num raio fixo de 2 km em torno do bairro.
+- A quantidade também reduz a carga: o Overpass recebe só 4× o número pedido (mín. 40, máx. 400), em vez de sempre 400.
+- Verificado:
+  - 43 testes em `core`.
+  - Testes do web.
+  - Typecheck, lint e build.
+  - Formulário conferido no navegador.
+  - O e2e confere que o mapa não aparece e que o campo de quantidade funciona.

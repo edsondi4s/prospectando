@@ -4,7 +4,6 @@ import { createLocalitiesClient, isUf, normalizeCep, type LocalitiesClient, type
 import {
   createOsmClient,
   OsmError,
-  type AdminBoundary,
   type OsmCandidate,
   type OsmClient,
   type OsmErrorCode,
@@ -18,7 +17,7 @@ import { z } from "zod"
 import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
 import { authorizeOrgAction } from "@/lib/auth"
 import { readPublicEnv, serverEnv } from "@/lib/env"
-import { importSchema, placeSchema, prospectingSearchSchema } from "@/lib/lead-validation"
+import { importSchema, prospectingSearchSchema } from "@/lib/lead-validation"
 import { logger } from "@/lib/logger"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { createClient } from "@/lib/supabase/server"
@@ -28,11 +27,11 @@ const FORBIDDEN = failure("Você não tem permissão para esta ação.", { code:
 
 const PROVIDER_MESSAGES: Record<OsmErrorCode, string> = {
   invalid_request: "A busca foi recusada. Use um termo com pelo menos 3 letras e tente novamente.",
-  region_not_found: "Não encontramos essa região. Informe bairro e cidade (ex.: \"Pinheiros, São Paulo\") ou clique no mapa.",
-  region_too_large: "Região muito ampla. Escolha uma cidade da lista, informe um bairro ou clique no mapa e escolha um raio.",
-  niche_required: "Para buscar no estado inteiro, escolha um nicho da lista (ex.: padaria, dentista). Termos livres exigem uma cidade ou um raio no mapa.",
+  region_not_found: "Não encontramos essa região. Escolha uma cidade da lista, digite um CEP ou informe bairro e cidade (ex.: \"Pinheiros, São Paulo\").",
+  region_too_large: "Região muito ampla. Escolha uma cidade da lista ou digite um CEP.",
+  niche_required: "Para buscar no estado inteiro, escolha um nicho da lista (ex.: padaria, dentista). Termos livres exigem uma cidade ou um CEP.",
   rate_limited: "O OpenStreetMap limitou temporariamente as buscas. Aguarde um minuto e tente novamente.",
-  timeout: "A consulta ficou pesada demais para o OpenStreetMap. Diminua o raio, escolha uma região menor ou use um nicho da lista.",
+  timeout: "A consulta ficou pesada demais para o OpenStreetMap. Diminua a quantidade de leads, escolha uma região menor ou use um nicho da lista.",
   busy: "Os servidores públicos do OpenStreetMap estão sobrecarregados agora. Aguarde alguns segundos e tente de novo (a busca não foi descontada da quota).",
   unavailable: "O OpenStreetMap não respondeu. Tente novamente em instantes.",
   invalid_response: "O OpenStreetMap retornou uma resposta inesperada.",
@@ -75,15 +74,15 @@ const searchSchema = prospectingSearchSchema.extend({ orgId: uuidSchema })
 export async function searchPlacesAction(input: unknown): Promise<ActionResult<SearchOutcome>> {
   const parsed = parseInput(searchSchema, input)
   if (!parsed.ok) return parsed.result
-  const { orgId, keyword, region, center, radiusKm, place } = parsed.data
+  const { orgId, keyword, region, center, radiusKm, place, limit } = parsed.data
 
   const ctx = await authorizeOrgAction(orgId, "prospecting.run")
   if (!ctx) return FORBIDDEN
   if (!(await checkRateLimit("prospecting", ctx.user.id))) return RATE_LIMITED
-  if (!region.trim() && !center && !place) return failure("Informe a região ou clique no mapa.", { code: "invalid_input" })
+  if (!region.trim() && !center && !place) return failure("Informe a região.", { code: "invalid_input" })
 
   const supabase = await createClient()
-  const params = { keyword, region, center, radiusKm: center ? radiusKm : null, place: center ? null : place, provider: "openstreetmap" }
+  const params = { keyword, region, center, radiusKm: center ? radiusKm : null, place: center ? null : place, limit, provider: "openstreetmap" }
   const begin = await supabase.rpc("begin_prospecting_search", {
     p_org: orgId,
     p_params: params,
@@ -102,6 +101,7 @@ export async function searchPlacesAction(input: unknown): Promise<ActionResult<S
       center: center ?? undefined,
       radiusMeters: center ? radiusKm * 1000 : undefined,
       admin: place ?? undefined,
+      limit,
     })
 
     await supabase.rpc("complete_prospecting_search", {
@@ -167,24 +167,6 @@ export async function searchLocalitiesAction(input: unknown): Promise<ActionResu
   if (!ctx) return FORBIDDEN
   if (!(await checkRateLimit("autocomplete", ctx.user.id))) return RATE_LIMITED
   return success(await getLocalitiesClient().search(parsed.data.query, 8))
-}
-
-const resolvePlaceSchema = z.object({ orgId: uuidSchema, place: placeSchema })
-
-/** Cidade/estado escolhido → localização e contorno para o mapa (Nominatim, 1 consulta por escolha, com cache). */
-export async function resolvePlaceAction(input: unknown): Promise<ActionResult<AdminBoundary | null>> {
-  const parsed = parseInput(resolvePlaceSchema, input)
-  if (!parsed.ok) return parsed.result
-  const ctx = await authorizeOrgAction(parsed.data.orgId, "prospecting.run")
-  if (!ctx) return FORBIDDEN
-  if (!(await checkRateLimit("autocomplete", ctx.user.id))) return RATE_LIMITED
-  try {
-    return success(await getOsmClient().resolveAdmin(parsed.data.place))
-  } catch (error) {
-    // O mapa é só referência visual: a busca usa o limite oficial mesmo sem ele.
-    logger.warn({ err: error }, "nominatim: não foi possível localizar a região escolhida")
-    return success(null)
-  }
 }
 
 export interface CepOutcome {

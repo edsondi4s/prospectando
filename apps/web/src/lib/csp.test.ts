@@ -10,14 +10,10 @@ describe("buildAdminCsp", () => {
     expect(csp).not.toContain("unsafe-eval")
     expect(csp).toContain("upgrade-insecure-requests")
   })
-  it("libera tiles do OpenStreetMap somente quando solicitado, apenas como imagem", () => {
-    const without = buildAdminCsp({ nonce: "n", dev: false })
-    expect(without).not.toContain("openstreetmap")
-    const withTiles = buildAdminCsp({ nonce: "n", dev: false, osmTiles: true })
-    expect(withTiles).toContain("img-src 'self' data: blob: https://tile.openstreetmap.org")
-    expect(withTiles).toContain("connect-src 'self';")
-    expect(withTiles).not.toMatch(/script-src[^;]*openstreetmap/)
-    expect(withTiles).not.toContain("googleapis")
+  it("não libera hosts de terceiros para imagens ou conexões", () => {
+    const csp = buildAdminCsp({ nonce: "n", dev: false })
+    expect(csp).toContain("img-src 'self' data: blob:;")
+    expect(csp).not.toContain("openstreetmap")
   })
   it("gera nonces distintos", () => {
     expect(generateNonce()).not.toBe(generateNonce())
