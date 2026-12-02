@@ -1,7 +1,15 @@
 "use server"
 
 import { createLocalitiesClient, isUf, normalizeCep, type LocalitiesClient, type Locality } from "@leadstudio/core/localities"
-import { createOsmClient, OsmError, type OsmCandidate, type OsmClient, type OsmErrorCode } from "@leadstudio/core/osm"
+import {
+  createOsmClient,
+  OsmError,
+  type AdminBoundary,
+  type OsmCandidate,
+  type OsmClient,
+  type OsmErrorCode,
+  type ResultArea,
+} from "@leadstudio/core/osm"
 import { computeOpportunityScore } from "@leadstudio/core/scoring"
 import { normalizeWebsiteUrl } from "@leadstudio/core/contact"
 import { dbErrorMessage, toDbErrorCode } from "@leadstudio/db"
@@ -10,7 +18,7 @@ import { z } from "zod"
 import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
 import { authorizeOrgAction } from "@/lib/auth"
 import { readPublicEnv, serverEnv } from "@/lib/env"
-import { importSchema, prospectingSearchSchema } from "@/lib/lead-validation"
+import { importSchema, placeSchema, prospectingSearchSchema } from "@/lib/lead-validation"
 import { logger } from "@/lib/logger"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { createClient } from "@/lib/supabase/server"
@@ -24,7 +32,8 @@ const PROVIDER_MESSAGES: Record<OsmErrorCode, string> = {
   region_too_large: "Região muito ampla. Escolha uma cidade da lista, informe um bairro ou clique no mapa e escolha um raio.",
   niche_required: "Para buscar no estado inteiro, escolha um nicho da lista (ex.: padaria, dentista). Termos livres exigem uma cidade ou um raio no mapa.",
   rate_limited: "O OpenStreetMap limitou temporariamente as buscas. Aguarde um minuto e tente novamente.",
-  timeout: "A busca demorou demais. Diminua o raio ou escolha uma região menor.",
+  timeout: "A consulta ficou pesada demais para o OpenStreetMap. Diminua o raio, escolha uma região menor ou use um nicho da lista.",
+  busy: "Os servidores públicos do OpenStreetMap estão sobrecarregados agora. Aguarde alguns segundos e tente de novo (a busca não foi descontada da quota).",
   unavailable: "O OpenStreetMap não respondeu. Tente novamente em instantes.",
   invalid_response: "O OpenStreetMap retornou uma resposta inesperada.",
 }
@@ -57,6 +66,7 @@ export interface SearchOutcome {
   places: ProspectResult[]
   total: number
   regionLabel: string | null
+  area: ResultArea | null
   quota: { used: number; limit: number }
 }
 
@@ -124,6 +134,7 @@ export async function searchPlacesAction(input: unknown): Promise<ActionResult<S
       places: result.places.map((p) => ({ ...p, duplicateOf: duplicates.get(p.placeId) ?? null })),
       total: result.total,
       regionLabel: result.regionLabel,
+      area: result.area,
       quota: { used: reservation.used, limit: reservation.monthly_limit },
     })
   } catch (error) {
@@ -156,6 +167,24 @@ export async function searchLocalitiesAction(input: unknown): Promise<ActionResu
   if (!ctx) return FORBIDDEN
   if (!(await checkRateLimit("autocomplete", ctx.user.id))) return RATE_LIMITED
   return success(await getLocalitiesClient().search(parsed.data.query, 8))
+}
+
+const resolvePlaceSchema = z.object({ orgId: uuidSchema, place: placeSchema })
+
+/** Cidade/estado escolhido → localização e contorno para o mapa (Nominatim, 1 consulta por escolha, com cache). */
+export async function resolvePlaceAction(input: unknown): Promise<ActionResult<AdminBoundary | null>> {
+  const parsed = parseInput(resolvePlaceSchema, input)
+  if (!parsed.ok) return parsed.result
+  const ctx = await authorizeOrgAction(parsed.data.orgId, "prospecting.run")
+  if (!ctx) return FORBIDDEN
+  if (!(await checkRateLimit("autocomplete", ctx.user.id))) return RATE_LIMITED
+  try {
+    return success(await getOsmClient().resolveAdmin(parsed.data.place))
+  } catch (error) {
+    // O mapa é só referência visual: a busca usa o limite oficial mesmo sem ele.
+    logger.warn({ err: error }, "nominatim: não foi possível localizar a região escolhida")
+    return success(null)
+  }
 }
 
 export interface CepOutcome {

@@ -9,6 +9,7 @@ import {
   OsmError,
   parseElement,
   parseNominatimResponse,
+  parseOutline,
   parseOverpassResponse,
 } from "./osm"
 import { computeOpportunityScore, SCORE_VERSION, scoreBand } from "./scoring"
@@ -104,8 +105,9 @@ describe("osm: catálogo e consulta", () => {
   it("nicho conhecido usa filtros exatos (indexados) e não faz regex global no nome", () => {
     const q = buildOverpassQuery("pizzaria", { kind: "around", latitude: -23.5, longitude: -46.6, radiusMeters: 999_999 })
     expect(q).toContain("[out:json][timeout:25]")
-    expect(q).toContain('nwr["amenity"="restaurant"]["cuisine"~"pizza"]["name"](around:50000,-23.500000,-46.600000);')
-    expect(q).toContain('nwr["amenity"="fast_food"]["cuisine"~"pizza"]["name"](around:50000,-23.500000,-46.600000);')
+    // Raio limitado a 50 km e convertido em caixa (filtro espacial indexado).
+    expect(q).not.toContain("around")
+    expect(q).toContain('nwr["amenity"="restaurant"]["cuisine"~"pizza"]["name"](-23.949156,-47.089778,-23.050844,-46.110222);')
     expect(q).not.toContain('["name"~')
     expect(q).toContain("out center tags qt 400;")
     const box = buildOverpassQuery("padaria", { kind: "bbox", south: -23.6, west: -46.7, north: -23.5, east: -46.6 })
@@ -114,7 +116,7 @@ describe("osm: catálogo e consulta", () => {
 
   it("termo livre busca pelo nome só entre estabelecimentos da área", () => {
     const q = buildOverpassQuery("Zé do Pastel", { kind: "around", latitude: 0, longitude: 0, radiusMeters: 1000 })
-    expect(q).toContain('nwr["shop"]["name"](around:1000,0.000000,0.000000);')
+    expect(q).toContain('nwr["shop"]["name"](-0.008983,-0.008983,0.008983,0.008983);')
     expect(q).toContain(")->.biz;nwr.biz[")
     expect(q).toMatch(/nwr\.biz\["name"~"[^"]+",i\];out center tags qt 400;$/)
   })
@@ -268,6 +270,36 @@ describe("osm: cliente", () => {
     expect(must(fetch.mock.calls[1])[0]).toContain("q=Lugarejo%2C+MG")
   })
 
+  it("localiza a cidade escolhida com contorno simplificado (consulta estruturada, com cache)", async () => {
+    const answer = [
+      {
+        lat: "-3.73",
+        lon: "-38.52",
+        display_name: "Fortaleza",
+        boundingbox: ["-3.89", "-3.69", "-38.64", "-38.40"],
+        address: {},
+        geojson: { type: "Polygon", coordinates: [[[-38.6, -3.8], [-38.4, -3.8], [-38.5, -3.7], [-38.6, -3.8]]] },
+      },
+    ]
+    const fetch = fakeFetch(() => new Response(JSON.stringify(answer)))
+    const client = createOsmClient({ userAgent: "x", fetch, sleep: async () => {} })
+    const place = { kind: "city" as const, ibge: 2304400, name: "Fortaleza", uf: "CE" }
+    const b = must(await client.resolveAdmin(place))
+    expect(b.bbox).toEqual({ south: -3.89, west: -38.64, north: -3.69, east: -38.4 })
+    expect(b.outline).toEqual([[[-3.8, -38.6], [-3.8, -38.4], [-3.7, -38.5], [-3.8, -38.6]]])
+    const url = must(fetch.mock.calls[0])[0]
+    expect(url).toContain("city=Fortaleza")
+    expect(url).toContain("polygon_geojson=1")
+    await client.resolveAdmin(place)
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("descarta contornos inválidos ou grandes demais", () => {
+    expect(parseOutline({ type: "Point", coordinates: [0, 0] })).toBeNull()
+    const big = { type: "Polygon", coordinates: [Array.from({ length: 5000 }, (_, i) => [i / 1e4, 0])] }
+    expect(parseOutline(big)).toBeNull()
+  })
+
   it("estado inteiro exige nicho do catálogo e valida a UF", async () => {
     const fetch = fakeFetch(() => new Response(JSON.stringify({ elements: [{ type: "area", id: 1 }] })))
     const client = createOsmClient({ userAgent: "x", fetch })
@@ -300,9 +332,32 @@ describe("osm: cliente", () => {
   it("centro tem prioridade sobre a região e não chama o Nominatim", async () => {
     const fetch = fakeFetch(() => new Response(JSON.stringify(overpassOk), { status: 200 }))
     const client = createOsmClient({ userAgent: "x", fetch })
-    await client.search({ keyword: "padaria", region: "ignorada", center: { latitude: -23.5, longitude: -46.6 }, radiusMeters: 2000 })
+    const r = await client.search({ keyword: "padaria", region: "ignorada", center: { latitude: -23.55, longitude: -46.63 }, radiusMeters: 2000 })
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(decodeURIComponent(String(must(fetch.mock.calls[0])[1].body))).toContain("(around:2000,-23.500000,-46.600000)")
+    expect(decodeURIComponent(String(must(fetch.mock.calls[0])[1].body))).toContain("(-23.567966,-46.649599,-23.532034,-46.610401)")
+    expect(r.area).toEqual({ kind: "circle", latitude: -23.55, longitude: -46.63, radiusMeters: 2000 })
+  })
+
+  it("descarta resultados fora do raio (a caixa é maior que o círculo)", async () => {
+    const corner = { ...node, id: 999, lat: -23.5665, lon: -46.648 }
+    const fetch = fakeFetch(() => new Response(JSON.stringify({ elements: [node, corner] }), { status: 200 }))
+    const client = createOsmClient({ userAgent: "x", fetch })
+    const r = await client.search({ keyword: "padaria", center: { latitude: -23.55, longitude: -46.63 }, radiusMeters: 2000 })
+    expect(r.places.map((p) => p.placeId)).toEqual(["node/123"])
+  })
+
+  it("reaproveita a mesma consulta por 10 min", async () => {
+    let t = 0
+    const fetch = fakeFetch(() => new Response(JSON.stringify(overpassOk), { status: 200 }))
+    const client = createOsmClient({ userAgent: "x", fetch, now: () => t })
+    const params = { keyword: "padaria", center: { latitude: -23.55, longitude: -46.63 }, radiusMeters: 2000 }
+    await client.search(params)
+    t = 9 * 60_000
+    await client.search(params)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    t = 11 * 60_000
+    await client.search(params)
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 
   it("recusa regiões amplas e inexistentes", async () => {
@@ -334,13 +389,19 @@ describe("osm: cliente", () => {
       return new Response(JSON.stringify(overpassOk), { status: 200 })
     })
     const client = createOsmClient({ userAgent: "x", fetch })
-    const r = await client.search({ keyword: "padaria", center: { latitude: 0, longitude: 0 } })
+    const center = { latitude: -23.55, longitude: -46.63 }
+    const r = await client.search({ keyword: "padaria", center })
     expect(r.places).toHaveLength(1)
     expect(urls).toEqual(["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"])
 
+    // A instância que falhou vai para o fim da fila nos minutos seguintes.
+    urls.length = 0
+    await client.search({ keyword: "dentista", center })
+    expect(urls).toEqual(["https://overpass.private.coffee/api/interpreter"])
+
     const only = fakeFetch(() => new Response("", { status: 504 }))
     const custom = createOsmClient({ userAgent: "x", fetch: only, overpassUrl: "https://meu-overpass.example/api/interpreter" })
-    await expect(custom.search({ keyword: "padaria", center: { latitude: 0, longitude: 0 } })).rejects.toMatchObject({ code: "timeout" })
+    await expect(custom.search({ keyword: "padaria", center })).rejects.toMatchObject({ code: "busy" })
     expect(only).toHaveBeenCalledTimes(1)
   })
 

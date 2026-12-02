@@ -90,13 +90,34 @@ function coord(n: number): string {
   return n.toFixed(6)
 }
 
+export function clampRadius(meters: number): number {
+  return Math.round(Math.min(Math.max(meters, 100), MAX_RADIUS_METERS))
+}
+
+/** Caixa que envolve o círculo (centro + raio). */
+export function circleBbox(latitude: number, longitude: number, radiusMeters: number): { south: number; west: number; north: number; east: number } {
+  const dLat = radiusMeters / 111_320
+  const dLon = radiusMeters / (111_320 * Math.max(Math.cos((latitude * Math.PI) / 180), 0.01))
+  return { south: latitude - dLat, west: longitude - dLon, north: latitude + dLat, east: longitude + dLon }
+}
+
+/** Distância em metros (haversine). */
+export function distanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const rad = Math.PI / 180
+  const dLat = (lat2 - lat1) * rad
+  const dLon = (lon2 - lon1) * rad
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2
+  return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(a)))
+}
+
+/**
+ * O raio vira uma caixa (filtro espacial mais barato do Overpass, usa o índice);
+ * o corte exato pela distância é feito depois, em parseOverpassResponse.
+ */
 export function areaFilter(area: SearchArea): string {
   if (area.kind === "admin") return "(area.r)"
-  if (area.kind === "around") {
-    const radius = Math.round(Math.min(Math.max(area.radiusMeters, 100), MAX_RADIUS_METERS))
-    return `(around:${radius},${coord(area.latitude)},${coord(area.longitude)})`
-  }
-  return `(${coord(area.south)},${coord(area.west)},${coord(area.north)},${coord(area.east)})`
+  const box = area.kind === "around" ? circleBbox(area.latitude, area.longitude, clampRadius(area.radiusMeters)) : area
+  return `(${coord(box.south)},${coord(box.west)},${coord(box.north)},${coord(box.east)})`
 }
 
 /**
@@ -170,13 +191,20 @@ export interface OsmSearchResult {
   discarded: number
   /** Nome legível da região usada (quando veio de texto). */
   regionLabel: string | null
+  /** Área efetivamente buscada, para o mapa mostrar o que foi consultado. */
+  area: ResultArea | null
 }
+
+export type ResultArea =
+  | { kind: "circle"; latitude: number; longitude: number; radiusMeters: number }
+  | { kind: "bbox"; south: number; west: number; north: number; east: number }
 
 export type OsmErrorCode =
   | "invalid_request"
   | "region_not_found"
   | "region_too_large"
   | "niche_required"
+  | "busy"
   | "rate_limited"
   | "timeout"
   | "unavailable"
@@ -323,8 +351,8 @@ function distanceSq(a: { latitude: number | null; longitude: number | null }, la
 
 export function parseOverpassResponse(
   json: unknown,
-  options: { center?: { latitude: number; longitude: number } | undefined; region?: RegionContext } = {},
-): Omit<OsmSearchResult, "regionLabel"> {
+  options: { center?: { latitude: number; longitude: number } | undefined; region?: RegionContext; radiusMeters?: number | undefined } = {},
+): Omit<OsmSearchResult, "regionLabel" | "area"> {
   if (!isRecord(json) || !Array.isArray(json.elements)) throw new OsmError("invalid_response", "Resposta inesperada do Overpass")
   const seen = new Set<string>()
   const places: OsmCandidate[] = []
@@ -337,6 +365,11 @@ export function parseOverpassResponse(
       continue
     }
     if (seen.has(parsed.placeId)) continue
+    if (options.radiusMeters !== undefined && options.center) {
+      const { latitude, longitude } = parsed
+      if (latitude === null || longitude === null) continue
+      if (distanceMeters(options.center.latitude, options.center.longitude, latitude, longitude) > options.radiusMeters) continue
+    }
     seen.add(parsed.placeId)
     places.push(parsed)
   }
@@ -404,9 +437,56 @@ export interface OsmSearchParams {
   admin?: AdminRegion | undefined
 }
 
+export interface AdminBoundary {
+  latitude: number
+  longitude: number
+  bbox: { south: number; west: number; north: number; east: number }
+  /** Contorno simplificado (anéis externos, [lat, lon]); null se indisponível ou grande demais. */
+  outline: [number, number][][] | null
+}
+
 export interface OsmClient {
   search(params: OsmSearchParams): Promise<OsmSearchResult>
   geocode(region: string): Promise<GeocodedRegion | null>
+  /** Localiza a cidade ou o estado escolhido (Nominatim, consulta estruturada, com cache). */
+  resolveAdmin(region: AdminRegion): Promise<AdminBoundary | null>
+}
+
+const MAX_OUTLINE_POINTS = 4000
+
+/** Converte o GeoJSON do Nominatim em anéis [lat, lon]; ignora buracos. */
+export function parseOutline(geojson: unknown): [number, number][][] | null {
+  if (!isRecord(geojson) || !Array.isArray(geojson.coordinates)) return null
+  const polygons: unknown[] = geojson.type === "Polygon" ? [geojson.coordinates] : geojson.type === "MultiPolygon" ? geojson.coordinates : []
+  const rings: [number, number][][] = []
+  let total = 0
+  for (const polygon of polygons) {
+    if (!Array.isArray(polygon) || !Array.isArray(polygon[0])) continue
+    const ring: [number, number][] = []
+    for (const point of polygon[0] as unknown[]) {
+      if (!Array.isArray(point)) continue
+      const lon = num(point[0])
+      const lat = num(point[1])
+      if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue
+      ring.push([lat, lon])
+    }
+    total += ring.length
+    if (total > MAX_OUTLINE_POINTS) return null
+    if (ring.length >= 3) rings.push(ring)
+  }
+  return rings.length > 0 ? rings : null
+}
+
+export function parseAdminBoundary(json: unknown): AdminBoundary | null {
+  const region = parseNominatimResponse(json)
+  if (!region || !Array.isArray(json)) return null
+  const first: unknown = json[0]
+  return {
+    latitude: region.latitude,
+    longitude: region.longitude,
+    bbox: region.bbox,
+    outline: isRecord(first) ? parseOutline(first.geojson) : null,
+  }
 }
 
 function requireHttps(url: string, label: string): string {
@@ -416,11 +496,15 @@ function requireHttps(url: string, label: string): string {
 }
 
 const GEOCODE_TTL_MS = 24 * 60 * 60 * 1000
+/** Mesma consulta em até 10 min reaproveita o resultado (alivia as instâncias públicas). */
+const RESULT_TTL_MS = 10 * 60 * 1000
+const RESULT_CACHE_MAX = 100
+const UNHEALTHY_MS = 3 * 60 * 1000
 const GEOCODE_CACHE_MAX = 500
 
 export function createOsmClient(options: OsmClientOptions): OsmClient {
   const doFetch: FetchLike = options.fetch ?? ((input, init) => fetch(input, init))
-  const timeoutMs = options.timeoutMs ?? 30_000
+  const timeoutMs = options.timeoutMs ?? 25_000
   const overpassUrls = options.overpassUrl
     ? [requireHttps(options.overpassUrl, "OVERPASS_URL")]
     : PUBLIC_OVERPASS_URLS.map((url) => requireHttps(url, "OVERPASS_URL"))
@@ -442,12 +526,13 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
         redirect: "error",
       })
     } catch (error) {
+      // Sem resposta no prazo: instância pública sobrecarregada (não é a consulta).
       const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")
-      throw new OsmError(timedOut ? "timeout" : "unavailable", `${service}: ${error instanceof Error ? error.message : "falha de rede"}`)
+      throw new OsmError(timedOut ? "busy" : "unavailable", `${service}: ${error instanceof Error ? error.message : "falha de rede"}`)
     }
     if (!response.ok) {
       const code: OsmErrorCode =
-        response.status === 400 ? "invalid_request" : response.status === 429 || response.status === 403 || response.status === 629 ? "rate_limited" : response.status === 504 ? "timeout" : "unavailable"
+        response.status === 400 ? "invalid_request" : response.status === 429 || response.status === 403 || response.status === 629 ? "rate_limited" : response.status === 504 ? "busy" : "unavailable"
       throw new OsmError(code, `${service} respondeu ${response.status}`, response.status)
     }
     try {
@@ -457,39 +542,67 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
     }
   }
 
-  async function geocode(region: string): Promise<GeocodedRegion | null> {
-    const key = normalizeTerm(region)
-    if (!key) return null
-    const hit = cache.get(key)
-    if (hit && now() - hit.at < GEOCODE_TTL_MS) return hit.value
-
-    // Serializa as chamadas do processo e respeita 1 requisição/s.
+  /** Serializa as chamadas do processo e respeita 1 requisição/s (política do Nominatim). */
+  function nominatim(params: Record<string, string>): Promise<unknown> {
     const run = nominatimQueue.then(async () => {
       const wait = lastNominatim + interval - now()
       if (wait > 0) await sleep(wait)
       lastNominatim = now()
-      const params = new URLSearchParams({
-        q: region,
-        format: "jsonv2",
-        limit: "1",
-        countrycodes: "br",
-        addressdetails: "1",
-        featureType: "settlement",
-        "accept-language": "pt-BR",
-      })
-      return parseNominatimResponse(await request(`${nominatimUrl}/search?${params.toString()}`, { method: "GET" }, "Nominatim"))
+      const query = new URLSearchParams({ format: "jsonv2", limit: "1", countrycodes: "br", "accept-language": "pt-BR", ...params })
+      return request(`${nominatimUrl}/search?${query.toString()}`, { method: "GET" }, "Nominatim")
     })
     nominatimQueue = run.catch(() => undefined)
-    const value = await run
-    if (cache.size >= GEOCODE_CACHE_MAX) cache.delete(cache.keys().next().value as string)
-    cache.set(key, { at: now(), value })
+    return run
+  }
+
+  function cached<T>(store: Map<string, { at: number; value: T }>, key: string): { value: T } | null {
+    const hit = store.get(key)
+    return hit && now() - hit.at < GEOCODE_TTL_MS ? { value: hit.value } : null
+  }
+
+  function remember<T>(store: Map<string, { at: number; value: T }>, key: string, value: T) {
+    if (store.size >= GEOCODE_CACHE_MAX) store.delete(store.keys().next().value as string)
+    store.set(key, { at: now(), value })
+  }
+
+  async function geocode(region: string): Promise<GeocodedRegion | null> {
+    const key = normalizeTerm(region)
+    if (!key) return null
+    const hit = cached(cache, key)
+    if (hit) return hit.value
+    const value = parseNominatimResponse(await nominatim({ q: region, addressdetails: "1", featureType: "settlement" }))
+    remember(cache, key, value)
     return value
   }
 
+  const boundaryCache = new Map<string, { at: number; value: AdminBoundary | null }>()
+
+  async function resolveAdmin(region: AdminRegion): Promise<AdminBoundary | null> {
+    if (!/^[A-Z]{2}$/.test(region.uf)) throw new OsmError("invalid_request", "UF inválida")
+    const key = region.kind === "city" ? `city:${region.ibge}` : `state:${region.uf}`
+    const hit = cached(boundaryCache, key)
+    if (hit) return hit.value
+    const stateName = region.kind === "state" ? region.name : region.uf
+    const params: Record<string, string> =
+      region.kind === "city"
+        ? { city: region.name, state: stateName, country: "Brasil", polygon_geojson: "1", polygon_threshold: "0.001" }
+        : { state: region.name, country: "Brasil", polygon_geojson: "1", polygon_threshold: "0.01" }
+    const value = parseAdminBoundary(await nominatim(params))
+    remember(boundaryCache, key, value)
+    return value
+  }
+
+  /** Instância que falhou por carga fica no fim da fila por alguns minutos. */
+  const unhealthyUntil = new Map<string, number>()
+  const resultCache = new Map<string, { at: number; value: unknown }>()
+
   async function runOverpass(query: string, requestTimeoutMs: number): Promise<unknown> {
+    const hit = resultCache.get(query)
+    if (hit && now() - hit.at < RESULT_TTL_MS) return hit.value
     const body = new URLSearchParams({ data: query }).toString()
+    const ordered = [...overpassUrls].sort((a, b) => Number((unhealthyUntil.get(a) ?? 0) > now()) - Number((unhealthyUntil.get(b) ?? 0) > now()))
     let lastError: OsmError | null = null
-    for (const url of overpassUrls) {
+    for (const url of ordered) {
       try {
         const json = await request(
           url,
@@ -501,11 +614,17 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
           throw new OsmError("timeout", "A busca demorou demais")
         }
         if (!isRecord(json) || !Array.isArray(json.elements)) throw new OsmError("invalid_response", "Resposta inesperada do Overpass")
+        unhealthyUntil.delete(url)
+        if (resultCache.size >= RESULT_CACHE_MAX) resultCache.delete(resultCache.keys().next().value as string)
+        resultCache.set(query, { at: now(), value: json })
         return json
       } catch (error) {
         // Instância sobrecarregada ou fora do ar: tenta a próxima. Erros da consulta não.
         if (error instanceof OsmError && (error.code === "invalid_request" || error.code === "invalid_response")) throw error
-        lastError = error instanceof OsmError ? error : new OsmError("unavailable", "Overpass indisponível")
+        unhealthyUntil.set(url, now() + UNHEALTHY_MS)
+        const current = error instanceof OsmError ? error : new OsmError("unavailable", "Overpass indisponível")
+        // "timeout" (consulta pesada) é mais útil ao usuário que "busy"; mantém o mais informativo.
+        if (!lastError || current.code === "timeout") lastError = current
       }
     }
     throw lastError ?? new OsmError("unavailable", "Overpass indisponível")
@@ -520,17 +639,28 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
     }
     const center = { latitude: found.latitude, longitude: found.longitude }
     const json = await runOverpass(buildOverpassQuery(keyword, { kind: "bbox", ...bbox }), timeoutMs)
-    return { ...parseOverpassResponse(json, { center, region: { city: found.city, state: found.state } }), regionLabel: found.label }
+    return {
+      ...parseOverpassResponse(json, { center, region: { city: found.city, state: found.state } }),
+      regionLabel: found.label,
+      area: { kind: "bbox", ...bbox },
+    }
   }
 
   return {
     geocode,
+    resolveAdmin,
     async search(params) {
       let center: { latitude: number; longitude: number } | undefined
       if (params.center) {
         center = params.center
-        const area: SearchArea = { kind: "around", ...params.center, radiusMeters: params.radiusMeters ?? 5_000 }
-        return { ...parseOverpassResponse(await runOverpass(buildOverpassQuery(params.keyword, area), timeoutMs), { center }), regionLabel: null }
+        const radiusMeters = clampRadius(params.radiusMeters ?? 5_000)
+        const area: SearchArea = { kind: "around", ...params.center, radiusMeters }
+        const json = await runOverpass(buildOverpassQuery(params.keyword, area), timeoutMs)
+        return {
+          ...parseOverpassResponse(json, { center, radiusMeters }),
+          regionLabel: null,
+          area: { kind: "circle", ...params.center, radiusMeters },
+        }
       }
 
       if (params.admin) {
@@ -543,7 +673,7 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
         if (areaFound) {
           const region: RegionContext = isState ? { city: null, state: admin.uf } : { city: admin.name, state: admin.uf }
           const regionLabel = isState ? `${admin.name} (estado)` : `${admin.name} - ${admin.uf}`
-          return { ...parseOverpassResponse(json, { region }), regionLabel }
+          return { ...parseOverpassResponse(json, { region }), regionLabel, area: null }
         }
         if (isState) throw new OsmError("region_not_found", "Estado não encontrado no OpenStreetMap")
         // Município sem o código IBGE no OSM: cai para a geocodificação pelo nome.

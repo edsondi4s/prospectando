@@ -35,6 +35,12 @@ export interface MapPoint {
 
 type LatLng = { latitude: number; longitude: number }
 
+/** Região escolhida (cidade, estado ou texto): contorno oficial ou, na falta dele, a caixa. */
+export interface MapBoundary {
+  bbox: { south: number; west: number; north: number; east: number }
+  outline: [number, number][][] | null
+}
+
 function textNode(text: string): HTMLElement {
   const el = document.createElement("span")
   el.textContent = text
@@ -44,11 +50,13 @@ function textNode(text: string): HTMLElement {
 export function ProspectMap({
   center,
   radiusKm,
+  boundary,
   points,
   onPickCenter,
 }: {
   center: LatLng | null
   radiusKm: number
+  boundary: MapBoundary | null
   points: MapPoint[]
   onPickCenter: (center: LatLng) => void
 }) {
@@ -97,7 +105,17 @@ export function ProspectMap({
     const L = lib.current
     if (state !== "ready" || !L || !map.current || !area.current) return
     area.current.clearLayers()
-    if (!center) return
+    const style = { color: AREA_COLOR, weight: 1.5, opacity: 0.8, fillColor: AREA_COLOR, fillOpacity: 0.08, interactive: false }
+    if (!center) {
+      if (!boundary) return
+      const { south, west, north, east } = boundary.bbox
+      const shape = boundary.outline
+        ? L.polygon(boundary.outline, style)
+        : L.rectangle([[south, west], [north, east]], { ...style, dashArray: "4 4" })
+      shape.addTo(area.current)
+      map.current.fitBounds([[south, west], [north, east]], { padding: [16, 16] })
+      return
+    }
     const latlng: Leaflet.LatLngExpression = [center.latitude, center.longitude]
     const circle = L.circle(latlng, {
       radius: radiusKm * 1000,
@@ -110,7 +128,7 @@ export function ProspectMap({
     }).addTo(area.current)
     L.circleMarker(latlng, { radius: 5, color: "#ffffff", weight: 2, fillColor: AREA_COLOR, fillOpacity: 1, interactive: false }).addTo(area.current)
     map.current.fitBounds(circle.getBounds(), { padding: [16, 16] })
-  }, [state, center, radiusKm])
+  }, [state, center, radiusKm, boundary])
 
   React.useEffect(() => {
     const L = lib.current
@@ -128,10 +146,10 @@ export function ProspectMap({
         .bindTooltip(textNode(p.name.slice(0, 120)), { direction: "top" })
         .addTo(markers.current)
     }
-    if (points.length > 0 && !center) {
+    if (points.length > 0 && !center && !boundary) {
       map.current.fitBounds(L.latLngBounds(points.map((p) => [p.latitude, p.longitude] as Leaflet.LatLngTuple)), { padding: [24, 24], maxZoom: 16 })
     }
-  }, [state, points, center])
+  }, [state, points, center, boundary])
 
   const useMapCenter = () => {
     const c = map.current?.getCenter()

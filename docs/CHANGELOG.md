@@ -121,3 +121,17 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 - Novo guia [GERACAO-LOCAL.md](GERACAO-LOCAL.md) com Redis no Windows (Memurai, Docker ou WSL), chaves, diagnóstico e execução.
 - Verificado neste ambiente: os caminhos de erro do diagnóstico (Redis inacessível, chave da Anthropic inválida com 401 real, variáveis ausentes).
 - **Não verificado**: a geração real. Não há como guardar aqui uma chave da Anthropic como segredo de rede; o teste deve ser feito no computador local com `--gerar-teste`.
+
+## Correção: busca por região e mapa (2026-12-02)
+- **"A busca demorou demais" em raios pequenos**: a falta de resposta do servidor público era tratada como "consulta pesada".
+  - A mensagem agora separa os dois casos. "Servidores sobrecarregados" aparece quando a instância não responde. "Reduza a área" aparece só quando o Overpass avisa que a consulta é pesada.
+  - A busca por raio usa uma caixa (filtro indexado) no lugar de `around:` e recorta pela distância no servidor.
+  - A mesma consulta fica em cache por 10 min.
+  - Uma instância que falha vai para o fim da fila por 3 min. Timeout por instância: 25 s.
+- **Quota**: buscas que falham no OSM deixaram de contar (migration `20261206000100_osm_failed_search_quota.sql`, aplicada no projeto hospedado). O registro de uso continua só de inclusão.
+- **Mapa não mudava ao escolher a região**: cidade ou estado escolhido agora é localizado e o contorno oficial aparece no mapa. CEP mostra o círculo de 2 km. Região digitada mostra a área consultada após a busca. Clicar no mapa troca a região pelo círculo.
+- Verificado:
+  - 42 testes em `core`.
+  - 148 pgTAP (2 novos).
+  - Typecheck e lint.
+- **Não verificado aqui**: Overpass e Nominatim reais, porque estão bloqueados neste ambiente.

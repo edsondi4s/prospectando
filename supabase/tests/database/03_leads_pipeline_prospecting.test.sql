@@ -1,7 +1,7 @@
 -- Leads, kanban, importação, quota e métricas: isolamento multi-tenant e RBAC.
 begin;
 \ir _helpers.psql
-select plan(46);
+select plan(48);
 
 create temp table ids (k text primary key, v uuid) on commit drop;
 grant all on ids to authenticated;
@@ -152,6 +152,16 @@ select lives_ok(
   format('select public.begin_prospecting_search(%L, %L, true, 0)', (select v from ids where k = 'org_a'), '{}'),
   'resposta do cache não consome quota');
 select is((select used from public.prospecting_quota((select v from ids where k = 'org_a'))), 1, 'uso mensal contabilizado');
+select tests.clear_authentication();
+update public.organizations set prospecting_monthly_limit = 2 where id = (select v from ids where k = 'org_a');
+select tests.authenticate_as((select v from ids where k = 'sales'));
+insert into ids select 'search_fail', search_id from public.begin_prospecting_search(
+  (select v from ids where k = 'org_a'), '{"query":"pet shop"}', false, 0);
+select public.complete_prospecting_search((select v from ids where k = 'search_fail'), 'failed', 0, 'busy');
+select is((select used from public.prospecting_quota((select v from ids where k = 'org_a'))), 1, 'busca que falhou no OSM não consome quota');
+select lives_ok(
+  format('select public.begin_prospecting_search(%L, %L, false, 0)', (select v from ids where k = 'org_a'), '{}'),
+  'quota liberada após a falha permite nova busca');
 
 create temp table imported on commit drop as
 select * from public.import_places_leads(
