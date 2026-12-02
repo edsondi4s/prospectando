@@ -1,7 +1,6 @@
 "use client"
 
 import { Alert } from "@leadstudio/ui/alert"
-import { Badge } from "@leadstudio/ui/badge"
 import { Button } from "@leadstudio/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@leadstudio/ui/card"
 import { EmptyState } from "@leadstudio/ui/empty-state"
@@ -10,7 +9,7 @@ import { Input } from "@leadstudio/ui/input"
 import { NativeSelect } from "@leadstudio/ui/select"
 import { Switch } from "@leadstudio/ui/switch"
 import { toast } from "@leadstudio/ui/toaster"
-import { Crosshair, Download, Globe, MapPin, Phone, Search, Star, X } from "lucide-react"
+import { Crosshair, Download, ExternalLink, Globe, Mail, MapPin, Phone, Search, X } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 import { FormError } from "@/components/form-error"
@@ -29,7 +28,6 @@ interface SearchState {
   region: string
   center: { latitude: number; longitude: number } | null
   radiusKm: number
-  minRating: number | null
 }
 
 const RADIUS_OPTIONS = [1, 2, 5, 10, 20, 50] as const
@@ -43,13 +41,13 @@ export function ProspectingClient({
   slug: string
   initialQuota: Quota
 }) {
-  const [form, setForm] = React.useState<SearchState>({ keyword: "", region: "", center: null, radiusKm: 5, minRating: null })
+  const [form, setForm] = React.useState<SearchState>({ keyword: "", region: "", center: null, radiusKm: 5 })
   const [errors, setErrors] = React.useState<{ keyword?: string; region?: string }>({})
   const [formError, setFormError] = React.useState<string | null>(null)
   const [lastQuery, setLastQuery] = React.useState<SearchState | null>(null)
   const [results, setResults] = React.useState<ProspectResult[]>([])
   const [searchId, setSearchId] = React.useState<string | null>(null)
-  const [nextPageToken, setNextPageToken] = React.useState<string | null>(null)
+  const [summary, setSummary] = React.useState<{ total: number; regionLabel: string | null } | null>(null)
   const [quota, setQuota] = React.useState(initialQuota)
   const [selected, setSelected] = React.useState<Set<string>>(new Set())
   const [imported, setImported] = React.useState<Record<string, string>>({})
@@ -59,24 +57,20 @@ export function ProspectingClient({
 
   const quotaLeft = Math.max(0, quota.limit - quota.used)
 
-  const run = (query: SearchState, pageToken: string | null) => {
+  const run = (query: SearchState) => {
     setFormError(null)
     startSearch(async () => {
-      const result = await searchPlacesAction({ orgId, ...query, pageToken })
+      const result = await searchPlacesAction({ orgId, ...query })
       if (!result.ok) {
         setFormError(result.error)
         return
       }
       setQuota(result.data.quota)
       setSearchId(result.data.searchId)
-      setNextPageToken(result.data.nextPageToken)
+      setSummary({ total: result.data.total, regionLabel: result.data.regionLabel })
       setLastQuery(query)
-      setResults((prev) => {
-        if (!pageToken) return result.data.places
-        const seen = new Set(prev.map((p) => p.placeId))
-        return [...prev, ...result.data.places.filter((p) => !seen.has(p.placeId))]
-      })
-      if (!pageToken) setSelected(new Set())
+      setResults(result.data.places)
+      setSelected(new Set())
     })
   }
 
@@ -97,7 +91,7 @@ export function ProspectingClient({
       return
     }
     setErrors({})
-    run(form, null)
+    run(form)
   }
 
   const visible = results.filter(
@@ -136,12 +130,10 @@ export function ProspectingClient({
           websiteUrl: p.websiteUrl,
           phoneE164: p.phoneE164,
           phoneDisplay: p.phoneDisplay,
-          rating: p.rating,
-          ratingsCount: p.ratingsCount,
-          googleMapsUrl: p.googleMapsUrl,
+          email: p.email,
           category: p.category,
           primaryType: p.primaryType,
-          businessStatus: p.businessStatus,
+          openingHours: p.openingHours,
         })),
       })
       if (!result.ok) {
@@ -154,6 +146,15 @@ export function ProspectingClient({
     })
   }
 
+  const points = React.useMemo(
+    () =>
+      visible.flatMap((p) =>
+        p.latitude !== null && p.longitude !== null
+          ? [{ id: p.placeId, name: p.name, latitude: p.latitude, longitude: p.longitude, highlighted: !p.websiteUrl }]
+          : [],
+      ),
+    [visible],
+  )
   const pickCenter = React.useCallback((center: { latitude: number; longitude: number }) => setForm((f) => ({ ...f, center })), [])
 
   return (
@@ -162,7 +163,7 @@ export function ProspectingClient({
         <CardHeader>
           <CardTitle>Nova busca</CardTitle>
           <CardDescription>
-            Cada busca (e cada página adicional) consome 1 da quota mensal: {quota.used} de {quota.limit} usadas.
+            Busca gratuita em dados abertos do OpenStreetMap. Cada busca consome 1 da quota mensal: {quota.used} de {quota.limit} usadas.
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-5">
@@ -170,7 +171,7 @@ export function ProspectingClient({
             <FormError message={formError} />
             {quotaLeft === 0 ? <Alert tone="warning">A quota mensal da organização foi atingida.</Alert> : null}
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="p-keyword" label="Nicho ou palavra-chave" description="Ex.: padaria, clínica odontológica" error={errors.keyword}>
+              <Field id="p-keyword" label="Nicho ou palavra-chave" description="Ex.: padaria, dentista, pet shop, oficina" error={errors.keyword}>
                 {(p) => (
                   <Input
                     {...p}
@@ -180,7 +181,7 @@ export function ProspectingClient({
                   />
                 )}
               </Field>
-              <Field id="p-region" label="Região" description="Bairro, cidade ou estado" error={errors.region}>
+              <Field id="p-region" label="Região" description="Bairro e cidade, ex.: Pinheiros, São Paulo" error={errors.region}>
                 {(p) => (
                   <Input
                     {...p}
@@ -188,20 +189,6 @@ export function ProspectingClient({
                     maxLength={120}
                     onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))}
                   />
-                )}
-              </Field>
-              <Field id="p-rating" label="Avaliação mínima no Google">
-                {(p) => (
-                  <NativeSelect
-                    {...p}
-                    value={form.minRating === null ? "" : String(form.minRating)}
-                    onChange={(e) => setForm((f) => ({ ...f, minRating: e.target.value ? Number(e.target.value) : null }))}
-                  >
-                    <option value="">Qualquer</option>
-                    <option value="3.5">3,5+</option>
-                    <option value="4">4,0+</option>
-                    <option value="4.5">4,5+</option>
-                  </NativeSelect>
                 )}
               </Field>
               <Field id="p-radius" label="Raio a partir do centro" description={form.center ? "Centro definido no mapa." : "Clique no mapa para definir o centro."}>
@@ -222,7 +209,7 @@ export function ProspectingClient({
               </Field>
             </div>
             <div className="grid gap-2">
-              <ProspectMap center={form.center} radiusKm={form.radiusKm} onPickCenter={pickCenter} />
+              <ProspectMap center={form.center} radiusKm={form.radiusKm} points={points} onPickCenter={pickCenter} />
               {form.center ? (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Crosshair aria-hidden className="size-3.5" />
@@ -248,10 +235,17 @@ export function ProspectingClient({
             <div>
               <h2 id="results-title" className="text-base font-semibold">
                 {results.length} resultado{results.length === 1 ? "" : "s"}
+                {summary && summary.total > results.length ? (
+                  <span className="font-normal text-muted-foreground"> de {summary.total} (os mais promissores)</span>
+                ) : null}
                 <span className="font-normal text-muted-foreground"> · exibindo {visible.length}</span>
               </h2>
               <p className="text-sm text-muted-foreground">
-                “{lastQuery.keyword}”{lastQuery.region ? ` em ${lastQuery.region}` : ""}. Dados fornecidos pelo Google.
+                “{lastQuery.keyword}”{lastQuery.center ? ` num raio de ${lastQuery.radiusKm} km` : summary?.regionLabel ? ` em ${summary.regionLabel}` : ""}. Dados ©{" "}
+                <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">
+                  colaboradores do OpenStreetMap
+                </a>
+                .
               </p>
             </div>
             <Button onClick={importSelected} disabled={selected.size === 0} loading={importing}>
@@ -331,7 +325,6 @@ export function ProspectingClient({
                           {p.name}
                         </label>
                         <ScoreBadge score={p.score.score} />
-                        {p.businessStatus && p.businessStatus !== "OPERATIONAL" ? <Badge tone="danger">Fechado</Badge> : null}
                         {leadId ? (
                           <Link href={`/o/${slug}/leads/${leadId}`} className="text-xs text-primary-text hover:underline">
                             {imported[p.placeId] ? "Importado — abrir lead" : "Já é lead — abrir"}
@@ -346,16 +339,16 @@ export function ProspectingClient({
                             <span className="truncate">{p.address}</span>
                           </span>
                         ) : null}
-                        {p.rating !== null ? (
-                          <span className="inline-flex items-center gap-1">
-                            <Star aria-hidden className="size-3.5" />
-                            {p.rating.toLocaleString("pt-BR", { minimumFractionDigits: 1 })} ({p.ratingsCount ?? 0})
-                          </span>
-                        ) : null}
                         {p.phoneDisplay ? (
                           <span className="inline-flex items-center gap-1">
                             <Phone aria-hidden className="size-3.5" />
                             {p.phoneDisplay}
+                          </span>
+                        ) : null}
+                        {p.email ? (
+                          <span className="inline-flex min-w-0 items-center gap-1">
+                            <Mail aria-hidden className="size-3.5 shrink-0" />
+                            <span className="truncate">{p.email}</span>
                           </span>
                         ) : null}
                         {p.websiteUrl ? (
@@ -366,11 +359,10 @@ export function ProspectingClient({
                         ) : (
                           <span className="font-medium text-primary-text">Sem website</span>
                         )}
-                        {p.googleMapsUrl ? (
-                          <a href={p.googleMapsUrl} target="_blank" rel="noopener noreferrer nofollow" className="hover:underline">
-                            Google Maps
-                          </a>
-                        ) : null}
+                        <a href={p.osmUrl} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 hover:underline">
+                          <ExternalLink aria-hidden className="size-3.5" />
+                          OpenStreetMap
+                        </a>
                       </div>
                     </div>
                   </li>
@@ -379,13 +371,6 @@ export function ProspectingClient({
             </ul>
           )}
 
-          {nextPageToken ? (
-            <div className="flex justify-center">
-              <Button variant="secondary" loading={searching} disabled={quotaLeft === 0} onClick={() => run(lastQuery, nextPageToken)}>
-                Carregar mais resultados (usa 1 da quota)
-              </Button>
-            </div>
-          ) : null}
         </section>
       ) : null}
     </div>

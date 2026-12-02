@@ -31,7 +31,7 @@ Conclusão: a arquitetura pode ser definida sem dívidas herdadas. A fundação 
                           └──────┬──────────┘   └────▲──────┬───────┘   └───────────────────────┘
                                  │ enqueue           │      │ chamadas externas
                                  ▼                   │      ▼
-                              ┌──────────────────────┴┐   Google Places · Provedor LLM · DNS · Provedor de domínios/SSL
+                              ┌──────────────────────┴┐   OpenStreetMap · Provedor LLM · DNS · Provedor de domínios/SSL
                               │ Redis (BullMQ + rate  │
                               │ limit + cache)        │
                               └───────────────────────┘
@@ -89,7 +89,7 @@ Cada decisão está detalhada em `docs/adr/`. Resumo:
 | ADR-008 | Hospedagem e domínios custom | Vercel; Cloudflare for SaaS; Caddy on-demand TLS self-hosted | **Vercel (web + sites) + Vercel Domains API** atrás de interface `DomainProvider`; worker + Redis em Railway/Fly. **Requer validação.** |
 | ADR-009 | IA | SDK de um provedor acoplado; gateway | **Interface `LLMProvider`** com saída estruturada (JSON Schema derivado de Zod), adaptador inicial Anthropic, prompts versionados em código com hash persistido, orçamento por organização. |
 | ADR-010 | Scripts de terceiros | HTML livre; somente integrações tipadas | **Integrações tipadas por ID** (GA4, GTM, Meta Pixel, TikTok, etc.) + scripts custom restritos (perfil Admin/Dev, auditados, nunca executados no admin/editor, CSP por site). |
-| ADR-011 | Mapas | Leaflet/OSM; Google Maps JS | **Leaflet + OpenStreetMap, sem chave, apenas para escolher centro/raio.** Os termos da Google Maps Platform proíbem exibir dados do Places em mapas de terceiros, então os resultados aparecem só na lista (sem pins). Revisado em 2026-12-02; a versão anterior usava Google Maps JS com chave de navegador. |
+| ADR-011 | Prospecção e mapas | Google Places + Maps JS; OpenStreetMap | **OpenStreetMap (Overpass + Nominatim + Leaflet), sem chave** — gratuito; atribuição ODbL obrigatória. Revisado em 2026-12-02 (antes: Google Places). Ver `docs/adr/011-prospeccao-openstreetmap.md`. |
 | ADR-012 | Fontes dos sites | Google Fonts CDN; self-host | **Catálogo curado auto-hospedado** (performance + LGPD). |
 
 ## 5. Módulos e responsabilidades
@@ -100,7 +100,7 @@ Cada decisão está detalhada em `docs/adr/`. Resumo:
 | Dashboard | `db` (funções SQL agregadas `SECURITY INVOKER`) | `web` | — |
 | Leads | `db`, `security` | `web` | — |
 | Kanban | `db` (movimentação via RPC transacional com histórico) | `web` | — |
-| Prospecção | `integrations/places`, `queue`, scoring | `web` (busca, mapa), `worker` (importação em massa, enriquecimento) | Google Places API (New), tiles OpenStreetMap |
+| Prospecção | `core/osm`, `queue`, scoring | `web` (busca, mapa), `worker` (importação em massa, enriquecimento) | OpenStreetMap: Overpass, Nominatim, tiles |
 | Geração IA | `ai`, `site-schema`, `queue` | `worker` (pipeline), `web` (status em tempo real via Supabase Realtime) | Provedor LLM |
 | Protótipos | `db`, `site-schema` | `web` | Storage |
 | Editor | `editor-core`, `renderer`, `site-schema` | `web` | — |
@@ -177,7 +177,7 @@ Saídas inválidas da IA são re-solicitadas com o erro de validação (máx. N 
 | Supabase (3 projetos: dev, staging, prod) | Banco, Auth, Storage | Etapa 2 |
 | SMTP transacional (ex.: Resend/Postmark) | E-mails de verificação/recuperação/convite | Etapa 2 |
 | Redis gerenciado (TCP, não HTTP) | BullMQ, rate limit | Etapa 3 |
-| Google Cloud: Places API (New) + Maps JavaScript API | Prospecção e mapa | Etapa 3 |
+| OpenStreetMap (Overpass, Nominatim, tiles) — sem conta | Prospecção e mapa | Etapa 3 (revisado) |
 | Provedor LLM (chave de API) | Geração de websites | Etapa 4 |
 | Vercel (ou alternativa escolhida) + domínio do admin + domínio dos sites | Deploy, domínios custom, SSL | Etapa 6 |
 | Sentry | Monitoramento | Etapa 2 (opcional) / Etapa 7 |

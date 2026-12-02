@@ -9,13 +9,8 @@ import { Crosshair } from "lucide-react"
 import * as React from "react"
 
 /**
- * Seletor de área da prospecção com OpenStreetMap (Leaflet), sem chave de API.
- *
- * IMPORTANTE (ADR-011): este mapa serve SOMENTE para escolher o centro e o raio
- * da busca. Os termos da Google Maps Platform proíbem exibir conteúdo do Places
- * (pins, nomes, posições dos resultados) em mapas que não sejam do Google, por
- * isso os resultados aparecem apenas na lista. Não adicione marcadores de
- * resultados aqui.
+ * Mapa da prospecção com OpenStreetMap (Leaflet), sem chave de API: escolhe o
+ * centro/raio da busca e mostra os resultados (também do OpenStreetMap, ADR-011).
  *
  * Tiles públicos do OSM seguem a política de uso justo
  * (operations.osmfoundation.org/policies/tiles): atribuição visível e Referer
@@ -27,22 +22,41 @@ const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>'
 const DEFAULT_VIEW: Leaflet.LatLngExpression = [-23.5505, -46.6333]
 const AREA_COLOR = "#5b53f5"
+const MUTED_COLOR = "#8a90a2"
+
+export interface MapPoint {
+  id: string
+  name: string
+  latitude: number
+  longitude: number
+  /** Sem website: destacado. */
+  highlighted: boolean
+}
 
 type LatLng = { latitude: number; longitude: number }
+
+function textNode(text: string): HTMLElement {
+  const el = document.createElement("span")
+  el.textContent = text
+  return el
+}
 
 export function ProspectMap({
   center,
   radiusKm,
+  points,
   onPickCenter,
 }: {
   center: LatLng | null
   radiusKm: number
+  points: MapPoint[]
   onPickCenter: (center: LatLng) => void
 }) {
   const container = React.useRef<HTMLDivElement>(null)
   const lib = React.useRef<typeof Leaflet | null>(null)
   const map = React.useRef<Leaflet.Map | null>(null)
   const area = React.useRef<Leaflet.LayerGroup | null>(null)
+  const markers = React.useRef<Leaflet.LayerGroup | null>(null)
   const pick = React.useRef(onPickCenter)
   const [state, setState] = React.useState<"loading" | "ready" | "error">("loading")
 
@@ -63,6 +77,7 @@ export function ProspectMap({
         L.tileLayer(TILE_URL, { maxZoom: 19, attribution: ATTRIBUTION }).addTo(m)
         m.on("click", (e: Leaflet.LeafletMouseEvent) => pick.current({ latitude: e.latlng.lat, longitude: e.latlng.lng }))
         area.current = L.layerGroup().addTo(m)
+        markers.current = L.layerGroup().addTo(m)
         map.current = m
         setState("ready")
       })
@@ -74,6 +89,7 @@ export function ProspectMap({
       map.current?.remove()
       map.current = null
       area.current = null
+      markers.current = null
     }
   }, [])
 
@@ -95,6 +111,27 @@ export function ProspectMap({
     L.circleMarker(latlng, { radius: 5, color: "#ffffff", weight: 2, fillColor: AREA_COLOR, fillOpacity: 1, interactive: false }).addTo(area.current)
     map.current.fitBounds(circle.getBounds(), { padding: [16, 16] })
   }, [state, center, radiusKm])
+
+  React.useEffect(() => {
+    const L = lib.current
+    if (state !== "ready" || !L || !map.current || !markers.current) return
+    markers.current.clearLayers()
+    for (const p of points) {
+      L.circleMarker([p.latitude, p.longitude], {
+        radius: p.highlighted ? 7 : 5,
+        color: "#ffffff",
+        weight: 2,
+        fillColor: p.highlighted ? AREA_COLOR : MUTED_COLOR,
+        fillOpacity: 1,
+      })
+        // Leaflet insere strings como HTML: o nome (dado externo) vai como textContent.
+        .bindTooltip(textNode(p.name.slice(0, 120)), { direction: "top" })
+        .addTo(markers.current)
+    }
+    if (points.length > 0 && !center) {
+      map.current.fitBounds(L.latLngBounds(points.map((p) => [p.latitude, p.longitude] as Leaflet.LatLngTuple)), { padding: [24, 24], maxZoom: 16 })
+    }
+  }, [state, points, center])
 
   const useMapCenter = () => {
     const c = map.current?.getCenter()
@@ -121,7 +158,7 @@ export function ProspectMap({
         ) : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>O mapa serve só para escolher a área; os resultados aparecem na lista.</span>
+        <span>Clique no mapa para buscar ao redor de um ponto. Pontos roxos: empresas sem website.</span>
         <Button type="button" variant="secondary" size="sm" onClick={useMapCenter} disabled={state !== "ready"}>
           <Crosshair aria-hidden /> Usar o centro do mapa
         </Button>

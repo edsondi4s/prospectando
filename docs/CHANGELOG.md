@@ -61,6 +61,17 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 - Verificar a prospecção com chave real do Google (busca, paginação, importação).
 - UI de múltiplos contatos (`lead_contacts`); notificações de lembretes (Etapa 4).
 
+## Prospecção com OpenStreetMap (2026-12-02)
+- **Busca de empresas sem chave e sem custo**: o Google Places foi substituído por dados abertos do OpenStreetMap: Overpass para os estabelecimentos e Nominatim para a região digitada (`packages/core/src/osm.ts`). Catálogo com ~50 nichos em português mapeados para tags do OSM, mais busca pelo nome sem acento.
+- Região por texto (bairro/cidade; estados são recusados) ou clique no mapa com raio de 1 a 50 km. Até 100 resultados por busca, os mais promissores primeiro. Os resultados voltam ao mapa como pontos (roxos = sem website).
+- Removidos: `packages/core/src/places.ts`, `GOOGLE_PLACES_API_KEY`, `PLACES_COST_MICROS_PER_REQUEST`, o filtro de avaliação e a paginação. Novas variáveis opcionais: `OVERPASS_URL`, `NOMINATIM_URL`.
+- Pontuação **v2**: sem site 50 / só rede social 35, telefone 25, e-mail 15, endereço 10. Cadastro e edição manual usam o mesmo cálculo.
+- Banco (`20261205000100_osm_provider.sql`, `20261205000200_osm_prospecting.sql`, já aplicadas no projeto hospedado): provedor `openstreetmap`, uso `osm.search` (custo 0), deduplicação por id externo de qualquer provedor, importação de e-mail válido, procedência sem expiração.
+- Uso justo: Nominatim com 1 req/s por processo e cache de 24 h; Overpass com timeout e limites; User-Agent identificando o app; atribuição ODbL no mapa e na lista.
+- Página do lead: link "Ver no OpenStreetMap" quando há coordenadas.
+- Verificado: 24 testes em `core` (catálogo, escape da consulta, parse, throttle, erros), 23 no web, pgTAP 146 (8 novos), typecheck/lint de todo o monorepo, build; mapa com pontos e escape de nomes testados no navegador.
+- **Não verificado com dados reais**: Overpass e Nominatim falharam do lado deles neste ambiente (503 e conexões encerradas). Testar no computador local.
+
 ## Mapa sem chave (2026-12-02)
 - Prospecção: Google Maps JS substituído por **Leaflet 1.9.4 + OpenStreetMap**, sem chave de API. O mapa fica sempre visível e serve só para escolher centro e raio; botão "Usar o centro do mapa" para uso por teclado.
 - Resultados do Places deixam de ser exibidos no mapa (os termos do Google proíbem em mapas de terceiros) e aparecem apenas na lista. ADR-011 revisada.

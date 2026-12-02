@@ -57,7 +57,7 @@ describe("prospecção", () => {
 
   it("limita a importação a 60 itens", () => {
     const item = {
-      placeId: "p",
+      placeId: "node/1",
       name: "N",
       address: null,
       city: null,
@@ -67,16 +67,15 @@ describe("prospecção", () => {
       websiteUrl: null,
       phoneE164: null,
       phoneDisplay: null,
-      rating: null,
-      ratingsCount: null,
-      googleMapsUrl: null,
+      email: null,
       category: null,
       primaryType: null,
-      businessStatus: null,
+      openingHours: null,
     }
     const base = { orgId: "6f1c2b9e-1d2a-4c3b-8a7e-0b1c2d3e4f50", searchId: null, niche: null }
     expect(importSchema.safeParse({ ...base, items: [item] }).success).toBe(true)
     expect(importSchema.safeParse({ ...base, items: Array.from({ length: 61 }, () => item) }).success).toBe(false)
+    expect(importSchema.safeParse({ ...base, items: [{ ...item, placeId: "ChIJ123" }] }).success).toBe(false)
   })
 })
 

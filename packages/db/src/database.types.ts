@@ -8,7 +8,7 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type OrgRoleEnum = "admin" | "manager" | "developer" | "sales"
-export type LeadSourceEnum = "google_places" | "instagram" | "manual" | "import"
+export type LeadSourceEnum = "google_places" | "openstreetmap" | "instagram" | "manual" | "import"
 export type StageKindEnum =
   | "new"
   | "analysis"

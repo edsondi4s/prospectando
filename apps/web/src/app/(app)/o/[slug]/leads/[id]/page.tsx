@@ -186,7 +186,9 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
             <CardHeader>
               <CardTitle>Dados da empresa</CardTitle>
               <CardDescription>
-                {lead.source === "google_places"
+                {lead.source === "openstreetmap"
+                  ? "Importado do OpenStreetMap. Edições feitas aqui passam a ser dados da sua organização."
+                  : lead.source === "google_places"
                   ? "Importado do Google Places. Edições feitas aqui passam a ser dados da sua organização."
                   : "Cadastro manual."}
               </CardDescription>
@@ -342,6 +344,16 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
               {lead.google_maps_url ? (
                 <a href={lead.google_maps_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-2 text-primary-text hover:underline">
                   <ExternalLink aria-hidden className="size-4" /> Ver no Google Maps
+                </a>
+              ) : null}
+              {lead.latitude !== null && lead.longitude !== null ? (
+                <a
+                  href={`https://www.openstreetmap.org/?mlat=${lead.latitude}&mlon=${lead.longitude}#map=18/${lead.latitude}/${lead.longitude}`}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="inline-flex items-center gap-2 text-primary-text hover:underline"
+                >
+                  <ExternalLink aria-hidden className="size-4" /> Ver no OpenStreetMap
                 </a>
               ) : null}
             </CardContent>

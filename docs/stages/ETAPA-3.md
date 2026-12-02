@@ -2,6 +2,8 @@
 
 Escopo: Leads, Kanban, Prospecção (Google Places) e Dashboard.
 
+> **Revisão (2026-12-02):** a prospecção passou a usar **OpenStreetMap** (Overpass + Nominatim), sem chave e sem custo, e a pontuação foi para a v2. As seções abaixo sobre o Google Places são históricas; ver `docs/adr/011-prospeccao-openstreetmap.md`.
+
 ## 1. Decisões
 
 | Tema | Alternativas | Escolha | Motivo |

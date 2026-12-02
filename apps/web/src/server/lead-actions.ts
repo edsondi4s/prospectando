@@ -36,12 +36,12 @@ function revalidateOrg(slug: string) {
   revalidatePath(`/o/${slug}`, "layout")
 }
 
-function leadColumns(values: LeadFormValues, rating: number | null, ratingsCount: number | null) {
+function leadColumns(values: LeadFormValues) {
   const score = computeOpportunityScore({
     websiteUrl: values.websiteUrl,
     hasPhone: values.phone.e164 !== null,
-    rating,
-    ratingsCount,
+    hasEmail: values.email !== null,
+    hasAddress: values.address !== null,
   })
   return {
     name: values.name,
@@ -77,7 +77,7 @@ export async function createLeadAction(input: unknown): Promise<ActionResult<{ i
       organization_id: parsed.data.orgId,
       source: "manual",
       owner_id: g.ctx.org.role === "sales" ? g.ctx.user.id : null,
-      ...leadColumns(parsed.data.values, null, null),
+      ...leadColumns(parsed.data.values),
     })
     .select("id")
     .single()
@@ -96,7 +96,7 @@ export async function updateLeadAction(input: unknown): Promise<ActionResult<nul
 
   const { data: current } = await g.supabase
     .from("leads")
-    .select("rating, ratings_count")
+    .select("id")
     .eq("organization_id", parsed.data.orgId)
     .eq("id", parsed.data.leadId)
     .maybeSingle()
@@ -104,7 +104,7 @@ export async function updateLeadAction(input: unknown): Promise<ActionResult<nul
 
   const { data, error } = await g.supabase
     .from("leads")
-    .update(leadColumns(parsed.data.values, current.rating, current.ratings_count))
+    .update(leadColumns(parsed.data.values))
     .eq("organization_id", parsed.data.orgId)
     .eq("id", parsed.data.leadId)
     .select("id")

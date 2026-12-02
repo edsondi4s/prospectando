@@ -14,5 +14,5 @@ Formato: contexto → alternativas → decisão → consequências. Status: `pro
 | [008](./008-hospedagem-dominios.md) | Hospedagem e domínios customizados | **requer validação** |
 | [009](./009-ia.md) | Camada de IA independente de provedor | proposto |
 | 010 | Scripts de terceiros tipados + custom restrito | proposto (SECURITY §4) |
-| 011 | Mapa de seleção de área com OpenStreetMap; resultados do Places só em lista | aceito (revisado em 2026-12-02) |
+| [011](./011-prospeccao-openstreetmap.md) | Prospecção e mapa com OpenStreetMap (sem chave) | aceito (2026-12-02) |
 | 012 | Fontes auto-hospedadas em catálogo curado | proposto |

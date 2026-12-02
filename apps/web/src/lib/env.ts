@@ -18,9 +18,9 @@ const serverSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
-  GOOGLE_PLACES_API_KEY: z.string().min(20).optional().or(z.literal("").transform(() => undefined)),
-  /** Custo estimado por requisição Text Search (micro-dólares); ver docs/stages/ETAPA-3.md. */
-  PLACES_COST_MICROS_PER_REQUEST: z.coerce.number().int().min(0).max(1_000_000).default(35_000),
+  /** Instâncias do OpenStreetMap usadas na prospecção (padrão: públicas). Somente https. */
+  OVERPASS_URL: z.url({ protocol: /^https$/ }).optional().or(z.literal("").transform(() => undefined)),
+  NOMINATIM_URL: z.url({ protocol: /^https$/ }).optional().or(z.literal("").transform(() => undefined)),
 })
 
 export type PublicEnv = z.infer<typeof publicSchema>

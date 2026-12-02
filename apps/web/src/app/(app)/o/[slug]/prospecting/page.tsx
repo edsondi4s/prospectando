@@ -6,7 +6,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { Metadata } from "next"
 import { ProspectingClient } from "@/components/prospecting/prospecting-client"
 import { requireOrg } from "@/lib/auth"
-import { serverEnv } from "@/lib/env"
 import { createClient } from "@/lib/supabase/server"
 
 export const metadata: Metadata = { title: "Prospecção" }
@@ -18,8 +17,7 @@ function describeParams(params: unknown): string {
   const p = params as Record<string, unknown>
   const keyword = typeof p.keyword === "string" ? p.keyword : ""
   const region = typeof p.region === "string" && p.region ? ` em ${p.region}` : ""
-  const page = p.page === "next" ? " (página seguinte)" : ""
-  return `${keyword}${region}${page}` || "—"
+  return `${keyword}${region}` || "—"
 }
 
 const STATUS = {
@@ -31,8 +29,6 @@ const STATUS = {
 export default async function ProspectingPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const ctx = await requireOrg(slug, "prospecting.run")
-  const env = serverEnv()
-  const configured = Boolean(env.GOOGLE_PLACES_API_KEY)
   const supabase = await createClient()
 
   const [quota, history] = await Promise.all([
@@ -50,36 +46,10 @@ export default async function ProspectingPage({ params }: { params: Promise<{ sl
     <div className="grid gap-6">
       <PageHeader
         title="Prospecção"
-        description="Encontre empresas por nicho e região no Google Places, avalie a oportunidade e importe como leads."
+        description="Encontre empresas por nicho e região com dados abertos do OpenStreetMap, avalie a oportunidade e importe como leads."
       />
 
-      {!configured ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Google Places não configurado</CardTitle>
-            <CardDescription>A busca de empresas fica indisponível até a configuração da chave de servidor.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3 pt-5 text-sm">
-            {ctx.role === "admin" ? (
-              <>
-                <p>Defina no ambiente do servidor (nunca no navegador):</p>
-                <ul className="grid gap-2">
-                  <li className="rounded-md border border-border bg-surface-2 px-3 py-2 font-mono text-[13px]">GOOGLE_PLACES_API_KEY</li>
-                  <li className="rounded-md border border-border bg-surface-2 px-3 py-2 font-mono text-[13px]">
-                    PLACES_COST_MICROS_PER_REQUEST <span className="text-muted-foreground">(opcional)</span>
-                  </li>
-                </ul>
-                <p className="text-muted-foreground">
-                  Ative a <strong>Places API (New)</strong> no Google Cloud, restrinja a chave a essa API e consulte{" "}
-                  <code className="font-mono text-xs">docs/DEPLOY.md</code>. O mapa de seleção da área usa OpenStreetMap e não precisa de chave.
-                </p>
-              </>
-            ) : (
-              <p>Peça a um administrador da plataforma para configurar a integração.</p>
-            )}
-          </CardContent>
-        </Card>
-      ) : q ? (
+      {q ? (
         <ProspectingClient orgId={ctx.org.id} slug={ctx.org.slug} initialQuota={{ used: q.used, limit: q.monthly_limit }} />
       ) : (
         <Alert tone="danger">Não foi possível carregar a quota de prospecção.</Alert>

@@ -1,0 +1,26 @@
+# ADR-011 — Prospecção e mapa com OpenStreetMap
+
+**Status:** aceito (2026-12-02). Substitui a versão anterior (Google Places + Google Maps JS).
+
+## Contexto
+A prospecção usava o Google Places (Text Search New), que exige conta de faturamento com cartão, chave de servidor e custo por requisição (SKU Enterprise, ~US$ 35/1.000 acima da faixa gratuita). Os termos do Google também proíbem exibir resultados do Places em mapas de terceiros e restringem o armazenamento dos dados. O dono do produto pediu uma solução 100% gratuita e sem chave.
+
+## Decisão
+- **Busca de empresas**: Overpass API (dados do OpenStreetMap). Termo do usuário → tags do OSM por um catálogo de nichos em português (`packages/core/src/osm.ts`, `NICHE_CATALOG`) + busca pelo nome (regex sem acento, com escape), limitada a chaves de estabelecimento (`shop`, `amenity`, `craft`, `office`, `healthcare`, `tourism`, `leisure`).
+- **Região digitada**: geocodificada pelo Nominatim (Brasil, `featureType=settlement`); a busca usa a caixa da região. Regiões com mais de ~1,2° de lado (estados) são recusadas.
+- **Centro + raio** (clique no mapa): `around:` de até 50 km; tem prioridade sobre o texto.
+- **Mapa**: Leaflet + tiles do OpenStreetMap; os resultados aparecem como pontos (permitido, pois os dados são do OSM).
+- **Pontuação v2** (`SCORE_VERSION = 2`): sem website 50 / só rede social 35, telefone 25, e-mail 15, endereço 10. Usa apenas colunas do lead, para que a edição manual recalcule o mesmo valor (o OSM não tem avaliações).
+- **Banco**: provedor `openstreetmap` no enum `lead_source`; uso `osm.search` com custo 0; a quota mensal por organização continua valendo; procedência sem expiração (ODbL não exige); e-mail importado quando válido.
+
+## Uso justo das instâncias públicas
+- Nominatim: no máximo 1 requisição/s por processo (fila + intervalo de 1,1 s), cache de 24 h, `User-Agent` identificando o app.
+- Overpass: `timeout:25`, `maxsize` 32 MB, até 400 elementos, 100 exibidos (os mais promissores).
+- Rate limit por usuário (30 buscas / 10 min) e quota mensal por organização.
+- Para volume alto: instâncias próprias ou contratadas via `OVERPASS_URL` / `NOMINATIM_URL` (somente https), e um provedor de tiles no lugar de `tile.openstreetmap.org`.
+
+## Consequências
+- Sem custo e sem chave. Cobertura depende do mapeamento colaborativo: em geral, menos telefones e sites cadastrados que no Google, e nenhuma avaliação.
+- **Atribuição obrigatória** (ODbL): "© colaboradores do OpenStreetMap" no mapa e na lista de resultados.
+- Banco derivado: o uso interno é livre; distribuir publicamente um banco derivado dos dados do OSM exige a mesma licença (ODbL share-alike).
+- Leads antigos com origem `google_places` continuam válidos.

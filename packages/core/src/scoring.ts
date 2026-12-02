@@ -5,25 +5,23 @@ import { isSocialProfileUrl, normalizeWebsiteUrl } from "./contact"
  *
  * Versionado: alterações nos critérios exigem incrementar SCORE_VERSION; o valor é
  * persistido em `leads.score_version` para que leads antigos possam ser recalculados.
+ *
+ * v2: usa apenas dados que existem nas colunas do lead (site, telefone, e-mail,
+ * endereço), para que a edição manual recalcule o mesmo valor. A v1 dependia de
+ * avaliações do Google, que deixaram de existir com o OpenStreetMap.
  */
-export const SCORE_VERSION = 1
+export const SCORE_VERSION = 2
 
 export interface ScoreInput {
   websiteUrl: string | null
   hasPhone: boolean
-  rating: number | null
-  ratingsCount: number | null
-  /** Status operacional informado pelo provedor; empresas fechadas recebem 0. */
-  businessStatus?: "OPERATIONAL" | "CLOSED_TEMPORARILY" | "CLOSED_PERMANENTLY" | null
+  hasEmail: boolean
+  hasAddress: boolean
+  /** Empresa marcada como fechada na fonte recebe 0. */
+  closed?: boolean
 }
 
-export type ScoreFactorKey =
-  | "no_website"
-  | "social_only"
-  | "has_phone"
-  | "rating"
-  | "reviews"
-  | "closed"
+export type ScoreFactorKey = "no_website" | "social_only" | "has_phone" | "has_email" | "has_address" | "closed"
 
 export interface ScoreFactor {
   key: ScoreFactorKey
@@ -38,18 +36,15 @@ export interface ScoreResult {
 }
 
 export const SCORE_WEIGHTS = {
-  noWebsite: 45,
+  noWebsite: 50,
   socialOnly: 35,
-  hasPhone: 15,
-  ratingHigh: 20, // ≥ 4,5
-  ratingGood: 12, // ≥ 4,0
-  reviewsMany: 20, // ≥ 100
-  reviewsSome: 12, // ≥ 30
-  reviewsFew: 6, // ≥ 10
+  hasPhone: 25,
+  hasEmail: 15,
+  hasAddress: 10,
 } as const
 
 export function computeOpportunityScore(input: ScoreInput): ScoreResult {
-  if (input.businessStatus === "CLOSED_PERMANENTLY" || input.businessStatus === "CLOSED_TEMPORARILY") {
+  if (input.closed) {
     return {
       score: 0,
       version: SCORE_VERSION,
@@ -65,25 +60,9 @@ export function computeOpportunityScore(input: ScoreInput): ScoreResult {
   } else if (isSocialProfileUrl(website)) {
     breakdown.push({ key: "social_only", label: "Apenas rede social", points: SCORE_WEIGHTS.socialOnly })
   }
-
-  if (input.hasPhone) {
-    breakdown.push({ key: "has_phone", label: "Telefone disponível", points: SCORE_WEIGHTS.hasPhone })
-  }
-
-  if (input.rating !== null && input.rating >= 4.5) {
-    breakdown.push({ key: "rating", label: "Avaliação ≥ 4,5", points: SCORE_WEIGHTS.ratingHigh })
-  } else if (input.rating !== null && input.rating >= 4) {
-    breakdown.push({ key: "rating", label: "Avaliação ≥ 4,0", points: SCORE_WEIGHTS.ratingGood })
-  }
-
-  const reviews = input.ratingsCount ?? 0
-  if (reviews >= 100) {
-    breakdown.push({ key: "reviews", label: "100+ avaliações", points: SCORE_WEIGHTS.reviewsMany })
-  } else if (reviews >= 30) {
-    breakdown.push({ key: "reviews", label: "30+ avaliações", points: SCORE_WEIGHTS.reviewsSome })
-  } else if (reviews >= 10) {
-    breakdown.push({ key: "reviews", label: "10+ avaliações", points: SCORE_WEIGHTS.reviewsFew })
-  }
+  if (input.hasPhone) breakdown.push({ key: "has_phone", label: "Telefone disponível", points: SCORE_WEIGHTS.hasPhone })
+  if (input.hasEmail) breakdown.push({ key: "has_email", label: "E-mail disponível", points: SCORE_WEIGHTS.hasEmail })
+  if (input.hasAddress) breakdown.push({ key: "has_address", label: "Endereço conhecido", points: SCORE_WEIGHTS.hasAddress })
 
   const score = Math.min(100, breakdown.reduce((sum, factor) => sum + factor.points, 0))
   return { score, version: SCORE_VERSION, breakdown }

@@ -101,6 +101,8 @@ test("dashboard reflete os dados e prospecção sem chave mostra estado não con
   expect(axe.violations).toEqual([])
 
   await page.goto(`/o/${slug}/prospecting`)
-  await expect(page.getByText("Google Places não configurado")).toBeVisible()
-  await expect(page.getByText("GOOGLE_PLACES_API_KEY")).toBeVisible()
+  // Prospecção sem chave: formulário e mapa disponíveis (a busca externa não é executada no CI).
+  await expect(page.getByLabel("Nicho ou palavra-chave")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Buscar empresas" })).toBeVisible()
+  await expect(page.getByRole("application", { name: /Mapa/ })).toBeVisible()
 })

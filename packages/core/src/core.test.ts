@@ -1,15 +1,22 @@
 import { describe, expect, it, vi } from "vitest"
-import { isSocialProfileUrl, normalizeWebsiteUrl, toE164 } from "./contact"
+import { isSocialProfileUrl, normalizeWebsiteUrl, phoneToE164, toE164 } from "./contact"
 import {
-  buildSearchBody,
-  createPlacesClient,
-  parsePlace,
-  parseSearchResponse,
-  PLACES_ENDPOINT,
-  PLACES_FIELD_MASK,
-  PlacesError,
-} from "./places"
+  accentInsensitivePattern,
+  buildOverpassQuery,
+  createOsmClient,
+  matchNiches,
+  MAX_RESULTS,
+  OsmError,
+  parseElement,
+  parseNominatimResponse,
+  parseOverpassResponse,
+} from "./osm"
 import { computeOpportunityScore, SCORE_VERSION, scoreBand } from "./scoring"
+
+function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error("valor ausente")
+  return value
+}
 
 describe("contact", () => {
   it("converte telefone internacional para E.164", () => {
@@ -17,6 +24,15 @@ describe("contact", () => {
     expect(toE164("(11) 99999-0001")).toBeNull()
     expect(toE164("+0 123")).toBeNull()
     expect(toE164(null)).toBeNull()
+  })
+
+  it("normaliza telefones brasileiros em formato livre", () => {
+    expect(phoneToE164("(11) 3333-4444")).toBe("+551133334444")
+    expect(phoneToE164("011 98888-7777")).toBe("+5511988887777")
+    expect(phoneToE164("+55 21 2222-3333; +55 21 99999-0000")).toBe("+552122223333")
+    expect(phoneToE164("5511999990001")).toBe("+5511999990001")
+    expect(phoneToE164("123")).toBeNull()
+    expect(phoneToE164(null)).toBeNull()
   })
 
   it("aceita somente URLs http(s) sem credenciais", () => {
@@ -35,35 +51,28 @@ describe("contact", () => {
   })
 })
 
-describe("scoring", () => {
-  it("pontua no máximo 100 para negócio sem site, com telefone e bem avaliado", () => {
-    const result = computeOpportunityScore({ websiteUrl: null, hasPhone: true, rating: 4.8, ratingsCount: 250 })
+describe("scoring v2", () => {
+  it("pontua 100 para negócio sem site, com telefone, e-mail e endereço", () => {
+    const result = computeOpportunityScore({ websiteUrl: null, hasPhone: true, hasEmail: true, hasAddress: true })
     expect(result.score).toBe(100)
     expect(result.version).toBe(SCORE_VERSION)
-    expect(result.breakdown.map((f) => f.key)).toEqual(["no_website", "has_phone", "rating", "reviews"])
+    expect(SCORE_VERSION).toBe(2)
+    expect(result.breakdown.map((f) => f.key)).toEqual(["no_website", "has_phone", "has_email", "has_address"])
   })
 
   it("rede social conta como oportunidade menor que ausência de site", () => {
-    const social = computeOpportunityScore({ websiteUrl: "https://instagram.com/x", hasPhone: false, rating: null, ratingsCount: null })
-    const none = computeOpportunityScore({ websiteUrl: null, hasPhone: false, rating: null, ratingsCount: null })
+    const base = { hasPhone: false, hasEmail: false, hasAddress: false }
+    const social = computeOpportunityScore({ ...base, websiteUrl: "https://instagram.com/x" })
+    const none = computeOpportunityScore({ ...base, websiteUrl: null })
     expect(social.score).toBeLessThan(none.score)
     expect(social.score).toBeGreaterThan(0)
   })
 
-  it("empresa com site próprio e sem sinais pontua zero", () => {
-    expect(computeOpportunityScore({ websiteUrl: "https://a.com", hasPhone: false, rating: 3, ratingsCount: 2 }).score).toBe(0)
-  })
-
-  it("empresa fechada pontua zero", () => {
-    const result = computeOpportunityScore({
-      websiteUrl: null,
-      hasPhone: true,
-      rating: 5,
-      ratingsCount: 500,
-      businessStatus: "CLOSED_PERMANENTLY",
-    })
-    expect(result.score).toBe(0)
-    expect(result.breakdown[0]?.key).toBe("closed")
+  it("empresa com site próprio e sem contatos pontua zero; fechada pontua zero", () => {
+    expect(computeOpportunityScore({ websiteUrl: "https://a.com", hasPhone: false, hasEmail: false, hasAddress: false }).score).toBe(0)
+    const closed = computeOpportunityScore({ websiteUrl: null, hasPhone: true, hasEmail: true, hasAddress: true, closed: true })
+    expect(closed.score).toBe(0)
+    expect(closed.breakdown[0]?.key).toBe("closed")
   })
 
   it("classifica faixas", () => {
@@ -73,88 +82,204 @@ describe("scoring", () => {
   })
 })
 
-const rawPlace = {
-  id: "ChIJ123",
-  displayName: { text: "Padaria Bom Pão", languageCode: "pt-BR" },
-  formattedAddress: "R. A, 10 - Centro, São Paulo - SP",
-  addressComponents: [
-    { longText: "São Paulo", shortText: "São Paulo", types: ["administrative_area_level_2", "political"] },
-    { longText: "São Paulo", shortText: "SP", types: ["administrative_area_level_1", "political"] },
-  ],
-  location: { latitude: -23.55, longitude: -46.63 },
-  internationalPhoneNumber: "+55 11 3333-4444",
-  nationalPhoneNumber: "(11) 3333-4444",
-  rating: 4.6,
-  userRatingCount: 87,
-  primaryType: "bakery",
-  primaryTypeDisplayName: { text: "Padaria" },
-  googleMapsUri: "https://maps.google.com/?cid=1",
-  businessStatus: "OPERATIONAL",
+describe("osm: catálogo e consulta", () => {
+  it("reconhece nichos sem acento e por palavra inteira", () => {
+    expect(matchNiches("Padaria").map((n) => n.label)).toEqual(["Padaria"])
+    expect(matchNiches("clínica odontológica").map((n) => n.label)).toContain("Clínica odontológica")
+    expect(matchNiches("barbearia").map((n) => n.label)).toEqual(["Barbearia"])
+    // "bar" não pode casar dentro de "barbearia"
+    expect(matchNiches("barbearia").some((n) => n.label === "Bar")).toBe(false)
+    expect(matchNiches("xyz qualquer")).toEqual([])
+  })
+
+  it("gera regex segura e sem acentos para o nome", () => {
+    expect(accentInsensitivePattern("Açaí")).toBe("[aáàâãä][cç][aáàâãä][iíìîï]")
+    const evil = must(accentInsensitivePattern('pão"];out;(node(1);'))
+    expect(evil).not.toMatch(/["();]/)
+    expect(accentInsensitivePattern("ab")).toBeNull()
+  })
+
+  it("monta a consulta com tags do catálogo, busca por nome e área", () => {
+    const q = buildOverpassQuery("pizzaria", { kind: "around", latitude: -23.5, longitude: -46.6, radiusMeters: 999_999 })
+    expect(q).toContain('[out:json][timeout:25]')
+    expect(q).toContain('nwr["amenity"~"^(restaurant|fast_food|cafe)$"]["cuisine"~"pizza"]["name"](around:50000,-23.500000,-46.600000);')
+    expect(q).toContain('nwr["name"~"p[iíìîï]zz[aáàâãä]r[iíìîï][aáàâãä]",i]')
+    expect(q).toContain("out center tags 400;")
+    const box = buildOverpassQuery("padaria", { kind: "bbox", south: -23.6, west: -46.7, north: -23.5, east: -46.6 })
+    expect(box).toContain('nwr["shop"~"^(bakery)$"]["name"](-23.600000,-46.700000,-23.500000,-46.600000);')
+  })
+
+  it("termos maliciosos não escapam da string da consulta", () => {
+    const q = buildOverpassQuery('loja"]; node(1); out; ("', { kind: "around", latitude: 0, longitude: 0, radiusMeters: 1000 })
+    const nameClause = q.match(/nwr\["name"~"([^"]*)",i]/)
+    expect(nameClause?.[1]).toMatch(/^[a-z0-9[\] áàâãäéèêëíìîïóòôõöúùûüç-]+$/)
+    expect(q.split('"').length % 2).toBe(1)
+  })
+
+  it("rejeita termo curto sem nicho", () => {
+    expect(() => buildOverpassQuery("ab", { kind: "around", latitude: 0, longitude: 0, radiusMeters: 1000 })).toThrow(OsmError)
+  })
+})
+
+const node = {
+  type: "node",
+  id: 123,
+  lat: -23.55,
+  lon: -46.63,
+  tags: {
+    name: "Padaria Bom Pão",
+    shop: "bakery",
+    "addr:street": "Rua A",
+    "addr:housenumber": "10",
+    "addr:suburb": "Centro",
+    "addr:city": "São Paulo",
+    "addr:state": "SP",
+    phone: "(11) 3333-4444",
+    email: "contato@bompao.com.br",
+    "contact:instagram": "bompao",
+    opening_hours: "Mo-Sa 06:00-20:00",
+  },
 }
 
-describe("places", () => {
-  it("normaliza um resultado válido", () => {
-    const place = parsePlace(rawPlace)
-    expect(place).toMatchObject({
-      placeId: "ChIJ123",
-      name: "Padaria Bom Pão",
-      city: "São Paulo",
-      state: "SP",
-      phoneE164: "+551133334444",
-      websiteUrl: null,
-      category: "Padaria",
-      businessStatus: "OPERATIONAL",
-    })
-    expect(place?.score.score).toBe(45 + 15 + 20 + 12)
+describe("osm: parse", () => {
+  it("normaliza um estabelecimento", () => {
+    const p = must(parseElement(node))
+    expect(p.placeId).toBe("node/123")
+    expect(p.osmUrl).toBe("https://www.openstreetmap.org/node/123")
+    expect(p.address).toBe("Rua A, 10 - Centro")
+    expect(p.city).toBe("São Paulo")
+    expect(p.phoneE164).toBe("+551133334444")
+    expect(p.email).toBe("contato@bompao.com.br")
+    expect(p.websiteUrl).toBe("https://instagram.com/bompao")
+    expect(p.category).toBe("Padaria")
+    expect(p.primaryType).toBe("shop=bakery")
+    // rede social (35) + telefone (25) + e-mail (15) + endereço (10)
+    expect(p.score.score).toBe(85)
   })
 
-  it("descarta itens malformados e coordenadas inválidas", () => {
-    expect(parsePlace({ id: "x" })).toBeNull()
-    expect(parsePlace({ ...rawPlace, location: { latitude: 200, longitude: 0 } })?.latitude).toBeNull()
-    expect(parsePlace({ ...rawPlace, websiteUri: "javascript:alert(1)" })?.websiteUrl).toBeNull()
-    expect(parsePlace({ ...rawPlace, googleMapsUri: "http://evil" })?.googleMapsUrl).toBeNull()
-    const result = parseSearchResponse({ places: [rawPlace, { bad: true }], nextPageToken: "tok" })
-    expect(result.places).toHaveLength(1)
-    expect(result.discarded).toBe(1)
-    expect(result.nextPageToken).toBe("tok")
+  it("usa o centro de ways e o contexto da região", () => {
+    const way = { type: "way", id: 9, center: { lat: 1, lon: 2 }, tags: { name: "Oficina X", shop: "car_repair", website: "https://x.com.br" } }
+    const p = must(parseElement(way, { city: "Campinas", state: "SP" }))
+    expect([p.latitude, p.longitude]).toEqual([1, 2])
+    expect(p.city).toBe("Campinas")
+    expect(p.websiteUrl).toBe("https://x.com.br/")
+    expect(p.score.score).toBe(0)
   })
 
-  it("aceita resposta vazia", () => {
-    expect(parseSearchResponse({})).toEqual({ places: [], nextPageToken: null, discarded: 0 })
-    expect(() => parseSearchResponse({ places: "x" })).toThrow(PlacesError)
+  it("descarta itens sem nome, ids inválidos, desativados e URLs perigosas", () => {
+    expect(parseElement({ type: "node", id: 1, tags: { shop: "bakery" } })).toBeNull()
+    expect(parseElement({ type: "area", id: 1, tags: { name: "x" } })).toBeNull()
+    expect(parseElement({ type: "node", id: -1, tags: { name: "x" } })).toBeNull()
+    expect(parseElement({ type: "node", id: 2, tags: { name: "x", shop: "vacant" } })).toBeNull()
+    const js = must(parseElement({ type: "node", id: 3, tags: { name: "y", website: "javascript:alert(1)" } }))
+    expect(js.websiteUrl).toBeNull()
+    expect(must(parseElement({ type: "node", id: 4, tags: { name: "z", email: "não é email" } })).email).toBeNull()
   })
 
-  it("monta o corpo com viés de localização e limita o raio", () => {
-    const body = buildSearchBody({ textQuery: "padaria", center: { latitude: 1, longitude: 2 }, radiusMeters: 999_999, minRating: 4.3 })
-    expect(body).toMatchObject({
-      textQuery: "padaria",
-      pageSize: 20,
-      languageCode: "pt-BR",
-      regionCode: "BR",
-      minRating: 4.5,
-      locationBias: { circle: { center: { latitude: 1, longitude: 2 }, radius: 50_000 } },
-    })
+  it("ordena por score, remove duplicados e limita a quantidade", () => {
+    const elements = [
+      { type: "node", id: 1, lat: 0, lon: 0, tags: { name: "Com site", website: "https://a.com" } },
+      node,
+      node,
+      ...Array.from({ length: 150 }, (_, i) => ({ type: "node", id: 1000 + i, lat: 0, lon: 0, tags: { name: `L${i}`, shop: "bakery" } })),
+      { foo: "bar" },
+    ]
+    const r = parseOverpassResponse({ elements }, { center: { latitude: 0, longitude: 0 } })
+    expect(r.places[0]?.placeId).toBe("node/123")
+    expect(r.places).toHaveLength(MAX_RESULTS)
+    expect(r.total).toBe(152)
+    expect(r.discarded).toBe(1)
+    expect(() => parseOverpassResponse({ nope: 1 })).toThrow(OsmError)
   })
 
-  it("envia chave e FieldMask no cabeçalho e mapeia erros", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ places: [rawPlace] }), { status: 200 }))
-    const client = createPlacesClient({ apiKey: "k", fetch: fetchMock })
-    const result = await client.searchText({ textQuery: "padaria" })
-    expect(result.places).toHaveLength(1)
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-    expect(url).toBe(PLACES_ENDPOINT)
-    expect(init.headers).toMatchObject({ "X-Goog-Api-Key": "k", "X-Goog-FieldMask": PLACES_FIELD_MASK })
+  it("lê o Nominatim", () => {
+    const g = must(
+      parseNominatimResponse([
+      { lat: "-23.56", lon: "-46.69", display_name: "Pinheiros, São Paulo", boundingbox: ["-23.58", "-23.54", "-46.70", "-46.67"], address: { city: "São Paulo", "ISO3166-2-lvl4": "BR-SP" } },
+      ]),
+    )
+    expect(g.bbox).toEqual({ south: -23.58, north: -23.54, west: -46.7, east: -46.67 })
+    expect(g.state).toBe("SP")
+    expect(g.city).toBe("São Paulo")
+    expect(parseNominatimResponse([])).toBeNull()
+  })
+})
 
-    const denied = createPlacesClient({ apiKey: "k", fetch: async () => new Response("{}", { status: 403 }) })
-    await expect(denied.searchText({ textQuery: "x" })).rejects.toMatchObject({ code: "unauthorized" })
-    const limited = createPlacesClient({ apiKey: "k", fetch: async () => new Response("{}", { status: 429 }) })
-    await expect(limited.searchText({ textQuery: "x" })).rejects.toMatchObject({ code: "rate_limited" })
-    const offline = createPlacesClient({
-      apiKey: "k",
-      fetch: async () => {
-        throw new TypeError("fetch failed")
+describe("osm: cliente", () => {
+  const overpassOk = { elements: [node] }
+  const nominatimOk = [{ lat: "-23.56", lon: "-46.69", display_name: "Pinheiros", boundingbox: ["-23.58", "-23.54", "-46.70", "-46.67"], address: {} }]
+
+  function fakeFetch(handler: (url: string, init: RequestInit) => Response) {
+    return vi.fn(async (url: string, init: RequestInit) => handler(url, init))
+  }
+
+  it("geocodifica a região, consulta o Overpass com User-Agent e usa cache", async () => {
+    const fetch = fakeFetch((url) => new Response(JSON.stringify(url.includes("nominatim") ? nominatimOk : overpassOk), { status: 200 }))
+    const client = createOsmClient({ userAgent: "LeadStudio-test", fetch, sleep: async () => {} })
+    const r = await client.search({ keyword: "padaria", region: "Pinheiros" })
+    expect(r.places[0]?.name).toBe("Padaria Bom Pão")
+    expect(r.regionLabel).toBe("Pinheiros")
+    const [nomUrl, nomInit] = must(fetch.mock.calls[0])
+    expect(nomUrl).toContain("https://nominatim.openstreetmap.org/search?")
+    expect(nomUrl).toContain("countrycodes=br")
+    expect((nomInit.headers as Record<string, string>)["User-Agent"]).toBe("LeadStudio-test")
+    const [ovUrl, ovInit] = must(fetch.mock.calls[1])
+    expect(ovUrl).toBe("https://overpass-api.de/api/interpreter")
+    expect(ovInit.method).toBe("POST")
+    expect(ovInit.redirect).toBe("error")
+    expect(decodeURIComponent(String(ovInit.body))).toContain("(-23.580000,-46.700000,-23.540000,-46.670000)")
+
+    await client.search({ keyword: "padaria", region: "pinheiros" })
+    expect(fetch.mock.calls.filter(([u]) => u.includes("nominatim"))).toHaveLength(1)
+  })
+
+  it("respeita 1 requisição/s no Nominatim", async () => {
+    let t = 0
+    const waits: number[] = []
+    const fetch = fakeFetch(() => new Response(JSON.stringify(nominatimOk), { status: 200 }))
+    const client = createOsmClient({
+      userAgent: "x",
+      fetch,
+      now: () => t,
+      sleep: async (ms) => {
+        waits.push(ms)
+        t += ms
       },
     })
-    await expect(offline.searchText({ textQuery: "x" })).rejects.toMatchObject({ code: "unavailable" })
+    await Promise.all([client.geocode("A cidade"), client.geocode("B cidade")])
+    expect(waits).toEqual([1100])
+  })
+
+  it("centro tem prioridade sobre a região e não chama o Nominatim", async () => {
+    const fetch = fakeFetch(() => new Response(JSON.stringify(overpassOk), { status: 200 }))
+    const client = createOsmClient({ userAgent: "x", fetch })
+    await client.search({ keyword: "padaria", region: "ignorada", center: { latitude: -23.5, longitude: -46.6 }, radiusMeters: 2000 })
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(decodeURIComponent(String(must(fetch.mock.calls[0])[1].body))).toContain("(around:2000,-23.500000,-46.600000)")
+  })
+
+  it("recusa regiões amplas e inexistentes", async () => {
+    const huge = [{ lat: "-22", lon: "-48", display_name: "SP", boundingbox: ["-25", "-19", "-53", "-44"], address: {} }]
+    const c1 = createOsmClient({ userAgent: "x", fetch: fakeFetch(() => new Response(JSON.stringify(huge))) })
+    await expect(c1.search({ keyword: "padaria", region: "São Paulo estado" })).rejects.toMatchObject({ code: "region_too_large" })
+    const c2 = createOsmClient({ userAgent: "x", fetch: fakeFetch(() => new Response("[]")) })
+    await expect(c2.search({ keyword: "padaria", region: "Lugar nenhum" })).rejects.toMatchObject({ code: "region_not_found" })
+  })
+
+  it("mapeia erros HTTP, timeout do Overpass e rede", async () => {
+    const center = { latitude: 0, longitude: 0 }
+    const c429 = createOsmClient({ userAgent: "x", fetch: fakeFetch(() => new Response("", { status: 429 })) })
+    await expect(c429.search({ keyword: "padaria", center })).rejects.toMatchObject({ code: "rate_limited" })
+    // 629: bloqueio/limite das instâncias da OSMF (Varnish)
+    const c629 = createOsmClient({ userAgent: "x", fetch: fakeFetch(() => ({ ok: false, status: 629 }) as Response) })
+    await expect(c629.search({ keyword: "padaria", center })).rejects.toMatchObject({ code: "rate_limited" })
+    const remark = createOsmClient({ userAgent: "x", fetch: fakeFetch(() => new Response(JSON.stringify({ elements: [], remark: "runtime error: Query timed out" }))) })
+    await expect(remark.search({ keyword: "padaria", center })).rejects.toMatchObject({ code: "timeout" })
+    const net = createOsmClient({ userAgent: "x", fetch: vi.fn(async () => { throw new TypeError("fetch failed") }) })
+    await expect(net.search({ keyword: "padaria", center })).rejects.toMatchObject({ code: "unavailable" })
+  })
+
+  it("aceita somente URLs https para os serviços", () => {
+    expect(() => createOsmClient({ userAgent: "x", overpassUrl: "http://evil" })).toThrow()
   })
 })

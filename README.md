@@ -1,6 +1,6 @@
 # LeadStudio AI
 
-Plataforma SaaS multi-tenant de prospecção inteligente (Google Places) e geração automatizada de websites premium com IA, editor visual e publicação com domínios próprios.
+Plataforma SaaS multi-tenant de prospecção inteligente (OpenStreetMap, sem chave) e geração automatizada de websites premium com IA, editor visual e publicação com domínios próprios.
 
 ## Status
 

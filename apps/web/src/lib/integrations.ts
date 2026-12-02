@@ -37,9 +37,9 @@ export async function integrationStatuses(): Promise<IntegrationStatus[]> {
     },
     {
       id: "places",
-      name: "Google Places",
-      purpose: "Prospecção de empresas",
-      state: env.GOOGLE_PLACES_API_KEY ? "configured" : "not_configured",
+      name: "OpenStreetMap",
+      purpose: "Prospecção de empresas (dados abertos, sem chave)",
+      state: "configured",
     },
     {
       id: "llm",

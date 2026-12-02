@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     "./scoring": "./src/scoring.ts",
-    "./places": "./src/places.ts",
+    "./osm": "./src/osm.ts",
     "./contact": "./src/contact.ts"
   },
   "scripts": {

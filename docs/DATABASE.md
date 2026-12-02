@@ -31,7 +31,7 @@
 | `lead_activities` | lead_id, actor_id, type, payload | Append-only. Gerado por triggers: criação, atualização, responsável, exclusão/restauração, nota, mudança de estágio. |
 | `reminders` | lead_id, user_id (membro), remind_at, note, done_at | Comercial cria apenas para si; gestor para qualquer membro. Exibidos na UI (disparo ativo: Etapa 4). |
 | `prospecting_searches` | user_id, provider, params (sem resultados), status, results_count, imported_count, error_code | **Resultados do Google não são armazenados nem cacheados** (termos do Places); apenas o histórico da requisição. |
-| `usage_records` | kind (`places.text_search`), units, cost_micros, reference_id | Append-only. Base da quota mensal e do custo estimado. |
+| `usage_records` | kind (`osm.search`; antes `places.text_search`), units, cost_micros, reference_id | Append-only. Base da quota mensal e do custo estimado. |
 | `organizations.prospecting_monthly_limit` | inteiro (padrão 300) | Definido pelo operador da plataforma (chaves da plataforma); não editável pela organização. |
 
 RPCs: `begin_prospecting_search` (papel + quota com lock por org + registro de uso), `complete_prospecting_search` (somente o autor, `pending` → `completed/failed`), `check_lead_duplicates`, `import_places_leads` (≤60 itens, transacional, dedupe por place_id → telefone → nome normalizado a ~150 m, auditoria `leads.imported`), `prospecting_quota`.

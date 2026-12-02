@@ -13,6 +13,29 @@ export function toE164(international: string | null | undefined): string | null 
   return `+${digits}`
 }
 
+/**
+ * Telefone em formato livre (comum no OpenStreetMap) para E.164. Aceita formato
+ * internacional ou nacional brasileiro ("(11) 3333-4444", "011 3333 4444"); quando
+ * houver vários números separados por ";" ou "/", usa o primeiro válido.
+ */
+export function phoneToE164(value: string | null | undefined, defaultCountry = "55"): string | null {
+  if (!value) return null
+  for (const part of value.split(/[;/]|,(?=\s*[+(0-9])/)) {
+    const trimmed = part.trim()
+    if (!trimmed) continue
+    if (trimmed.startsWith("+")) {
+      const e164 = toE164(trimmed)
+      if (e164) return e164
+      continue
+    }
+    const digits = trimmed.replace(/\D/g, "").replace(/^0+/, "")
+    // DDD (2) + número (8 ou 9) no Brasil.
+    if (defaultCountry === "55" && (digits.length === 10 || digits.length === 11)) return `+55${digits}`
+    if (digits.startsWith(defaultCountry) && digits.length >= 12 && digits.length <= 15) return `+${digits}`
+  }
+  return null
+}
+
 const SOCIAL_HOSTS = [
   "instagram.com",
   "facebook.com",

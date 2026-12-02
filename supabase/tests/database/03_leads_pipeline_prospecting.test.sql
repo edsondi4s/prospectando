@@ -1,7 +1,7 @@
 -- Leads, kanban, importação, quota e métricas: isolamento multi-tenant e RBAC.
 begin;
 \ir _helpers.psql
-select plan(38);
+select plan(46);
 
 create temp table ids (k text primary key, v uuid) on commit drop;
 grant all on ids to authenticated;
@@ -159,7 +159,8 @@ select * from public.import_places_leads(
   (select v from ids where k = 'search'),
   '[{"place_id":"p-1","name":"Padaria Sao Joao","latitude":-23.5501,"longitude":-46.6301},
     {"place_id":"p-2","name":"Outro","phone_e164":"+5511999990001"},
-    {"place_id":"p-3","name":"Barbearia Nova","website_url":"https://barbearia.example","rating":4.7,"ratings_count":120,"opportunity_score":40}]'::jsonb);
+    {"place_id":"p-3","name":"Barbearia Nova","website_url":"https://barbearia.example","email":"Contato@Barbearia.example","opportunity_score":40},
+    {"place_id":"node/77","name":"Oficina Sem Email","email":"isto não é e-mail","latitude":-22.9,"longitude":-43.2}]'::jsonb);
 
 select is((select status from imported where place_id = 'p-1'), 'duplicate', 'duplicado por nome + proximidade');
 select is((select status from imported where place_id = 'p-2'), 'duplicate', 'duplicado por telefone');
@@ -169,7 +170,28 @@ select is((select owner_id from public.leads where id = (select lead_id from imp
 select is((select status from public.import_places_leads((select v from ids where k = 'org_a'), null, '[{"place_id":"p-3","name":"Barbearia Nova"}]')),
   'duplicate', 'reimportar o mesmo place_id é idempotente');
 
-select is(((public.dashboard_metrics((select v from ids where k = 'org_a')))->'totals'->>'leads')::int, 3, 'dashboard conta leads ativos');
+-- OpenStreetMap: provedor, uso sem custo, e-mail e procedência sem expiração
+select is((select provider::text from public.prospecting_searches where id = (select v from ids where k = 'search')),
+  'openstreetmap', 'busca registrada com provedor OpenStreetMap');
+-- usage_records só é legível por admin/gestor: verificado sem sessão de usuário.
+select tests.clear_authentication();
+select is((select kind from public.usage_records where reference_id = (select v from ids where k = 'search')),
+  'osm.search', 'uso registrado como osm.search');
+select tests.authenticate_as((select v from ids where k = 'sales'));
+select is((select source::text from public.leads where id = (select lead_id from imported where place_id = 'p-3')),
+  'openstreetmap', 'lead importado com origem OpenStreetMap');
+select is((select email::text from public.leads where id = (select lead_id from imported where place_id = 'p-3')),
+  'contato@barbearia.example', 'e-mail válido importado em minúsculas');
+select is((select status from imported where place_id = 'node/77'), 'created', 'e-mail inválido não aborta a importação');
+select ok((select email is null from public.leads where id = (select lead_id from imported where place_id = 'node/77')),
+  'e-mail inválido é descartado');
+select ok((select provider = 'openstreetmap' and expires_at is null from public.lead_sources
+            where lead_id = (select lead_id from imported where place_id = 'node/77')),
+  'procedência OSM sem expiração');
+select is((select status from public.import_places_leads((select v from ids where k = 'org_a'), null, '[{"place_id":"node/77","name":"Outro nome"}]')),
+  'duplicate', 'mesmo id do OSM é deduplicado');
+
+select is(((public.dashboard_metrics((select v from ids where k = 'org_a')))->'totals'->>'leads')::int, 4, 'dashboard conta leads ativos');
 select tests.clear_authentication();
 
 select * from finish();

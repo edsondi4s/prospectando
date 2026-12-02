@@ -22,7 +22,9 @@
         "EMAIL_*",
         "LOG_LEVEL",
         "ANTHROPIC_*",
-        "WORKER_*"
+        "WORKER_*",
+        "OVERPASS_URL",
+        "NOMINATIM_URL"
       ]
     },
     "dev": {

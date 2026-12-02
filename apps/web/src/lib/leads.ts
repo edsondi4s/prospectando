@@ -126,6 +126,7 @@ export async function listLeads(
 
 export const SOURCE_LABELS: Record<string, string> = {
   google_places: "Google Places",
+  openstreetmap: "OpenStreetMap",
   instagram: "Instagram",
   manual: "Manual",
   import: "Importação",

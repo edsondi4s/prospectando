@@ -34,7 +34,7 @@ Implementação: `packages/security/permissions.ts` (fonte única) usada pelo se
 | CSP | Admin: `default-src 'self'`, scripts com nonce + `strict-dynamic`, `frame-ancestors 'none'`. Sites: CSP gerada por site a partir das integrações habilitadas. |
 | SSRF | Requisições a URLs de terceiros somente no worker, via `ssrfGuard` (ver ARCHITECTURE R-10). |
 | Rate limiting | Redis sliding window por IP + usuário + organização; limites específicos para auth, prospecção e geração. |
-| Segredos | Somente em variáveis de ambiente do servidor/worker ou Supabase Vault; nenhuma chave privada com prefixo `NEXT_PUBLIC_`; a chave do Maps JS é pública por natureza e restrita por referrer/API no Google Cloud. |
+| Segredos | Somente em variáveis de ambiente do servidor/worker ou Supabase Vault; nenhuma chave privada com prefixo `NEXT_PUBLIC_`; a prospecção (OpenStreetMap) não usa chave. |
 | Criptografia | TLS em tudo; dados em repouso cifrados pelo provedor; segredos de org no Vault; tokens de convite/verificação armazenados como hash. |
 | Auditoria | `audit_logs` append-only para auth, membros, papéis, publicação, domínios, scripts, exclusões, exportações. |
 | Headers | HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Robots-Tag: noindex` no admin. |
@@ -44,11 +44,11 @@ Implementação: `packages/security/permissions.ts` (fonte única) usada pelo se
 ## 2.1 Controles da Etapa 3 (leads e prospecção)
 - **Isolamento**: todas as tabelas com `organization_id`, RLS forçada e FKs compostas `(organization_id, id)` — um lead, tag, estágio ou membro de outra organização não pode ser referenciado (testado em pgTAP).
 - **RBAC em profundidade**: matriz no servidor + políticas por operação + triggers (atribuir/excluir lead somente admin/gestor; lembrete para terceiros somente gestor). Cartões do kanban só mudam via RPC.
-- **Prospecção**: chave Google somente no servidor; host fixo (sem SSRF), `redirect: "error"`, timeout de 10 s, FieldMask mínimo, resposta validada campo a campo (URLs só `http/https`, Maps só `https`). Quota mensal com lock por organização, rate limit por usuário (30 buscas/10 min) e registro de uso append-only.
+- **Prospecção (OpenStreetMap)**: chamadas só no servidor; hosts definidos pelo operador (`OVERPASS_URL`/`NOMINATIM_URL`, somente https; o usuário nunca escolhe a URL), `redirect: "error"`, timeout de 30 s; termo do usuário reduzido a letras/dígitos/espaços antes de entrar na consulta Overpass (sem injeção); valores de tag só do catálogo; resposta validada campo a campo (URLs só `http/https`, e-mail validado). Nomes externos no mapa entram como `textContent` (o Leaflet trataria strings como HTML). Quota mensal com lock por organização, rate limit por usuário (30 buscas/10 min) e registro de uso append-only.
 - **Importação**: o cliente não é fonte confiável — Zod no servidor, score e URLs recalculados, constraints no banco, limite de 60 itens, auditoria `leads.imported`.
 - **XSS**: notas e dados externos renderizados como texto pelo React; links externos com `rel="noopener noreferrer nofollow"`.
-- **CSP**: origens do Google Maps liberadas apenas na rota de prospecção e somente quando o mapa está configurado.
-- **LGPD**: campo "Não contatar" no lead; exclusão lógica com restauração; dados do Google com expiração de procedência (30 dias).
+- **CSP**: na rota de prospecção libera apenas `img-src https://tile.openstreetmap.org` (nenhum script ou conexão de terceiros).
+- **LGPD**: campo "Não contatar" no lead; exclusão lógica com restauração; procedência registrada em `lead_sources` (dados do Google antigos com expiração de 30 dias; dados do OSM, licença ODbL, sem expiração).
 
 ## 3. Controles específicos de IA
 1. A IA **nunca produz código executável**: saída estruturada validada pelo schema Zod de um catálogo fechado de componentes.

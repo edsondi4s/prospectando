@@ -120,15 +120,14 @@ export const prospectingSearchSchema = z.object({
     .nullable()
     .default(null),
   radiusKm: z.number().min(0.5).max(50).default(5),
-  minRating: z.number().min(0).max(5).nullable().default(null),
-  pageToken: z.string().max(2048).nullable().default(null),
 })
 
 export type ProspectingSearchInput = z.input<typeof prospectingSearchSchema>
 
 /** Item de importação: dados vêm da busca; o servidor revalida e recalcula o score. */
 export const importItemSchema = z.object({
-  placeId: z.string().min(1).max(512),
+  /** Identificador do OpenStreetMap: "node/123", "way/456" ou "relation/789". */
+  placeId: z.string().regex(/^(node|way|relation)\/[1-9][0-9]{0,15}$/),
   name: z.string().trim().min(1).max(200),
   address: z.string().max(400).nullable(),
   city: z.string().max(120).nullable(),
@@ -138,12 +137,10 @@ export const importItemSchema = z.object({
   websiteUrl: z.string().max(2048).nullable(),
   phoneE164: z.string().regex(/^\+[1-9][0-9]{7,14}$/).nullable(),
   phoneDisplay: z.string().max(40).nullable(),
-  rating: z.number().min(0).max(5).nullable(),
-  ratingsCount: z.number().int().min(0).nullable(),
-  googleMapsUrl: z.string().max(2048).nullable(),
+  email: z.string().max(254).nullable(),
   category: z.string().max(120).nullable(),
   primaryType: z.string().max(80).nullable(),
-  businessStatus: z.enum(["OPERATIONAL", "CLOSED_TEMPORARILY", "CLOSED_PERMANENTLY"]).nullable(),
+  openingHours: z.string().max(255).nullable(),
 })
 
 export const importSchema = z.object({

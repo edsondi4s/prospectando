@@ -22,7 +22,7 @@ const features = [
   {
     icon: MapPin,
     title: "Prospecção por região e nicho",
-    body: "Busca via Google Places com filtros de website, avaliações e presença digital, deduplicação e score de oportunidade.",
+    body: "Busca de empresas com dados abertos do OpenStreetMap, filtros de website e contato, deduplicação e score de oportunidade.",
   },
   {
     icon: Sparkles,
