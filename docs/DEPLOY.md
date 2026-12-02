@@ -23,7 +23,7 @@
 - Root directory: `apps/web`; build: `pnpm turbo run build --filter=@leadstudio/web`.
 - Variáveis: ver `apps/web/.env.example`. Em produção **REDIS_URL é obrigatório** (o rate limiting recusa operar sem Redis).
 - **Google Places (prospecção)**: no Google Cloud, ative *Places API (New)*, crie uma chave **de servidor** restrita a essa API e defina `GOOGLE_PLACES_API_KEY`. Ajuste `PLACES_COST_MICROS_PER_REQUEST` ao SKU contratado (os campos telefone/website usam o SKU *Enterprise* do Text Search). Quota por organização: `organizations.prospecting_monthly_limit` (padrão 300; alterar via SQL/service role).
-- **Mapa (opcional)**: ative *Maps JavaScript API*, crie uma chave **de navegador** restrita por HTTP referrer ao domínio do painel e um *Map ID* (Map Management); defina `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` e `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID`. A CSP libera as origens do Google somente na rota de prospecção.
+- **Mapa**: não exige configuração. Usa tiles públicos do OpenStreetMap, sujeitos à política de uso justo (operations.osmfoundation.org/policies/tiles). Com volume alto, troque `TILE_URL` em `apps/web/src/components/prospecting/prospect-map.tsx` por um provedor de tiles e ajuste a CSP em `src/lib/csp.ts`. Nunca exiba resultados do Places nesse mapa (ADR-011).
 - Domínio do painel separado do domínio dos sites publicados (ADR-007/008).
 
 ## 2.1 Worker de IA (Railway ou similar, processo Node contínuo)

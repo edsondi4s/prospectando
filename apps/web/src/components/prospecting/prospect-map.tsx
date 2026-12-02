@@ -1,68 +1,48 @@
 "use client"
 
+import "leaflet/dist/leaflet.css"
 import { Alert } from "@leadstudio/ui/alert"
+import { Button } from "@leadstudio/ui/button"
 import { Spinner } from "@leadstudio/ui/spinner"
+import type * as Leaflet from "leaflet"
+import { Crosshair } from "lucide-react"
 import * as React from "react"
 
 /**
- * Mapa da prospecção com Google Maps JS (exigência dos termos para exibir dados
- * do Places — ADR-011). Carregado sob demanda somente quando a chave de navegador
- * e o Map ID estão configurados; a CSP libera as origens apenas nesta rota.
+ * Seletor de área da prospecção com OpenStreetMap (Leaflet), sem chave de API.
+ *
+ * IMPORTANTE (ADR-011): este mapa serve SOMENTE para escolher o centro e o raio
+ * da busca. Os termos da Google Maps Platform proíbem exibir conteúdo do Places
+ * (pins, nomes, posições dos resultados) em mapas que não sejam do Google, por
+ * isso os resultados aparecem apenas na lista. Não adicione marcadores de
+ * resultados aqui.
+ *
+ * Tiles públicos do OSM seguem a política de uso justo
+ * (operations.osmfoundation.org/policies/tiles): atribuição visível e Referer
+ * enviado (Referrer-Policy strict-origin-when-cross-origin). Para volume alto,
+ * troque TILE_URL por um provedor de tiles e ajuste a CSP (src/lib/csp.ts).
  */
 
-declare global {
-  interface Window {
-    __leadstudioMapsReady?: () => void
-  }
-}
+const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>'
+const DEFAULT_VIEW: Leaflet.LatLngExpression = [-23.5505, -46.6333]
+const AREA_COLOR = "#5b53f5"
 
-let loader: Promise<void> | null = null
-
-function loadMaps(apiKey: string): Promise<void> {
-  if (typeof window === "undefined") return Promise.reject(new Error("ssr"))
-  if ("google" in window && typeof google.maps.importLibrary === "function") return Promise.resolve()
-  loader ??= new Promise<void>((resolve, reject) => {
-    window.__leadstudioMapsReady = () => resolve()
-    const script = document.createElement("script")
-    const params = new URLSearchParams({ key: apiKey, v: "weekly", loading: "async", callback: "__leadstudioMapsReady", language: "pt-BR", region: "BR" })
-    script.src = `https://maps.googleapis.com/maps/api/js?${params.toString()}`
-    script.async = true
-    script.onerror = () => {
-      loader = null
-      reject(new Error("Falha ao carregar o Google Maps"))
-    }
-    document.head.append(script)
-  })
-  return loader
-}
-
-export interface MapPoint {
-  id: string
-  name: string
-  latitude: number
-  longitude: number
-  highlighted: boolean
-}
+type LatLng = { latitude: number; longitude: number }
 
 export function ProspectMap({
-  apiKey,
-  mapId,
   center,
   radiusKm,
-  points,
   onPickCenter,
 }: {
-  apiKey: string
-  mapId: string
-  center: { latitude: number; longitude: number } | null
+  center: LatLng | null
   radiusKm: number
-  points: MapPoint[]
-  onPickCenter: (center: { latitude: number; longitude: number }) => void
+  onPickCenter: (center: LatLng) => void
 }) {
   const container = React.useRef<HTMLDivElement>(null)
-  const map = React.useRef<google.maps.Map | null>(null)
-  const circle = React.useRef<google.maps.Circle | null>(null)
-  const markers = React.useRef<google.maps.marker.AdvancedMarkerElement[]>([])
+  const lib = React.useRef<typeof Leaflet | null>(null)
+  const map = React.useRef<Leaflet.Map | null>(null)
+  const area = React.useRef<Leaflet.LayerGroup | null>(null)
   const pick = React.useRef(onPickCenter)
   const [state, setState] = React.useState<"loading" | "ready" | "error">("loading")
 
@@ -72,23 +52,18 @@ export function ProspectMap({
 
   React.useEffect(() => {
     let cancelled = false
-    loadMaps(apiKey)
-      .then(async () => {
-        const { Map } = (await google.maps.importLibrary("maps")) as google.maps.MapsLibrary
-        await google.maps.importLibrary("marker")
+    // Leaflet acessa `window` ao ser importado: carregamento somente no cliente.
+    import("leaflet")
+      .then((mod) => {
+        const L = (mod as { default?: typeof Leaflet }).default ?? (mod as typeof Leaflet)
         if (cancelled || !container.current) return
-        map.current = new Map(container.current, {
-          mapId,
-          center: { lat: -23.5505, lng: -46.6333 },
-          zoom: 11,
-          streetViewControl: false,
-          mapTypeControl: false,
-          fullscreenControl: false,
-          clickableIcons: false,
-        })
-        map.current.addListener("click", (event: google.maps.MapMouseEvent) => {
-          if (event.latLng) pick.current({ latitude: event.latLng.lat(), longitude: event.latLng.lng() })
-        })
+        lib.current = L
+        const m = L.map(container.current, { center: DEFAULT_VIEW, zoom: 11 })
+        m.attributionControl.setPrefix(false)
+        L.tileLayer(TILE_URL, { maxZoom: 19, attribution: ATTRIBUTION }).addTo(m)
+        m.on("click", (e: Leaflet.LeafletMouseEvent) => pick.current({ latitude: e.latlng.lat, longitude: e.latlng.lng }))
+        area.current = L.layerGroup().addTo(m)
+        map.current = m
         setState("ready")
       })
       .catch(() => {
@@ -96,66 +71,61 @@ export function ProspectMap({
       })
     return () => {
       cancelled = true
+      map.current?.remove()
+      map.current = null
+      area.current = null
     }
-  }, [apiKey, mapId])
+  }, [])
 
   React.useEffect(() => {
-    if (state !== "ready" || !map.current) return
-    circle.current?.setMap(null)
-    circle.current = null
-    if (center) {
-      circle.current = new google.maps.Circle({
-        map: map.current,
-        center: { lat: center.latitude, lng: center.longitude },
-        radius: radiusKm * 1000,
-        strokeColor: "#5b53f5",
-        strokeOpacity: 0.8,
-        strokeWeight: 1.5,
-        fillColor: "#5b53f5",
-        fillOpacity: 0.08,
-        clickable: false,
-      })
-      const bounds = circle.current.getBounds()
-      if (bounds && points.length === 0) map.current.fitBounds(bounds)
-    }
-  }, [state, center, radiusKm, points.length])
+    const L = lib.current
+    if (state !== "ready" || !L || !map.current || !area.current) return
+    area.current.clearLayers()
+    if (!center) return
+    const latlng: Leaflet.LatLngExpression = [center.latitude, center.longitude]
+    const circle = L.circle(latlng, {
+      radius: radiusKm * 1000,
+      color: AREA_COLOR,
+      weight: 1.5,
+      opacity: 0.8,
+      fillColor: AREA_COLOR,
+      fillOpacity: 0.08,
+      interactive: false,
+    }).addTo(area.current)
+    L.circleMarker(latlng, { radius: 5, color: "#ffffff", weight: 2, fillColor: AREA_COLOR, fillOpacity: 1, interactive: false }).addTo(area.current)
+    map.current.fitBounds(circle.getBounds(), { padding: [16, 16] })
+  }, [state, center, radiusKm])
 
-  React.useEffect(() => {
-    if (state !== "ready" || !map.current) return
-    for (const marker of markers.current) marker.map = null
-    markers.current = points.map((p) => {
-      const pin = new google.maps.marker.PinElement({
-        background: p.highlighted ? "#5b53f5" : "#8a90a2",
-        borderColor: "#ffffff",
-        glyphColor: "#ffffff",
-        scale: p.highlighted ? 1 : 0.8,
-      })
-      return new google.maps.marker.AdvancedMarkerElement({
-        map: map.current,
-        position: { lat: p.latitude, lng: p.longitude },
-        title: p.name,
-        content: pin.element,
-      })
-    })
-    if (points.length > 0) {
-      const bounds = new google.maps.LatLngBounds()
-      for (const p of points) bounds.extend({ lat: p.latitude, lng: p.longitude })
-      map.current.fitBounds(bounds, 48)
-    }
-  }, [state, points])
+  const useMapCenter = () => {
+    const c = map.current?.getCenter()
+    if (c) pick.current({ latitude: c.lat, longitude: c.lng })
+  }
 
   if (state === "error") {
     return <Alert tone="warning">Não foi possível carregar o mapa. Informe a região por texto.</Alert>
   }
 
   return (
-    <div className="relative h-72 overflow-hidden rounded-lg border border-border sm:h-80">
-      <div ref={container} className="size-full" role="application" aria-label="Mapa: clique para definir o centro da busca" />
-      {state === "loading" ? (
-        <div className="absolute inset-0 flex items-center justify-center bg-surface-2">
-          <Spinner aria-label="Carregando mapa" />
-        </div>
-      ) : null}
+    <div className="grid gap-2">
+      <div className="relative isolate h-72 overflow-hidden rounded-lg border border-border sm:h-80">
+        <div
+          ref={container}
+          className="size-full"
+          role="application"
+          aria-label="Mapa: clique para definir o centro da busca. Use as setas para mover e + ou − para zoom."
+        />
+        {state === "loading" ? (
+          <div className="absolute inset-0 z-[1000] flex items-center justify-center bg-surface-2">
+            <Spinner aria-label="Carregando mapa" />
+          </div>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>O mapa serve só para escolher a área; os resultados aparecem na lista.</span>
+        <Button type="button" variant="secondary" size="sm" onClick={useMapCenter} disabled={state !== "ready"}>
+          <Crosshair aria-hidden /> Usar o centro do mapa
+        </Button>
+      </div>
     </div>
   )
 }

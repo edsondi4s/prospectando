@@ -23,28 +23,6 @@ const serverSchema = z.object({
   PLACES_COST_MICROS_PER_REQUEST: z.coerce.number().int().min(0).max(1_000_000).default(35_000),
 })
 
-const mapsSchema = z.object({
-  NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY: z.string().min(20),
-  NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: z.string().min(1).max(64),
-})
-
-export type MapsConfig = { apiKey: string; mapId: string }
-
-/**
- * Mapa (Google Maps JS) é opcional: exige chave de navegador restrita por
- * referrer e um Map ID. Sem ambos, a região é informada apenas por texto.
- * Referências estáticas a process.env para inlining no bundle do cliente.
- */
-export function mapsConfig(): MapsConfig | null {
-  const parsed = mapsSchema.safeParse({
-    NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY: process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY,
-    NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID,
-  })
-  return parsed.success
-    ? { apiKey: parsed.data.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY, mapId: parsed.data.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID }
-    : null
-}
-
 export type PublicEnv = z.infer<typeof publicSchema>
 export type ServerEnv = z.infer<typeof serverSchema>
 

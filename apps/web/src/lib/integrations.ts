@@ -1,6 +1,6 @@
 import "server-only"
 
-import { mapsConfig, serverEnv } from "./env"
+import { serverEnv } from "./env"
 import { getGeneratorStatus } from "./generation"
 
 export type IntegrationState = "configured" | "not_configured" | "planned"
@@ -40,12 +40,6 @@ export async function integrationStatuses(): Promise<IntegrationStatus[]> {
       name: "Google Places",
       purpose: "Prospecção de empresas",
       state: env.GOOGLE_PLACES_API_KEY ? "configured" : "not_configured",
-    },
-    {
-      id: "maps",
-      name: "Google Maps (mapa)",
-      purpose: "Mapa da prospecção (opcional)",
-      state: mapsConfig() ? "configured" : "not_configured",
     },
     {
       id: "llm",

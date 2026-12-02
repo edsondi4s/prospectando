@@ -14,7 +14,6 @@ import { Crosshair, Download, Globe, MapPin, Phone, Search, Star, X } from "luci
 import Link from "next/link"
 import * as React from "react"
 import { FormError } from "@/components/form-error"
-import type { MapsConfig } from "@/lib/env"
 import { prospectingSearchSchema } from "@/lib/lead-validation"
 import { importLeadsAction, searchPlacesAction, type ProspectResult } from "@/server/prospecting-actions"
 import { ScoreBadge } from "../leads/lead-badges"
@@ -38,12 +37,10 @@ const RADIUS_OPTIONS = [1, 2, 5, 10, 20, 50] as const
 export function ProspectingClient({
   orgId,
   slug,
-  maps,
   initialQuota,
 }: {
   orgId: string
   slug: string
-  maps: MapsConfig | null
   initialQuota: Quota
 }) {
   const [form, setForm] = React.useState<SearchState>({ keyword: "", region: "", center: null, radiusKm: 5, minRating: null })
@@ -96,7 +93,7 @@ export function ProspectingClient({
       return
     }
     if (!form.region.trim() && !form.center) {
-      setErrors({ region: maps ? "Informe a região ou clique no mapa." : "Informe a região (bairro, cidade ou estado)." })
+      setErrors({ region: "Informe a região ou clique no mapa." })
       return
     }
     setErrors({})
@@ -157,15 +154,6 @@ export function ProspectingClient({
     })
   }
 
-  const points = React.useMemo(
-    () =>
-      visible.flatMap((p) =>
-        p.latitude !== null && p.longitude !== null
-          ? [{ id: p.placeId, name: p.name, latitude: p.latitude, longitude: p.longitude, highlighted: !p.websiteUrl }]
-          : [],
-      ),
-    [visible],
-  )
   const pickCenter = React.useCallback((center: { latitude: number; longitude: number }) => setForm((f) => ({ ...f, center })), [])
 
   return (
@@ -216,46 +204,35 @@ export function ProspectingClient({
                   </NativeSelect>
                 )}
               </Field>
-              {maps ? (
-                <Field id="p-radius" label="Raio a partir do centro" description={form.center ? "Centro definido no mapa." : "Clique no mapa para definir o centro."}>
-                  {(p) => (
-                    <NativeSelect
-                      {...p}
-                      value={String(form.radiusKm)}
-                      disabled={!form.center}
-                      onChange={(e) => setForm((f) => ({ ...f, radiusKm: Number(e.target.value) }))}
-                    >
-                      {RADIUS_OPTIONS.map((r) => (
-                        <option key={r} value={r}>
-                          {r} km
-                        </option>
-                      ))}
-                    </NativeSelect>
-                  )}
-                </Field>
+              <Field id="p-radius" label="Raio a partir do centro" description={form.center ? "Centro definido no mapa." : "Clique no mapa para definir o centro."}>
+                {(p) => (
+                  <NativeSelect
+                    {...p}
+                    value={String(form.radiusKm)}
+                    disabled={!form.center}
+                    onChange={(e) => setForm((f) => ({ ...f, radiusKm: Number(e.target.value) }))}
+                  >
+                    {RADIUS_OPTIONS.map((r) => (
+                      <option key={r} value={r}>
+                        {r} km
+                      </option>
+                    ))}
+                  </NativeSelect>
+                )}
+              </Field>
+            </div>
+            <div className="grid gap-2">
+              <ProspectMap center={form.center} radiusKm={form.radiusKm} onPickCenter={pickCenter} />
+              {form.center ? (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Crosshair aria-hidden className="size-3.5" />
+                  Centro: {form.center.latitude.toFixed(4)}, {form.center.longitude.toFixed(4)}
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setForm((f) => ({ ...f, center: null }))}>
+                    <X aria-hidden /> Remover
+                  </Button>
+                </div>
               ) : null}
             </div>
-            {maps ? (
-              <div className="grid gap-2">
-                <ProspectMap
-                  apiKey={maps.apiKey}
-                  mapId={maps.mapId}
-                  center={form.center}
-                  radiusKm={form.radiusKm}
-                  points={points}
-                  onPickCenter={pickCenter}
-                />
-                {form.center ? (
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Crosshair aria-hidden className="size-3.5" />
-                    Centro: {form.center.latitude.toFixed(4)}, {form.center.longitude.toFixed(4)}
-                    <Button type="button" variant="ghost" size="sm" onClick={() => setForm((f) => ({ ...f, center: null }))}>
-                      <X aria-hidden /> Remover
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
             <div className="flex justify-end">
               <Button type="submit" loading={searching} disabled={quotaLeft === 0}>
                 <Search aria-hidden /> Buscar empresas

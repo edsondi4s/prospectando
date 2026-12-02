@@ -7,10 +7,10 @@ export function buildAdminCsp(options: {
   nonce: string
   supabaseUrl?: string | undefined
   dev: boolean
-  /** Libera as origens do Google Maps JS (somente quando o mapa está configurado). */
-  googleMaps?: boolean | undefined
+  /** Libera os tiles do OpenStreetMap (somente na rota de prospecção). */
+  osmTiles?: boolean | undefined
 }): string {
-  const { nonce, supabaseUrl, dev, googleMaps } = options
+  const { nonce, supabaseUrl, dev, osmTiles } = options
   const supabase = supabaseUrl ? new URL(supabaseUrl) : null
   const connect = ["'self'"]
   const img = ["'self'", "data:", "blob:"]
@@ -21,12 +21,8 @@ export function buildAdminCsp(options: {
   if (dev) connect.push("ws:")
   const font = ["'self'"]
   const style = ["'self'", "'unsafe-inline'"]
-  if (googleMaps) {
-    connect.push("https://maps.googleapis.com", "https://*.googleapis.com")
-    img.push("https://maps.gstatic.com", "https://*.googleapis.com", "https://*.ggpht.com")
-    font.push("https://fonts.gstatic.com")
-    style.push("https://fonts.googleapis.com")
-  }
+  // Tiles são apenas imagens: nenhum script ou conexão de terceiros é liberado.
+  if (osmTiles) img.push("https://tile.openstreetmap.org")
 
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],

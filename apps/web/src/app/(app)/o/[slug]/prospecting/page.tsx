@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { Metadata } from "next"
 import { ProspectingClient } from "@/components/prospecting/prospecting-client"
 import { requireOrg } from "@/lib/auth"
-import { mapsConfig, serverEnv } from "@/lib/env"
+import { serverEnv } from "@/lib/env"
 import { createClient } from "@/lib/supabase/server"
 
 export const metadata: Metadata = { title: "Prospecção" }
@@ -71,7 +71,7 @@ export default async function ProspectingPage({ params }: { params: Promise<{ sl
                 </ul>
                 <p className="text-muted-foreground">
                   Ative a <strong>Places API (New)</strong> no Google Cloud, restrinja a chave a essa API e consulte{" "}
-                  <code className="font-mono text-xs">docs/DEPLOY.md</code>. O mapa é opcional e usa uma chave de navegador separada.
+                  <code className="font-mono text-xs">docs/DEPLOY.md</code>. O mapa de seleção da área usa OpenStreetMap e não precisa de chave.
                 </p>
               </>
             ) : (
@@ -80,7 +80,7 @@ export default async function ProspectingPage({ params }: { params: Promise<{ sl
           </CardContent>
         </Card>
       ) : q ? (
-        <ProspectingClient orgId={ctx.org.id} slug={ctx.org.slug} maps={mapsConfig()} initialQuota={{ used: q.used, limit: q.monthly_limit }} />
+        <ProspectingClient orgId={ctx.org.id} slug={ctx.org.slug} initialQuota={{ used: q.used, limit: q.monthly_limit }} />
       ) : (
         <Alert tone="danger">Não foi possível carregar a quota de prospecção.</Alert>
       )}

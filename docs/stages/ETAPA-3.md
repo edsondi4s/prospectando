@@ -13,7 +13,7 @@ Escopo: Leads, Kanban, Prospecção (Google Places) e Dashboard.
 | Score de oportunidade | Trigger SQL; módulo TS | **Módulo TS versionado** (`packages/core/scoring`) executado no servidor | Mesmo cálculo serve à prévia da prospecção (antes da importação) e ao lead salvo. `score_version` persistido. |
 | Importação | Fila BullMQ; ação síncrona | **Síncrona, em lote (≤ 60 por vez), via RPC transacional** | Volume por página é pequeno (20 resultados). Fila entra na Etapa 4 (IA). |
 | Cache de buscas | Postgres; Redis; nenhum | **Nenhum** (revisado na implementação) | Os termos do Places só permitem armazenar `place_id` (e coordenadas por até 30 dias); cachear nome/telefone/website contraria a regra. Paginação usa o `nextPageToken` do próprio Google; os resultados vivem só na sessão do navegador. O controle de custo fica com a quota mensal. |
-| Mapa | MapLibre; Google Maps JS | **Google Maps JS** (ADR-011) com *Advanced Markers* | Exigência dos termos. Opcional: requer chave de navegador + Map ID; sem eles a região é informada em texto. CSP liberada apenas em `/o/*/prospecting`. |
+| Mapa | Leaflet/OSM; Google Maps JS | **Leaflet + OpenStreetMap** (ADR-011, revisado) | Sem chave. Só seleciona centro/raio; resultados do Places ficam apenas na lista (termos do Google). CSP libera `img-src https://tile.openstreetmap.org` apenas em `/o/*/prospecting`. |
 | Gráficos | Biblioteca; SVG próprio | **SVG próprio** | Poucos tipos de gráfico, zero dependência e controle total de acessibilidade/tema. |
 | Lembretes | Notificação push/e-mail; lista na UI | **Lista na UI** (lead, dashboard) com destaque de vencidos | Disparo ativo requer worker (Etapa 4). |
 
@@ -53,8 +53,6 @@ Campos solicitados ao Google: `id, displayName, formattedAddress, location, webs
 | Variável | Uso | Sem ela |
 |---|---|---|
 | `GOOGLE_PLACES_API_KEY` (servidor) | Text Search | Prospecção exibe "não configurado" |
-| `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` (pública, restrita por referrer) | Mapa | Região apenas por texto |
-| `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` | Map ID (Advanced Markers) | Sem mapa |
 | `PLACES_COST_MICROS_PER_REQUEST` | Custo estimado por requisição | Padrão 35000 (US$ 0,035) |
 | `REDIS_URL` | Rate limit (inclui limite de buscas por usuário) | Memória (dev) / obrigatório (prod) |
 

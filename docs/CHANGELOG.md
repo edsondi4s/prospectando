@@ -58,8 +58,15 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 - e2e completo: seletor ambíguo "Leads ativos" no teste do dashboard corrigido.
 
 **Pendências**
-- Verificar a prospecção com chave real do Google (busca, paginação, importação) e o mapa com chave de navegador + Map ID.
+- Verificar a prospecção com chave real do Google (busca, paginação, importação).
 - UI de múltiplos contatos (`lead_contacts`); notificações de lembretes (Etapa 4).
+
+## Mapa sem chave (2026-12-02)
+- Prospecção: Google Maps JS substituído por **Leaflet 1.9.4 + OpenStreetMap**, sem chave de API. O mapa fica sempre visível e serve só para escolher centro e raio; botão "Usar o centro do mapa" para uso por teclado.
+- Resultados do Places deixam de ser exibidos no mapa (os termos do Google proíbem em mapas de terceiros) e aparecem apenas na lista. ADR-011 revisada.
+- Removidos `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY`, `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID`, `@types/google.maps` e a integração "Google Maps" do painel.
+- CSP: na rota de prospecção libera só `img-src https://tile.openstreetmap.org` (nenhum script ou conexão de terceiros).
+- Verificado: typecheck, lint, 23 testes unitários, build; clique, círculo de raio e botão testados no navegador. Os tiles não carregam no ambiente de CI/sandbox (rede bloqueada); verificar visualmente em máquina local.
 
 ## Etapa 4 — IA (2026-12-02)
 **Implementado**: ver [stages/ETAPA-4.md](stages/ETAPA-4.md) — `packages/site-schema` (SiteDocument v1, catálogo fechado, contraste, auditoria SEO/a11y), `packages/ai` (interface de provedor, adaptador Anthropic com saída estruturada, esforço por etapa e fallback de recusa no servidor, prompts versionados com hash, custo por chamada, reparo), `packages/queue` (BullMQ + heartbeat), `apps/worker` (pipeline de 10 etapas com checkpoints, retomada, heartbeat, reconciliador), web (gerar site, progresso em tempo real, cancelar/tentar novamente, orçamento, lista e detalhe de protótipos com versões).
