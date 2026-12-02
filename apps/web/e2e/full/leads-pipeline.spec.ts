@@ -35,8 +35,8 @@ test("cria organização e um lead manual", async ({ page }) => {
 
   await expect(page).toHaveURL(new RegExp(`/o/${slug}/leads/[0-9a-f-]{36}$`))
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Padaria São João")
-  // Sem website (45) + telefone (15) = 60
-  await expect(page.getByTitle("Oportunidade média").first()).toContainText("60")
+  // Score v2: sem website (50) + telefone (25) = 75
+  await expect(page.getByTitle("Oportunidade alta").first()).toContainText("75")
   await expect(page.getByText("criou o lead (Manual)")).toBeVisible()
 })
 
