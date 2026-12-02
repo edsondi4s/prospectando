@@ -21,6 +21,8 @@ export const DB_ERROR_MESSAGES = {
   confirmation_mismatch: "A confirmação digitada não confere.",
   invalid_action: "Ação inválida.",
   invalid_metadata: "Dados inválidos.",
+  invalid_position: "Posição inválida no quadro. Atualize a página e tente novamente.",
+  quota_exceeded: "A quota mensal de prospecção da organização foi atingida.",
   unknown: "Não foi possível concluir a operação. Tente novamente.",
 } as const
 
