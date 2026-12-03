@@ -5,6 +5,7 @@ vi.mock("./logger", () => ({ logger: { warn: () => undefined } }))
 
 const { getModelCatalog, parseModels, recommend, resetModelCatalogCache } = await import("./openrouter-models")
 const { generatorProblem } = await import("./generation")
+const { getModelChoice } = await import("./model-choice")
 
 const model = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -71,13 +72,30 @@ describe("catálogo de modelos do OpenRouter", () => {
 
 describe("diagnóstico do gerador", () => {
   it("explica cada causa e detecta a chave no lugar errado", () => {
-    expect(generatorProblem({ online: true, ai: true, lastSeenAt: 1, provider: "openrouter", model: "openrouter/free" })).toBeNull()
+    expect(generatorProblem({ online: true, ai: true, lastSeenAt: 1, provider: "openrouter", model: "openrouter/free", choosable: ["openrouter"] })).toBeNull()
     expect(generatorProblem({ online: false, reason: "no_redis" }, {})).toContain("REDIS_URL")
     expect(generatorProblem({ online: false, reason: "redis_error" }, {})).toContain("Memurai")
     expect(generatorProblem({ online: false }, {})).toContain("worker de geração não está rodando")
-    const noKey = generatorProblem({ online: true, ai: false, lastSeenAt: 1, provider: null, model: null }, { OPENROUTER_API_KEY: "sk-or-x" })
+    const noKey = generatorProblem({ online: true, ai: false, lastSeenAt: 1, provider: null, model: null, choosable: [] }, { GEMINI_API_KEY: "AIza-x" })
     expect(noKey).toContain("apps/worker/.env.local")
     expect(noKey).toContain("só é lida pelo worker")
-    expect(noKey).not.toContain("sk-or-x")
+    expect(noKey).not.toContain("AIza-x")
+    expect(noKey).toContain("GEMINI_API_KEY")
+  })
+})
+
+describe("opções de modelo", () => {
+  beforeEach(() => resetModelCatalogCache())
+
+  it("com Gemini no worker, oferece os modelos gratuitos do Gemini como recomendados", async () => {
+    const choice = await getModelChoice({ online: true, ai: true, lastSeenAt: 1, provider: "gemini", model: "gemini/gemini-flash-latest", choosable: ["gemini"] })
+    expect(choice?.defaultModel).toBe("gemini/gemini-flash-latest")
+    expect(choice?.recommended[0]?.id).toBe("gemini/gemini-flash-latest")
+    expect(choice?.models.every((m) => m.free)).toBe(true)
+  })
+
+  it("com a Anthropic ou sem worker, não há escolha", async () => {
+    expect(await getModelChoice({ online: true, ai: true, lastSeenAt: 1, provider: "anthropic", model: "x", choosable: [] })).toBeNull()
+    expect(await getModelChoice({ online: false })).toBeNull()
   })
 })

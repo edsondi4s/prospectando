@@ -14,8 +14,9 @@
 import { writeFileSync } from "node:fs"
 import { randomUUID } from "node:crypto"
 import Anthropic from "@anthropic-ai/sdk"
-import { runGeneration, type AiCallRecord } from "@leadstudio/ai"
+import { LLMError, runGeneration, type AiCallRecord } from "@leadstudio/ai"
 import { MediaError, PexelsClient } from "@leadstudio/ai/media"
+import { GeminiProvider } from "@leadstudio/ai/gemini"
 import { OPENROUTER_BASE_URL } from "@leadstudio/ai/openrouter"
 import { Redis } from "ioredis"
 import { createAiProvider, selectedProvider } from "./ai-provider"
@@ -151,14 +152,43 @@ async function checkOpenRouter(env: WorkerEnv): Promise<boolean> {
   }
 }
 
+async function checkGemini(env: WorkerEnv): Promise<boolean> {
+  if (!env.GEMINI_API_KEY) {
+    report("fail", "GEMINI_API_KEY ausente", "Crie a chave grátis em aistudio.google.com → Get API key e coloque em apps/worker/.env.local.")
+    return false
+  }
+  try {
+    await new GeminiProvider({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL }).check(AbortSignal.timeout(15_000))
+    report(
+      "ok",
+      `Gemini: chave válida, modelo ${env.GEMINI_MODEL} disponível`,
+      env.GEMINI_TIER === "free"
+        ? "Nível gratuito: limites por minuto e por dia variam por modelo (veja em aistudio.google.com → Usage). Cada site usa cerca de 7 a 15 chamadas."
+        : undefined,
+    )
+    return true
+  } catch (error) {
+    const code = error instanceof LLMError ? error.code : "unknown"
+    const hint =
+      code === "auth"
+        ? "Chave inválida ou sem acesso à Gemini API. Gere outra em aistudio.google.com → Get API key."
+        : code === "invalid_request"
+          ? "Modelo não encontrado. Use gemini-flash-latest ou o id de um modelo listado no AI Studio."
+          : "Verifique a conexão com generativelanguage.googleapis.com."
+    report("fail", "Gemini recusou a chave ou o modelo", `${message(error)}\n${hint}`)
+    return false
+  }
+}
+
 async function checkAi(env: WorkerEnv): Promise<boolean> {
   const name = selectedProvider(env)
+  if (name === "gemini") return checkGemini(env)
   if (name === "openrouter") return checkOpenRouter(env)
   if (name === "anthropic") return checkAnthropic(env)
   report(
     "fail",
     "Nenhum provedor de IA configurado",
-    "Sem chave o worker sobe, mas não consome a fila (o app informa que o gerador está indisponível).\nPara testar de graça: crie uma chave em openrouter.ai → Keys e preencha OPENROUTER_API_KEY em apps/worker/.env.local.\nOu use a Anthropic: ANTHROPIC_API_KEY (console.anthropic.com → API Keys).",
+    "Sem chave o worker sobe, mas não consome a fila (o app informa que o gerador está indisponível).\nGrátis: crie uma chave do Gemini em aistudio.google.com → Get API key e preencha GEMINI_API_KEY em apps/worker/.env.local (ou OPENROUTER_API_KEY, de openrouter.ai → Keys).\nOu use a Anthropic: ANTHROPIC_API_KEY (console.anthropic.com → API Keys).",
   )
   return false
 }

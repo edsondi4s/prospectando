@@ -74,7 +74,7 @@ if (provider) {
   worker.on("error", (err) => logger.error({ err }, "erro no worker"))
   logger.info({ concurrency: env.WORKER_CONCURRENCY, provider: provider.id, model: provider.model }, "worker de geração iniciado")
 } else {
-  logger.warn("IA não configurada (falta ANTHROPIC_API_KEY ou OPENROUTER_API_KEY): a fila de geração não será consumida")
+  logger.warn("IA não configurada (falta GEMINI_API_KEY, OPENROUTER_API_KEY ou ANTHROPIC_API_KEY): a fila de geração não será consumida")
 }
 
 let stopping = false

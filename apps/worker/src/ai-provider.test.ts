@@ -9,6 +9,7 @@ const base = {
 }
 const OR_KEY = "sk-or-v1-0000000000000000000000"
 const ANT_KEY = "sk-ant-000000000000000000000000"
+const GEM_KEY = "AIzaSy00000000000000000000000000000"
 
 describe("provedor de IA do worker", () => {
   it("sem chave, sem provedor", () => {
@@ -36,10 +37,24 @@ describe("provedor de IA do worker", () => {
 
   it("com OpenRouter, cada job pode usar outro modelo; o heartbeat informa provedor e modelo", () => {
     const env = readWorkerEnv({ ...base, OPENROUTER_API_KEY: OR_KEY })
-    expect(createModelProviderFactory(env)?.("anthropic/claude-sonnet-4.5").model).toBe("anthropic/claude-sonnet-4.5")
-    expect(aiSummary(env, createAiProvider(env))).toEqual({ ai: true, provider: "openrouter", model: "openrouter/free" })
+    expect(createModelProviderFactory(env)?.("anthropic/claude-sonnet-4.5")?.model).toBe("anthropic/claude-sonnet-4.5")
+    expect(createModelProviderFactory(env)?.("gemini/gemini-flash-latest")).toBeUndefined()
+    expect(aiSummary(env, createAiProvider(env))).toEqual({ ai: true, provider: "openrouter", model: "openrouter/free", choosable: ["openrouter"] })
     const anthropic = readWorkerEnv({ ...base, ANTHROPIC_API_KEY: ANT_KEY })
     expect(createModelProviderFactory(anthropic)).toBeUndefined()
-    expect(aiSummary(readWorkerEnv(base), null)).toEqual({ ai: false, provider: null, model: null })
+    expect(aiSummary(readWorkerEnv(base), null)).toEqual({ ai: false, provider: null, model: null, choosable: [] })
+  })
+
+  it("Gemini: vem antes do OpenRouter, e gemini/<modelo> escolhe o Gemini por geração", () => {
+    const env = readWorkerEnv({ ...base, OPENROUTER_API_KEY: OR_KEY, GEMINI_API_KEY: GEM_KEY })
+    const provider = createAiProvider(env)
+    expect(provider?.id).toBe("gemini")
+    expect(provider?.model).toBe("gemini-flash-latest")
+    expect(aiSummary(env, provider)).toEqual({ ai: true, provider: "gemini", model: "gemini/gemini-flash-latest", choosable: ["gemini", "openrouter"] })
+    const factory = createModelProviderFactory(env)
+    expect(factory?.("gemini/gemini-flash-lite-latest")?.id).toBe("gemini")
+    expect(factory?.("gemini/gemini-flash-lite-latest")?.model).toBe("gemini-flash-lite-latest")
+    expect(factory?.("google/gemini-2.5-flash")?.id).toBe("openrouter")
+    expect(() => readWorkerEnv({ ...base, GEMINI_API_KEY: GEM_KEY, GEMINI_MODEL: "Bad Model!" })).toThrow(/GEMINI_MODEL/)
   })
 })

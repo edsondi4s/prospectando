@@ -318,3 +318,11 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 - **"Tentar com outro modelo"** (job de IA com falha ou cancelado, worker no OpenRouter): escolhe outro modelo e retoma da última etapa concluída.
   - Migration `20261210000100_retry_generation_model`: `retry_generation(p_job, p_model)` valida o id, grava o modelo em `input.model` e registra na auditoria. `p_model` vazio volta ao padrão do worker; ausente mantém o modelo do job.
 - Verificado: pgTAP (204), unitários (ai 53, worker 15, web 27), typecheck e lint. Chamada real a modelos do OpenRouter não testada aqui (domínio bloqueado nesta sessão).
+
+## Google Gemini gratuito como provedor de IA (2026-12-03)
+- Novo provedor **Gemini** no worker (API REST `generateContent` do Google AI Studio). A chave é gratuita e não exige cartão. Variáveis: `GEMINI_API_KEY`, `GEMINI_MODEL` (padrão `gemini-flash-latest`), `GEMINI_MAX_TOKENS`, `GEMINI_TIER`.
+- Resposta estruturada com `responseMimeType: application/json` e `responseJsonSchema`. O schema é reduzido às palavras-chave aceitas pelo Gemini; se o modelo recusar o schema, repete pedindo só JSON. Limites por minuto respeitam o `retryDelay` do Google. Cota do dia esgotada não é repetida.
+- Com várias chaves, o padrão segue a ordem Anthropic, Gemini, OpenRouter. Com Gemini e OpenRouter, os dois aparecem na escolha de modelo: Gemini como `gemini/<modelo>` (Flash e Flash-Lite no topo, gratuitos).
+- O heartbeat informa os provedores que aceitam escolha de modelo (`choosable`); o app valida o modelo contra eles.
+- `pnpm worker:diagnose` confere a chave e o modelo do Gemini.
+- Verificado: unitários com fetch falso (ai, worker, queue, web), typecheck e lint. Chamada real ao Gemini não testada aqui: sem chave nesta sessão.

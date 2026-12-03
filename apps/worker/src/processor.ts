@@ -20,8 +20,8 @@ export interface ProcessOptions {
   rpc: WorkerRpc
   /** null quando o provedor de LLM não está configurado. */
   provider: LLMProvider | null
-  /** Provedor para o modelo escolhido no pedido (OpenRouter); sem ele, usa `provider`. */
-  providerFor?: ((model: string) => LLMProvider) | undefined
+  /** Provedor para o modelo escolhido no pedido (Gemini ou OpenRouter); sem ele, usa `provider`. */
+  providerFor?: ((model: string) => LLMProvider | undefined) | undefined
   logger: Logger
   /** Busca de fotos/vídeo de banco licenciado (opcional). */
   media?: PipelineDeps["media"]
@@ -89,7 +89,7 @@ export async function processGeneration(opts: ProcessOptions): Promise<ProcessOu
   beat.unref()
 
   const chosen = modelOf(ctx.job.input)
-  const provider = chosen && opts.providerFor ? opts.providerFor(chosen) : opts.provider
+  const provider = (chosen && opts.providerFor?.(chosen)) || opts.provider
   log.info({ provider: provider.id, model: provider.model }, "geração iniciada")
   const started = Date.now()
   try {

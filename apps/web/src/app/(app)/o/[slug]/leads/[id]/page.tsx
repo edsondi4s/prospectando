@@ -7,7 +7,7 @@ import { ArrowLeft, ExternalLink, Globe, MapPin, Phone, Star } from "lucide-reac
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { GenerationPanel, type ModelChoice } from "@/components/generation/generation-panel"
+import { GenerationPanel } from "@/components/generation/generation-panel"
 import { toJobView } from "@/components/generation/job-view"
 import { ScoreBadge } from "@/components/leads/lead-badges"
 import {
@@ -25,7 +25,7 @@ import {
 } from "@/components/leads/lead-widgets"
 import { requireOrg } from "@/lib/auth"
 import { generatorAvailable, generatorProblem, getGeneratorStatus } from "@/lib/generation"
-import { getModelCatalog } from "@/lib/openrouter-models"
+import { getModelChoice } from "@/lib/model-choice"
 import { getMembers, getStages, getTags, SOURCE_LABELS } from "@/lib/leads"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
@@ -141,16 +141,8 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
       .eq("enabled", true),
   ])
   const budgetRow = budget.data?.[0]
-  // Escolha de modelo: só com o OpenRouter no worker (a mesma chave atende qualquer modelo).
-  const openrouter = generator.online && generator.provider === "openrouter"
-  const catalog = openrouter ? await getModelCatalog() : null
-  const modelChoice: ModelChoice | null = openrouter
-    ? {
-        defaultModel: generator.online ? generator.model : null,
-        models: catalog?.models.map((m) => ({ id: m.id, name: m.name, free: m.free, inputPerMillion: m.inputPerMillion, outputPerMillion: m.outputPerMillion })) ?? [],
-        recommended: catalog?.recommended.map((r) => ({ id: r.model.id, why: r.why })) ?? [],
-      }
-    : null
+  // Escolha de modelo: Gemini e/ou OpenRouter no worker (com a Anthropic, usa o modelo do ambiente).
+  const modelChoice = await getModelChoice(generator)
 
   const canWrite = can(ctx.role, "leads.write")
   const canAssign = can(ctx.role, "leads.assign")

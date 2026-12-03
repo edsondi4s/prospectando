@@ -2,7 +2,7 @@
 
 > **Sem configurar nada:** no lead, **Site → Criar site com modelo pronto** monta o site na hora com os dados reais do lead e um layout do segmento. Não usa IA, chave de API, Redis nem worker, e não tem custo. O passo a passo abaixo serve só para a geração **com IA**, que escreve textos e identidade sob medida.
 
-A geração roda no **worker** (`apps/worker`), que consome a fila no **Redis** e chama o provedor de IA: **Claude (Anthropic)**, pago, ou **OpenRouter**, que tem modelos gratuitos para testes. O app web só enfileira e mostra o progresso. Sem worker online com a chave da Anthropic, a página do lead informa que o gerador está indisponível.
+A geração roda no **worker** (`apps/worker`), que consome a fila no **Redis** e chama o provedor de IA: **Google Gemini** (gratuito com a chave do Google AI Studio), **OpenRouter** (modelos gratuitos com limite diário baixo) ou **Claude (Anthropic)**, pago. O app web só enfileira e mostra o progresso. Sem worker online com uma chave de IA, a página do lead informa que o gerador está indisponível.
 
 ## 1. Redis
 Escolha uma opção:
@@ -21,6 +21,7 @@ Cada chave vai **só** nos arquivos `.env.local`. Esses arquivos ficam fora do G
 | Chave | Onde obter |
 |---|---|
 | `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API Keys → Secret keys (`sb_secret_…`). Ela ignora RLS, por isso fica **apenas** no worker. |
+| `GEMINI_API_KEY` (grátis, recomendado) | aistudio.google.com → entrar com a conta Google → **Get API key** → Create API key. Não precisa de cartão. |
 | `OPENROUTER_API_KEY` (grátis) | openrouter.ai → entrar → Keys → Create Key. Não precisa de cartão para os modelos gratuitos. |
 | `ANTHROPIC_API_KEY` (pago) | console.anthropic.com → API Keys |
 | `PEXELS_API_KEY` (grátis, opcional) | pexels.com → criar conta → pexels.com/api → Your API Key. Liga fotos e vídeos reais nos sites; sem ela, as imagens ficam como placeholder. |
@@ -31,21 +32,29 @@ Basta **uma** das chaves de IA. `apps/worker/.env.local` (copie de `apps/worker/
 SUPABASE_URL=https://SEU-PROJETO.supabase.co
 SUPABASE_SECRET_KEY=sb_secret_...
 REDIS_URL=redis://127.0.0.1:6379
-OPENROUTER_API_KEY=sk-or-v1-...
-OPENROUTER_MODEL=openrouter/free
+GEMINI_API_KEY=AIza...
+GEMINI_MODEL=gemini-flash-latest
 PEXELS_API_KEY=...
 ```
 
 Para o **modelo pronto** (sem IA) também ter fotos, coloque a mesma `PEXELS_API_KEY` em `apps/web/.env.local`.
 
-Com `ANTHROPIC_API_KEY` no lugar da chave do OpenRouter, a geração usa o Claude. Se as duas estiverem preenchidas, vale a Anthropic; para forçar o OpenRouter, use `AI_PROVIDER=openrouter`.
+Com várias chaves, o provedor padrão é o primeiro desta ordem: Anthropic, Gemini, OpenRouter (para forçar outro, use `AI_PROVIDER=gemini` ou `openrouter`). Com Gemini **e** OpenRouter preenchidos, os dois aparecem na escolha de modelo.
+
+### Gerar de graça com o Gemini
+- A chave do Google AI Studio tem **nível gratuito**: sem cartão e sem custo. O orçamento de IA da organização não é consumido (`GEMINI_TIER=free`).
+- Os limites por minuto e por dia variam por modelo e mudam com o tempo. Veja os seus em aistudio.google.com → **Usage/Rate limits**. Cada site usa de 7 a 15 chamadas.
+- `gemini-flash-latest` é o padrão (melhor qualidade entre os gratuitos). Se a cota do dia do Flash acabar, escolha **Gemini Flash-Lite** no diálogo, que costuma ter cota diária maior.
+- No nível gratuito, o Google pode usar o conteúdo enviado para melhorar seus produtos. Os prompts levam os dados públicos do lead (nome, endereço, telefone). Se isso não for aceitável, ative o faturamento no AI Studio (`GEMINI_TIER=paid`) ou use outro provedor.
+- Para conferir a chave: `pnpm worker:diagnose`.
 
 ### Escolher o modelo
-No diálogo **Gerar site com IA** aparece o campo **Modelo de IA** (só quando o worker usa o OpenRouter). A lista vem do OpenRouter na hora, com os recomendados para sites no topo, os gratuitos e os pagos com preço. "Padrão do worker" usa o `OPENROUTER_MODEL`.
+No diálogo **Gerar site com IA** aparece o campo **Modelo de IA** (quando o worker usa Gemini ou OpenRouter). Os modelos do Gemini aparecem no topo, como `gemini/gemini-flash-latest`. A lista do OpenRouter vem na hora, com os recomendados para sites no topo, os gratuitos e os pagos com preço. "Padrão do worker" usa o `OPENROUTER_MODEL`.
 
 - **Melhor qualidade:** Claude Sonnet (pago, alguns centavos por site).
 - **Melhor custo-benefício:** Gemini Flash ou GPT mini (pagos, frações de centavo por etapa) — quase nunca erram o formato.
-- **Grátis:** o gratuito recomendado da lista, ou `openrouter/free`. Funcionam, mas falham com mais frequência nas etapas longas (textos e estrutura). Se a geração falhar com "não produziu um conteúdo válido", use **Tentar com outro modelo** no painel do lead: as etapas concluídas são reaproveitadas e só as que faltam usam o novo modelo.
+- **Grátis e confiável:** Gemini Flash com a chave do Google AI Studio.
+- **Grátis no OpenRouter:** o gratuito recomendado da lista, ou `openrouter/free`. Funcionam, mas falham com mais frequência nas etapas longas (textos e estrutura). Se a geração falhar com "não produziu um conteúdo válido", use **Tentar com outro modelo** no painel do lead: as etapas concluídas são reaproveitadas e só as que faltam usam o novo modelo.
 
 Modelos pagos precisam de créditos na conta do OpenRouter (openrouter.ai → Credits). A mesma chave serve para todos os modelos.
 
@@ -58,7 +67,7 @@ O card **Site** do lead mostra o motivo (para admin e gestor). Os mais comuns:
 ### Sobre os modelos gratuitos do OpenRouter
 - `openrouter/free` escolhe, a cada etapa, um modelo gratuito que suporte resposta estruturada. Para fixar um modelo, copie um id terminado em `:free` em openrouter.ai/models.
 - Custo zero: o orçamento de IA da organização não é consumido.
-- Limite diário: contas sem créditos têm poucas dezenas de requisições gratuitas por dia, e cada site usa de 7 a 15 (mais quando o modelo erra o formato e o pipeline pede correção). Dá para alguns sites por dia.
+- Limite diário: contas sem créditos têm poucas dezenas de requisições gratuitas por dia (o erro "free-models-per-day" indica que acabou; com US$ 10 em créditos, uma única vez, o limite sobe para cerca de 1000 por dia e os modelos `:free` continuam sem custo), e cada site usa de 7 a 15 (mais quando o modelo erra o formato e o pipeline pede correção). Dá para alguns sites por dia.
 - A qualidade é menor que a do Claude e varia de modelo para modelo. Algumas gerações podem falhar com "o modelo não produziu um conteúdo válido"; tente de novo ou fixe outro modelo.
 - As diretrizes de IA da organização são enviadas do mesmo jeito.
 

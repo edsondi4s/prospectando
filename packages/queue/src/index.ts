@@ -49,6 +49,8 @@ const heartbeatSchema = z.object({
   /** Provedor de IA em uso ("openrouter", "anthropic") e o modelo padrão. */
   provider: z.string().max(40).nullish(),
   model: z.string().max(120).nullish(),
+  /** Provedores que aceitam escolher o modelo por geração ("gemini", "openrouter"). */
+  choosable: z.array(z.string().max(40)).max(5).nullish(),
 })
 export type WorkerHeartbeat = z.infer<typeof heartbeatSchema>
 
@@ -63,7 +65,7 @@ export async function writeWorkerHeartbeat(redis: KeyValue, beat: Omit<WorkerHea
 
 export type WorkerStatus =
   | { online: false }
-  | { online: true; ai: boolean; lastSeenAt: number; provider: string | null; model: string | null }
+  | { online: true; ai: boolean; lastSeenAt: number; provider: string | null; model: string | null; choosable: string[] }
 
 export async function readWorkerStatus(redis: KeyValue, now = Date.now()): Promise<WorkerStatus> {
   const raw = await redis.get(WORKER_HEARTBEAT_KEY)
@@ -76,5 +78,5 @@ export async function readWorkerStatus(redis: KeyValue, now = Date.now()): Promi
   }
   const beat = heartbeatSchema.safeParse(parsed)
   if (!beat.success || now - beat.data.at > WORKER_HEARTBEAT_TTL_SECONDS * 1000) return { online: false }
-  return { online: true, ai: beat.data.ai, lastSeenAt: beat.data.at, provider: beat.data.provider ?? null, model: beat.data.model ?? null }
+  return { online: true, ai: beat.data.ai, lastSeenAt: beat.data.at, provider: beat.data.provider ?? null, model: beat.data.model ?? null, choosable: beat.data.choosable ?? [] }
 }

@@ -39,9 +39,9 @@ describe("heartbeat do worker", () => {
     const kv = new MemoryKV()
     expect(await readWorkerStatus(kv)).toEqual({ online: false })
     await writeWorkerHeartbeat(kv, { ai: true }, 1_000_000)
-    expect(await readWorkerStatus(kv, 1_010_000)).toEqual({ online: true, ai: true, lastSeenAt: 1_000_000, provider: null, model: null })
-    await writeWorkerHeartbeat(kv, { ai: true, provider: "openrouter", model: "openrouter/free" }, 1_000_000)
-    expect(await readWorkerStatus(kv, 1_010_000)).toMatchObject({ provider: "openrouter", model: "openrouter/free" })
+    expect(await readWorkerStatus(kv, 1_010_000)).toEqual({ online: true, ai: true, lastSeenAt: 1_000_000, provider: null, model: null, choosable: [] })
+    await writeWorkerHeartbeat(kv, { ai: true, provider: "gemini", model: "gemini/gemini-flash-latest", choosable: ["gemini", "openrouter"] }, 1_000_000)
+    expect(await readWorkerStatus(kv, 1_010_000)).toMatchObject({ provider: "gemini", model: "gemini/gemini-flash-latest", choosable: ["gemini", "openrouter"] })
     expect(await readWorkerStatus(kv, 1_000_000 + 61_000)).toEqual({ online: false })
   })
 

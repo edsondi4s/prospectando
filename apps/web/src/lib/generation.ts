@@ -44,9 +44,9 @@ export function generatorAvailable(status: GeneratorStatus): boolean {
 export function generatorProblem(status: GeneratorStatus, env: Record<string, string | undefined> = process.env): string | null {
   if (status.online && status.ai) return null
   // Chave de IA colocada no app web por engano: ela só é lida pelo worker.
-  const keyInWeb = Boolean(env.OPENROUTER_API_KEY || env.ANTHROPIC_API_KEY)
+  const keyInWeb = Boolean(env.GEMINI_API_KEY || env.OPENROUTER_API_KEY || env.ANTHROPIC_API_KEY)
   const moveKey = keyInWeb
-    ? " A chave de IA foi encontrada no apps/web/.env.local, mas ela só é lida pelo worker: mova OPENROUTER_API_KEY para apps/worker/.env.local e reinicie."
+    ? " A chave de IA foi encontrada no apps/web/.env.local, mas ela só é lida pelo worker: mova GEMINI_API_KEY / OPENROUTER_API_KEY para apps/worker/.env.local e reinicie."
     : ""
   if (!status.online && "reason" in status && status.reason === "no_redis") {
     return `REDIS_URL não está configurado em apps/web/.env.local (use o mesmo valor do worker, ex.: redis://127.0.0.1:6379).${moveKey}`
@@ -57,7 +57,7 @@ export function generatorProblem(status: GeneratorStatus, env: Record<string, st
   if (!status.online) {
     return `O worker de geração não está rodando (ou usa outro Redis). Rode "pnpm dev" na raiz do projeto e veja no terminal se o worker iniciou sem erro; "pnpm worker:diagnose" mostra o que falta.${moveKey}`
   }
-  return `O worker está rodando, mas sem chave de IA. Coloque OPENROUTER_API_KEY em apps/worker/.env.local e reinicie o worker.${moveKey}`
+  return `O worker está rodando, mas sem chave de IA. Coloque GEMINI_API_KEY (grátis em aistudio.google.com) ou OPENROUTER_API_KEY em apps/worker/.env.local e reinicie o worker.${moveKey}`
 }
 
 /**

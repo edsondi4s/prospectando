@@ -9,8 +9,14 @@ const schema = z.object({
   REDIS_URL: z.string().regex(/^rediss?:\/\//, "REDIS_URL deve começar com redis:// ou rediss://"),
   ANTHROPIC_API_KEY: optional(z.string().min(20)),
   ANTHROPIC_MODEL: z.string().regex(/^[a-z0-9.-]{3,80}$/).default("claude-opus-5-5"),
-  /** Provedor de IA. Vazio = Anthropic se houver ANTHROPIC_API_KEY, senão OpenRouter se houver OPENROUTER_API_KEY. */
-  AI_PROVIDER: optional(z.enum(["anthropic", "openrouter"])),
+  /** Provedor de IA. Vazio = o primeiro com chave: Anthropic, Gemini, OpenRouter. */
+  AI_PROVIDER: optional(z.enum(["anthropic", "gemini", "openrouter"])),
+  /** Google AI Studio (aistudio.google.com → Get API key): nível gratuito, sem cartão. */
+  GEMINI_API_KEY: optional(z.string().min(20).max(200)),
+  GEMINI_MODEL: z.string().regex(/^[a-z0-9][a-z0-9.-]{2,80}$/).default("gemini-flash-latest"),
+  GEMINI_MAX_TOKENS: z.coerce.number().int().min(1000).max(64000).default(32000),
+  /** free = custo registrado como zero; paid = custo estimado pela tabela de preços. */
+  GEMINI_TIER: z.enum(["free", "paid"]).default("free"),
   OPENROUTER_API_KEY: optional(z.string().min(20)),
   /** `openrouter/free` escolhe um modelo gratuito; ou um id como `fornecedor/modelo:free`. */
   OPENROUTER_MODEL: z.string().regex(/^[A-Za-z0-9._:/-]{3,80}$/).default("openrouter/free"),

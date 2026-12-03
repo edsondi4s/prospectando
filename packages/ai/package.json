@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./anthropic": "./src/providers/anthropic.ts",
     "./openrouter": "./src/providers/openrouter.ts",
+    "./gemini": "./src/providers/gemini.ts",
     "./steps": "./src/steps.ts",
     "./guidelines": "./src/guidelines.ts",
     "./media": "./src/media.ts",

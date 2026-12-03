@@ -12,6 +12,7 @@ import { enqueue, generatorAvailable, getGeneratorStatus } from "@/lib/generatio
 import { logger } from "@/lib/logger"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { serverEnv } from "@/lib/env"
+import { isGeminiChoice } from "@/lib/model-choice"
 import { getModelCatalog } from "@/lib/openrouter-models"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
@@ -24,27 +25,31 @@ const UNAVAILABLE = failure("O gerador de sites está indisponível no momento. 
 const modelSchema = z.string().trim().regex(OPENROUTER_MODEL_ID, "Id de modelo inválido (ex.: google/gemini-2.5-flash).")
 
 /**
- * A escolha de modelo só vale com o OpenRouter; o id é conferido no catálogo
- * quando ele está disponível (sem catálogo, aceita o id digitado).
+ * Modelo escolhido para a geração: `gemini/<modelo>` exige o Gemini no worker;
+ * os demais ids exigem o OpenRouter e são conferidos no catálogo quando ele
+ * está disponível (sem catálogo, aceita o id digitado). Com a Anthropic, o
+ * modelo do ambiente é usado e a escolha é ignorada.
  */
 async function chooseModel(
   model: string | undefined,
   status: Awaited<ReturnType<typeof getGeneratorStatus>>,
 ): Promise<{ ok: true; model: string | undefined } | { ok: false; result: ActionResult<never> }> {
-  const chosen = model && status.online && status.provider === "openrouter" ? model : undefined
-  if (chosen && chosen !== "openrouter/free") {
+  if (!model || !status.online || status.choosable.length === 0) return { ok: true, model: undefined }
+  const invalid = (message: string) => ({
+    ok: false as const,
+    result: failure("Modelo indisponível.", { code: "validation_failed", fieldErrors: { model: message } }),
+  })
+  if (isGeminiChoice(model)) {
+    return status.choosable.includes("gemini") ? { ok: true, model } : invalid("O worker não tem GEMINI_API_KEY configurada.")
+  }
+  if (!status.choosable.includes("openrouter")) return invalid("O worker não tem OPENROUTER_API_KEY configurada; escolha um modelo do Gemini.")
+  if (model !== "openrouter/free") {
     const catalog = await getModelCatalog()
-    if (catalog && !catalog.models.some((m) => m.id === chosen)) {
-      return {
-        ok: false,
-        result: failure("Modelo não encontrado no OpenRouter.", {
-          code: "validation_failed",
-          fieldErrors: { model: "Este modelo não existe no OpenRouter ou não aceita resposta estruturada." },
-        }),
-      }
+    if (catalog && !catalog.models.some((m) => m.id === model)) {
+      return invalid("Este modelo não existe no OpenRouter ou não aceita resposta estruturada.")
     }
   }
-  return { ok: true, model: chosen }
+  return { ok: true, model }
 }
 
 const requestSchema = z.object({
