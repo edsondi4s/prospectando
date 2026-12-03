@@ -24,6 +24,7 @@ export type ContactKindEnum = "phone" | "email" | "whatsapp" | "instagram" | "we
 export type ConsentStatusEnum = "unknown" | "granted" | "denied"
 export type GenerationStatusEnum = "queued" | "running" | "succeeded" | "failed" | "canceled"
 export type PrototypeStatusEnum = "generating" | "draft" | "published" | "archived"
+export type IntegrationProvider = "ga4" | "gtm" | "google_ads" | "meta_pixel" | "tiktok_pixel" | "clarity" | "hotjar"
 export type TagColor = "neutral" | "primary" | "success" | "warning" | "danger" | "violet"
 
 type Rel<Name extends string, Col extends string, Ref extends string, One extends boolean = false> = {
@@ -427,6 +428,9 @@ export interface Database {
           globals: Json
           draft_revision: number
           current_version_id: string | null
+          business: Json
+          language: "pt-BR" | "en-US" | "es-ES"
+          settings: Json
           created_by: string | null
           deleted_at: string | null
           created_at: string
@@ -435,6 +439,59 @@ export interface Database {
         Insert: never
         Update: never
         Relationships: [Rel<"prototypes_organization_id_lead_id_fkey", "lead_id", "leads">]
+      }
+      prototype_assets: {
+        Row: {
+          id: string
+          organization_id: string
+          prototype_id: string
+          storage_path: string
+          mime: "image/webp" | "image/jpeg" | "image/png"
+          bytes: number
+          width: number
+          height: number
+          created_by: string | null
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [Rel<"prototype_assets_organization_id_prototype_id_fkey", "prototype_id", "prototypes">]
+      }
+      prototype_integrations: {
+        Row: {
+          id: string
+          organization_id: string
+          prototype_id: string
+          provider: IntegrationProvider
+          config: Json
+          enabled: boolean
+          updated_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [Rel<"prototype_integrations_organization_id_prototype_id_fkey", "prototype_id", "prototypes">]
+      }
+      prototype_scripts: {
+        Row: {
+          id: string
+          organization_id: string
+          prototype_id: string
+          name: string
+          placement: "head" | "body_end"
+          content: string
+          allowed_origins: string[]
+          enabled: boolean
+          approved_by: string | null
+          approved_at: string | null
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [Rel<"prototype_scripts_organization_id_prototype_id_fkey", "prototype_id", "prototypes">]
       }
       generation_guidelines: {
         Row: {
@@ -641,6 +698,30 @@ export interface Database {
         Args: { p_org: string; p_lead: string; p_document: Json; p_audit: Json; p_idempotency_key: string }
         Returns: { job_id: string; prototype_id: string; created: boolean }[]
       }
+      delete_lead: { Args: { p_org: string; p_lead: string }; Returns: { prototypes: number; asset_paths: string[] }[] }
+      save_prototype_draft: {
+        Args: { p_prototype: string; p_revision: number; p_document: Json; p_settings?: Json | null }
+        Returns: number
+      }
+      create_prototype_version: { Args: { p_prototype: string }; Returns: number }
+      register_prototype_asset: { Args: { p_path: string; p_width: number; p_height: number }; Returns: string }
+      set_prototype_integration: {
+        Args: { p_prototype: string; p_provider: IntegrationProvider; p_id: string | null; p_enabled?: boolean }
+        Returns: undefined
+      }
+      save_prototype_script: {
+        Args: {
+          p_prototype: string
+          p_script: string | null
+          p_name: string
+          p_placement: "head" | "body_end"
+          p_content: string
+          p_origins: string[]
+        }
+        Returns: string
+      }
+      set_prototype_script_enabled: { Args: { p_script: string; p_enabled: boolean }; Returns: undefined }
+      delete_prototype_script: { Args: { p_script: string }; Returns: undefined }
     }
     Enums: {
       org_role: OrgRoleEnum

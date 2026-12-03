@@ -31,6 +31,9 @@ export const DB_ERROR_MESSAGES = {
   share_link_limit: "Este protótipo já tem 20 links ativos. Revogue algum antes de criar outro.",
   guidelines_limit: "A organização já tem 30 diretrizes. Exclua alguma antes de criar outra.",
   guidelines_size_limit: "As diretrizes ativas passariam de 60 mil caracteres no total. Desative ou encurte alguma antes.",
+  revision_conflict: "Outra pessoa salvou este site enquanto você editava. Recarregue para ver a versão mais recente.",
+  invalid_integration: "Identificador de integração inválido para este provedor.",
+  invalid_script: "Script inválido: confira o nome, o tamanho (até 20 mil caracteres) e as origens (somente https).",
   unknown: "Não foi possível concluir a operação. Tente novamente.",
 } as const
 

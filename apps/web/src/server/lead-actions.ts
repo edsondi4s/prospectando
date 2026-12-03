@@ -15,7 +15,9 @@ import {
   tagNameSchema,
   type LeadFormValues,
 } from "@/lib/lead-validation"
+import { logger } from "@/lib/logger"
 import { checkRateLimit } from "@/lib/rate-limit"
+import { SITE_ASSETS_BUCKET } from "@/lib/site-assets"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
 
@@ -158,6 +160,33 @@ export async function deleteLeadAction(input: unknown) {
 
 export async function restoreLeadAction(input: unknown) {
   return setDeleted(input, false)
+}
+
+/**
+ * Exclusão definitiva: remove o lead e todos os sites (protótipos) ligados a
+ * ele, com páginas, versões, links e imagens. Os arquivos enviados ao Storage
+ * são apagados depois (falha aqui só deixa arquivo órfão, nunca dado visível).
+ */
+export async function deleteLeadPermanentlyAction(input: unknown): Promise<ActionResult<{ prototypes: number }>> {
+  const parsed = parseInput(leadRefSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "leads.delete")
+  if (!g.ok) return g.result
+  const { data, error } = await g.supabase.rpc("delete_lead", { p_org: parsed.data.orgId, p_lead: parsed.data.leadId })
+  if (error) return failure(dbErrorMessage(error))
+  const row = data[0]
+  if (!row) return NOT_FOUND
+  if (row.asset_paths.length > 0) {
+    const { error: storageError } = await g.supabase.storage.from(SITE_ASSETS_BUCKET).remove(row.asset_paths)
+    if (storageError) logger.warn({ err: storageError, count: row.asset_paths.length }, "imagens do lead excluído não removidas")
+  }
+  revalidateOrg(g.ctx.org.slug)
+  return success(
+    { prototypes: row.prototypes },
+    row.prototypes > 0
+      ? `Lead excluído junto com ${row.prototypes === 1 ? "o site" : `${String(row.prototypes)} sites`}.`
+      : "Lead excluído.",
+  )
 }
 
 // --- Notas --------------------------------------------------------------------------

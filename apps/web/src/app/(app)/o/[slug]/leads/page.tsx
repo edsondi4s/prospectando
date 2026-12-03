@@ -12,9 +12,11 @@ import Link from "next/link"
 import { CreateLeadDialog } from "@/components/leads/create-lead-dialog"
 import { ColorBadge, ScoreBadge } from "@/components/leads/lead-badges"
 import { LeadFilters } from "@/components/leads/lead-filters"
+import { DeleteLeadButton } from "@/components/leads/lead-widgets"
 import { requireOrg } from "@/lib/auth"
 import { LEADS_PAGE_SIZE, leadListParamsSchema } from "@/lib/lead-validation"
 import { getMembers, getStages, listLeads } from "@/lib/leads"
+import { createClient } from "@/lib/supabase/server"
 
 export const metadata: Metadata = { title: "Leads" }
 
@@ -40,6 +42,18 @@ export default async function LeadsPage({
   const pages = Math.max(1, Math.ceil(total / LEADS_PAGE_SIZE))
   const canWrite = can(ctx.role, "leads.write")
   const canProspect = can(ctx.role, "prospecting.run")
+  const canDelete = can(ctx.role, "leads.delete")
+  // Sites por lead (para avisar na exclusão que o site também sai).
+  const sitesByLead = new Map<string, number>()
+  if (canDelete && items.length > 0) {
+    const supabase = await createClient()
+    const { data: protos } = await supabase
+      .from("prototypes")
+      .select("lead_id")
+      .eq("organization_id", ctx.org.id)
+      .in("lead_id", items.map((l) => l.id))
+    for (const p of protos ?? []) if (p.lead_id) sitesByLead.set(p.lead_id, (sitesByLead.get(p.lead_id) ?? 0) + 1)
+  }
   const base = `/o/${ctx.org.slug}`
 
   const pageHref = (page: number) => {
@@ -95,6 +109,11 @@ export default async function LeadsPage({
                 <TableHead>Score</TableHead>
                 <TableHead className="hidden lg:table-cell">Responsável</TableHead>
                 <TableHead className="hidden sm:table-cell">Website</TableHead>
+                {canDelete ? (
+                  <TableHead className="w-12">
+                    <span className="sr-only">Ações</span>
+                  </TableHead>
+                ) : null}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -148,6 +167,18 @@ export default async function LeadsPage({
                         <Badge tone="primary">Sem website</Badge>
                       )}
                     </TableCell>
+                    {canDelete ? (
+                      <TableCell className="w-12 text-right">
+                        <DeleteLeadButton
+                          compact
+                          orgId={ctx.org.id}
+                          leadId={lead.id}
+                          slug={ctx.org.slug}
+                          name={lead.name}
+                          sites={sitesByLead.get(lead.id) ?? 0}
+                        />
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 )
               })}

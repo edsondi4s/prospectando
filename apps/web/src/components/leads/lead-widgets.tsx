@@ -27,6 +27,7 @@ import {
   addTagAction,
   createReminderAction,
   deleteLeadAction,
+  deleteLeadPermanentlyAction,
   deleteNoteAction,
   moveCardAction,
   removeTagAction,
@@ -376,33 +377,89 @@ export function ReminderToggle({ orgId, reminderId, done, label }: { orgId: stri
   )
 }
 
-export function DeleteLeadButton({ orgId, leadId, slug, name }: { orgId: string; leadId: string; slug: string; name: string }) {
+/**
+ * Excluir lead: mover para a lixeira (reversível, mantém o site) ou excluir
+ * definitivamente junto com os sites ligados a ele (exige confirmação).
+ */
+export function DeleteLeadButton({
+  orgId,
+  leadId,
+  slug,
+  name,
+  sites = 0,
+  trashed = false,
+  compact = false,
+}: {
+  orgId: string
+  leadId: string
+  slug: string
+  name: string
+  /** Quantidade de sites (protótipos) ligados ao lead. */
+  sites?: number
+  /** Lead já está na lixeira: só a exclusão definitiva faz sentido. */
+  trashed?: boolean
+  /** Botão só com ícone (listas). */
+  compact?: boolean
+}) {
   const { pending, run } = useRun()
   const router = useRouter()
+  const [confirmed, setConfirmed] = React.useState(false)
+  const confirmId = React.useId()
+  const sitesText = sites === 0 ? "" : sites === 1 ? " e o site criado para ele" : ` e os ${String(sites)} sites criados para ele`
   return (
-    <Dialog>
+    <Dialog onOpenChange={(open) => !open && setConfirmed(false)}>
       <DialogTrigger asChild>
-        <Button variant="danger-ghost" size="sm">
-          <Trash2 aria-hidden /> Excluir
-        </Button>
+        {compact ? (
+          <Button variant="danger-ghost" size="icon-sm" aria-label={`Excluir ${name}`} className="relative z-10">
+            <Trash2 aria-hidden />
+          </Button>
+        ) : (
+          <Button variant="danger-ghost" size="sm">
+            <Trash2 aria-hidden /> {trashed ? "Excluir definitivamente" : "Excluir"}
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Excluir lead?</DialogTitle>
+          <DialogTitle>Excluir &ldquo;{name}&rdquo;?</DialogTitle>
           <DialogDescription>
-            &ldquo;{name}&rdquo; sai das listagens e do pipeline. Administradores e gestores podem restaurá-lo pela página do lead.
+            {trashed
+              ? `A exclusão definitiva apaga o lead, o histórico${sitesText}. Não dá para desfazer.`
+              : `Mova para a lixeira (dá para restaurar depois) ou exclua definitivamente o lead, o histórico${sitesText}.`}
           </DialogDescription>
         </DialogHeader>
+        <label htmlFor={confirmId} className="flex items-start gap-3 rounded-md border border-border bg-surface-2/50 p-3 text-sm">
+          <input
+            id={confirmId}
+            type="checkbox"
+            className="mt-0.5 size-4 accent-[var(--danger)]"
+            checked={confirmed}
+            onChange={(e) => setConfirmed(e.target.checked)}
+          />
+          <span>
+            Entendo que a exclusão definitiva {sites > 0 ? "também apaga o site, as versões e os links compartilhados" : "não pode ser desfeita"}.
+          </span>
+        </label>
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="secondary">Cancelar</Button>
           </DialogClose>
+          {trashed ? null : (
+            <Button
+              variant="secondary"
+              loading={pending}
+              onClick={() => run(() => deleteLeadAction({ orgId, leadId }), () => router.push(`/o/${slug}/leads`))}
+            >
+              Mover para a lixeira
+            </Button>
+          )}
           <Button
             variant="danger"
             loading={pending}
-            onClick={() => run(() => deleteLeadAction({ orgId, leadId }), () => router.push(`/o/${slug}/leads`))}
+            disabled={!confirmed}
+            onClick={() => run(() => deleteLeadPermanentlyAction({ orgId, leadId }), () => router.push(`/o/${slug}/leads`))}
           >
-            Excluir lead
+            Excluir definitivamente
           </Button>
         </DialogFooter>
       </DialogContent>

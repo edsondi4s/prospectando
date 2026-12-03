@@ -140,6 +140,11 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
       .eq("organization_id", ctx.org.id)
       .eq("enabled", true),
   ])
+  const { count: siteCount } = await supabase
+    .from("prototypes")
+    .select("id", { count: "exact", head: true })
+    .eq("organization_id", ctx.org.id)
+    .eq("lead_id", id)
   const budgetRow = budget.data?.[0]
   // Escolha de modelo: Gemini e/ou OpenRouter no worker (com a Anthropic, usa o modelo do ambiente).
   const modelChoice = await getModelChoice(generator)
@@ -179,11 +184,15 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
           </div>
           {canDelete ? (
             <div className="flex shrink-0 gap-2">
-              {deleted ? (
-                <RestoreLeadButton orgId={ctx.org.id} leadId={lead.id} />
-              ) : (
-                <DeleteLeadButton orgId={ctx.org.id} leadId={lead.id} slug={ctx.org.slug} name={lead.name} />
-              )}
+              {deleted ? <RestoreLeadButton orgId={ctx.org.id} leadId={lead.id} /> : null}
+              <DeleteLeadButton
+                orgId={ctx.org.id}
+                leadId={lead.id}
+                slug={ctx.org.slug}
+                name={lead.name}
+                sites={siteCount ?? 0}
+                trashed={deleted}
+              />
             </div>
           ) : null}
         </div>
