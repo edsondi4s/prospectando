@@ -40,6 +40,21 @@ Para o **modelo pronto** (sem IA) também ter fotos, coloque a mesma `PEXELS_API
 
 Com `ANTHROPIC_API_KEY` no lugar da chave do OpenRouter, a geração usa o Claude. Se as duas estiverem preenchidas, vale a Anthropic; para forçar o OpenRouter, use `AI_PROVIDER=openrouter`.
 
+### Escolher o modelo
+No diálogo **Gerar site com IA** aparece o campo **Modelo de IA** (só quando o worker usa o OpenRouter). A lista vem do OpenRouter na hora, com os recomendados para sites no topo, os gratuitos e os pagos com preço. "Padrão do worker" usa o `OPENROUTER_MODEL`.
+
+- **Melhor qualidade:** Claude Sonnet (pago, alguns centavos por site).
+- **Melhor custo-benefício:** Gemini Flash ou GPT mini (pagos, frações de centavo por etapa) — quase nunca erram o formato.
+- **Grátis:** o gratuito recomendado da lista, ou `openrouter/free`. Funcionam, mas falham com mais frequência nas etapas longas (textos e estrutura). Se a geração falhar com "não produziu um conteúdo válido", tente de novo ou troque de modelo.
+
+Modelos pagos precisam de créditos na conta do OpenRouter (openrouter.ai → Credits). A mesma chave serve para todos os modelos.
+
+### A IA não aparece no lead?
+O card **Site** do lead mostra o motivo (para admin e gestor). Os mais comuns:
+- a chave foi colocada em `apps/web/.env.local`: ela vai em `apps/worker/.env.local`;
+- o worker não iniciou (veja o terminal do `pnpm dev`) ou foi iniciado antes de colocar a chave: reinicie;
+- o Redis está desligado ou o `REDIS_URL` do web é diferente do worker.
+
 ### Sobre os modelos gratuitos do OpenRouter
 - `openrouter/free` escolhe, a cada etapa, um modelo gratuito que suporte resposta estruturada. Para fixar um modelo, copie um id terminado em `:free` em openrouter.ai/models.
 - Custo zero: o orçamento de IA da organização não é consumido.

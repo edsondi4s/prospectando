@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { createAiProvider, selectedProvider } from "./ai-provider"
+import { aiSummary, createAiProvider, createModelProviderFactory, selectedProvider } from "./ai-provider"
 import { readWorkerEnv } from "./env"
 
 const base = {
@@ -32,5 +32,14 @@ describe("provedor de IA do worker", () => {
 
   it("AI_PROVIDER escolhido sem a chave correspondente não sobe a IA", () => {
     expect(createAiProvider(readWorkerEnv({ ...base, AI_PROVIDER: "openrouter", ANTHROPIC_API_KEY: ANT_KEY }))).toBeNull()
+  })
+
+  it("com OpenRouter, cada job pode usar outro modelo; o heartbeat informa provedor e modelo", () => {
+    const env = readWorkerEnv({ ...base, OPENROUTER_API_KEY: OR_KEY })
+    expect(createModelProviderFactory(env)?.("anthropic/claude-sonnet-4.5").model).toBe("anthropic/claude-sonnet-4.5")
+    expect(aiSummary(env, createAiProvider(env))).toEqual({ ai: true, provider: "openrouter", model: "openrouter/free" })
+    const anthropic = readWorkerEnv({ ...base, ANTHROPIC_API_KEY: ANT_KEY })
+    expect(createModelProviderFactory(anthropic)).toBeUndefined()
+    expect(aiSummary(readWorkerEnv(base), null)).toEqual({ ai: false, provider: null, model: null })
   })
 })

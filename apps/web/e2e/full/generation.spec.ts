@@ -31,6 +31,8 @@ test("sem worker, a IA não é oferecida e o site por modelo pronto é criado", 
   await expect(site.getByText("Nenhum site gerado para este lead ainda.")).toBeVisible()
   await expect(site.getByRole("button", { name: /com IA/ })).toHaveCount(0)
   await expect(site.getByText(/A geração com IA aparece quando o worker estiver configurado/)).toBeVisible()
+  // Admin vê o motivo e como resolver.
+  await expect(site.getByText("Geração com IA indisponível.")).toBeVisible()
   await expect(site.getByText(/Orçamento de IA do mês/)).toBeVisible()
 
   await page.getByRole("link", { name: "Protótipos" }).first().click()

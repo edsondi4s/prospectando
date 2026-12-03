@@ -282,3 +282,28 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
   - visual conferido no navegador: hero imersivo, foto no "Sobre", chamada com foto de fundo, revelação ao rolar e crédito.
   - O ambiente desta sessão bloqueia os domínios do Pexels. Por isso, no screenshot as fotos foram imagens locais servidas pelo Playwright, e a chamada real à API é conferida com `pnpm worker:diagnose` na sua máquina.
 - Protótipos já gerados não mudam: as fotos e o hero imersivo aparecem nas próximas gerações.
+
+## Escolha do modelo do OpenRouter e diagnóstico da geração (2026-12-03)
+- **Escolha do modelo:** com o OpenRouter no worker, o diálogo "Gerar site com IA" mostra o campo **Modelo de IA**. As opções são:
+  - recomendados para sites, gratuitos e pagos (com preço por milhão de tokens);
+  - "Outro", para digitar o id do modelo;
+  - "Padrão do worker" (`OPENROUTER_MODEL`).
+  A última escolha fica lembrada no navegador.
+- A lista vem do catálogo público do OpenRouter (`/api/v1/models`, sem chave), lida no servidor com cache de 1 hora. Só entram modelos de texto que aceitam resposta estruturada.
+  - Recomendados: o modelo mais novo de cada família que existir no momento (Claude Sonnet, Gemini Flash, GPT mini, DeepSeek) e o gratuito com maior contexto.
+  - Sem acesso ao catálogo, o campo aceita o id digitado.
+- O modelo escolhido vai no pedido (`generation_jobs.input.model`) e é validado no app e no worker. O worker cria o provedor daquele modelo com a mesma chave, e "Tentar novamente" reaproveita o mesmo modelo. O painel mostra o modelo usado.
+- **Por que a IA não aparece:** quando a geração com IA está indisponível, admin e gestor veem o motivo e como resolver:
+  - `REDIS_URL` ausente no web;
+  - Redis desligado;
+  - worker parado;
+  - worker sem chave de IA;
+  - chave colocada por engano em `apps/web/.env.local` (ela só é lida pelo worker).
+- **Falhas mais claras:** a mensagem de erro do job agora traz o detalhe do provedor, como modelo inexistente, falta de créditos ou etapa que não produziu JSON válido. Em falhas de formato, sugere trocar de modelo. Chaves nunca aparecem.
+- O heartbeat do worker informa o provedor e o modelo padrão.
+- Verificado:
+  - unitários com fetch falso (só nos testes): web 27, worker 15, queue;
+  - typecheck e lint;
+  - e2e atualizado.
+  - O catálogo real do OpenRouter não foi acessado aqui (domínio bloqueado nesta sessão).
+

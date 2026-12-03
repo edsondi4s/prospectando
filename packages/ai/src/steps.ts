@@ -61,10 +61,15 @@ const s = (max: number) => z.string().min(1).max(max)
 // ---------------------------------------------------------------------------
 
 /** Pedido do usuário (generation_jobs.input). */
+/** Id de modelo do OpenRouter: "fornecedor/modelo", com sufixos como ":free". */
+export const OPENROUTER_MODEL_ID = /^[a-z0-9][a-z0-9._-]{0,40}\/[a-z0-9][a-z0-9._:-]{0,80}$/i
+
 export const generationInputSchema = z
   .object({
     instructions: z.string().trim().max(1000).optional(),
     language: z.enum(["pt-BR", "en-US", "es-ES"]).optional(),
+    /** Modelo do OpenRouter escolhido para este job (ex.: "google/gemini-2.5-flash"). Ignorado com a Anthropic. */
+    model: z.string().regex(OPENROUTER_MODEL_ID).optional(),
   })
   .strict()
 export type GenerationInput = z.infer<typeof generationInputSchema>

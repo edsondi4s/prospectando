@@ -22,7 +22,7 @@ function getRedis(url: string): Redis {
   return redis
 }
 
-export type GeneratorStatus = WorkerStatus | { online: false; reason: "no_redis" }
+export type GeneratorStatus = WorkerStatus | { online: false; reason: "no_redis" | "redis_error" }
 
 /** Estado do worker de geração (heartbeat no Redis). Falhas = indisponível. */
 export async function getGeneratorStatus(): Promise<GeneratorStatus> {
@@ -32,12 +32,32 @@ export async function getGeneratorStatus(): Promise<GeneratorStatus> {
     return await readWorkerStatus(getRedis(url))
   } catch (err) {
     logger.warn({ err }, "não foi possível ler o heartbeat do worker")
-    return { online: false }
+    return { online: false, reason: "redis_error" }
   }
 }
 
 export function generatorAvailable(status: GeneratorStatus): boolean {
   return status.online && status.ai
+}
+
+/** Por que a geração com IA não está disponível e como resolver (null = disponível). */
+export function generatorProblem(status: GeneratorStatus, env: Record<string, string | undefined> = process.env): string | null {
+  if (status.online && status.ai) return null
+  // Chave de IA colocada no app web por engano: ela só é lida pelo worker.
+  const keyInWeb = Boolean(env.OPENROUTER_API_KEY || env.ANTHROPIC_API_KEY)
+  const moveKey = keyInWeb
+    ? " A chave de IA foi encontrada no apps/web/.env.local, mas ela só é lida pelo worker: mova OPENROUTER_API_KEY para apps/worker/.env.local e reinicie."
+    : ""
+  if (!status.online && "reason" in status && status.reason === "no_redis") {
+    return `REDIS_URL não está configurado em apps/web/.env.local (use o mesmo valor do worker, ex.: redis://127.0.0.1:6379).${moveKey}`
+  }
+  if (!status.online && "reason" in status && status.reason === "redis_error") {
+    return `Não foi possível conectar ao Redis do REDIS_URL. Verifique se o Redis (Memurai ou Docker) está ligado.${moveKey}`
+  }
+  if (!status.online) {
+    return `O worker de geração não está rodando (ou usa outro Redis). Rode "pnpm dev" na raiz do projeto e veja no terminal se o worker iniciou sem erro; "pnpm worker:diagnose" mostra o que falta.${moveKey}`
+  }
+  return `O worker está rodando, mas sem chave de IA. Coloque OPENROUTER_API_KEY em apps/worker/.env.local e reinicie o worker.${moveKey}`
 }
 
 /**

@@ -11,7 +11,7 @@ import {
 } from "@leadstudio/queue"
 import { Worker } from "bullmq"
 import { Redis } from "ioredis"
-import { createAiProvider } from "./ai-provider"
+import { aiSummary, createAiProvider, createModelProviderFactory } from "./ai-provider"
 import { readWorkerEnv } from "./env"
 import { createMediaResolver } from "./media"
 import { processGeneration } from "./processor"
@@ -21,12 +21,13 @@ const env = readWorkerEnv()
 const logger = createLogger({ service: "worker", level: env.LOG_LEVEL })
 const rpc = createWorkerRpc(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
 const provider = createAiProvider(env)
+const providerFor = createModelProviderFactory(env)
 const media = createMediaResolver(env, (message, err) => logger.warn({ err }, message))
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 3 })
 const queue = createGenerationQueue(env.REDIS_URL)
 
 const beat = () =>
-  writeWorkerHeartbeat(redis, { ai: provider !== null, pid: process.pid }).catch((err: unknown) =>
+  writeWorkerHeartbeat(redis, { ...aiSummary(env, provider), pid: process.pid }).catch((err: unknown) =>
     logger.error({ err }, "falha ao publicar heartbeat"),
   )
 void beat()
@@ -57,6 +58,7 @@ if (provider) {
         isLastAttempt,
         rpc,
         provider,
+        providerFor,
         logger,
         media,
         staleAfterSeconds: env.STALE_AFTER_SECONDS,

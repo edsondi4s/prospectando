@@ -12,6 +12,8 @@ export interface JobView {
   createdAt: string
   /** "template" = modelo pronto (sem IA). */
   engine: "ai" | "template"
+  /** Modelo do OpenRouter escolhido no pedido (null = padrão do worker). */
+  model: string | null
 }
 
 export interface JobRowLike {
@@ -23,6 +25,13 @@ export interface JobRowLike {
   cost_micros: number
   created_at: string
   engine?: "ai" | "template" | null
+  input?: unknown
+}
+
+function modelFromInput(input: unknown): string | null {
+  if (typeof input !== "object" || input === null) return null
+  const model = (input as { model?: unknown }).model
+  return typeof model === "string" && model.length <= 120 ? model : null
 }
 
 export function toJobView(row: JobRowLike): JobView {
@@ -36,6 +45,7 @@ export function toJobView(row: JobRowLike): JobView {
     costMicros: Number(row.cost_micros),
     createdAt: row.created_at,
     engine: row.engine === "template" ? "template" : "ai",
+    model: modelFromInput(row.input),
   }
 }
 

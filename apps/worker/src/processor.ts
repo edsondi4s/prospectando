@@ -1,4 +1,12 @@
-import { GENERATION_ERROR_MESSAGES, GenerationError, runGeneration, type LLMProvider, type PipelineDeps } from "@leadstudio/ai"
+import {
+  GENERATION_ERROR_MESSAGES,
+  GenerationError,
+  generationInputSchema,
+  runGeneration,
+  type GenerationErrorCode,
+  type LLMProvider,
+  type PipelineDeps,
+} from "@leadstudio/ai"
 import { defaultIdFactory } from "@leadstudio/site-schema"
 import type { Logger } from "pino"
 import type { WorkerRpc } from "./rpc"
@@ -12,11 +20,29 @@ export interface ProcessOptions {
   rpc: WorkerRpc
   /** null quando o provedor de LLM não está configurado. */
   provider: LLMProvider | null
+  /** Provedor para o modelo escolhido no pedido (OpenRouter); sem ele, usa `provider`. */
+  providerFor?: ((model: string) => LLMProvider) | undefined
   logger: Logger
   /** Busca de fotos/vídeo de banco licenciado (opcional). */
   media?: PipelineDeps["media"]
   staleAfterSeconds: number
   heartbeatMs?: number | undefined
+}
+
+/** Modelo escolhido no pedido (generation_jobs.input.model), se válido. */
+export function modelOf(input: unknown): string | undefined {
+  const parsed = generationInputSchema.safeParse(input ?? {})
+  return parsed.success ? parsed.data.model : undefined
+}
+
+/** Erros em que o detalhe do provedor ajuda a corrigir (modelo inexistente, sem créditos, formato). Nunca contém a chave. */
+const DETAILED: ReadonlySet<GenerationErrorCode> = new Set(["llm_auth", "llm_unavailable", "llm_invalid_output", "llm_truncated", "llm_refusal", "internal"])
+
+export function failureMessage(code: GenerationErrorCode, err: GenerationError | null): string {
+  const base = GENERATION_ERROR_MESSAGES[code]
+  if (!err || !DETAILED.has(code) || !err.message || err.message === base) return base
+  const hint = code === "llm_invalid_output" || code === "llm_truncated" ? " Modelos gratuitos falham com frequência nesta etapa; tente outro modelo." : ""
+  return `${base}${hint} Detalhe: ${err.message}`.slice(0, 500)
 }
 
 /** Erro transitório: o job volta à fila no banco e o BullMQ tenta de novo com backoff. */
@@ -62,7 +88,9 @@ export async function processGeneration(opts: ProcessOptions): Promise<ProcessOu
   }, opts.heartbeatMs ?? 30_000)
   beat.unref()
 
-  const provider = opts.provider
+  const chosen = modelOf(ctx.job.input)
+  const provider = chosen && opts.providerFor ? opts.providerFor(chosen) : opts.provider
+  log.info({ provider: provider.id, model: provider.model }, "geração iniciada")
   const started = Date.now()
   try {
     const result = await runGeneration(
@@ -101,7 +129,7 @@ export async function processGeneration(opts: ProcessOptions): Promise<ProcessOu
       await rpc.release(jobId, errorCode)
       throw new RetryLaterError(errorCode, { cause: err })
     }
-    await rpc.fail(jobId, errorCode, GENERATION_ERROR_MESSAGES[errorCode])
+    await rpc.fail(jobId, errorCode, failureMessage(errorCode, gen))
     return "failed"
   } finally {
     clearInterval(beat)

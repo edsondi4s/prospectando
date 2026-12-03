@@ -24,3 +24,19 @@ export function createAiProvider(env: WorkerEnv): LLMProvider | null {
   }
   return null
 }
+
+/**
+ * Provedor para um modelo escolhido no pedido. Só vale com o OpenRouter (a
+ * mesma chave atende qualquer modelo); com a Anthropic devolve undefined e o
+ * modelo do ambiente é usado.
+ */
+export function createModelProviderFactory(env: WorkerEnv): ((model: string) => LLMProvider) | undefined {
+  const key = env.OPENROUTER_API_KEY
+  if (selectedProvider(env) !== "openrouter" || !key) return undefined
+  return (model) => new OpenRouterProvider({ apiKey: key, model, maxOutputTokens: env.OPENROUTER_MAX_TOKENS })
+}
+
+/** O que o heartbeat publica sobre a IA (sem chaves). */
+export function aiSummary(env: WorkerEnv, provider: LLMProvider | null): { ai: boolean; provider: string | null; model: string | null } {
+  return { ai: provider !== null, provider: provider ? selectedProvider(env) : null, model: provider?.model ?? null }
+}

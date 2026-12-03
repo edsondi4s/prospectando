@@ -7,7 +7,8 @@ import { Button } from "@leadstudio/ui/button"
 import { cn } from "@leadstudio/ui/cn"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@leadstudio/ui/dialog"
 import { Field } from "@leadstudio/ui/field"
-import { Textarea } from "@leadstudio/ui/input"
+import { Input, Textarea } from "@leadstudio/ui/input"
+import { NativeSelect } from "@leadstudio/ui/select"
 import { Spinner } from "@leadstudio/ui/spinner"
 import { toast } from "@leadstudio/ui/toaster"
 import { BookOpenText, Check, Circle, ExternalLink, LayoutTemplate, RotateCcw, Sparkles, X } from "lucide-react"
@@ -30,6 +31,111 @@ interface Props {
   leadDeleted: boolean
   /** Diretrizes de IA ativas na organização. */
   activeGuidelines: number
+  /** Por que a IA está indisponível e como resolver (só para quem pode gerar). */
+  generatorProblem?: string | null
+  /** Modelos do OpenRouter para escolher (null = provedor sem escolha de modelo). */
+  modelChoice?: ModelChoice | null
+}
+
+export interface ModelChoice {
+  /** Modelo padrão do worker (OPENROUTER_MODEL). */
+  defaultModel: string | null
+  models: { id: string; name: string; free: boolean; inputPerMillion: number; outputPerMillion: number }[]
+  recommended: { id: string; why: string }[]
+}
+
+const CUSTOM = "__custom"
+const MODEL_ID = /^[a-z0-9][a-z0-9._-]{0,40}\/[a-z0-9][a-z0-9._:-]{0,80}$/i
+const usd = (n: number) => (n === 0 ? "grátis" : `US$ ${n < 1 ? n.toFixed(2) : n.toFixed(n < 10 ? 2 : 0)}`)
+
+function storedModel(orgId: string): string {
+  try {
+    return window.localStorage.getItem(`leadstudio:model:${orgId}`) ?? ""
+  } catch {
+    return ""
+  }
+}
+
+function rememberModel(orgId: string, model: string) {
+  try {
+    if (model) window.localStorage.setItem(`leadstudio:model:${orgId}`, model)
+    else window.localStorage.removeItem(`leadstudio:model:${orgId}`)
+  } catch {
+    // Preferência só de conveniência; sem armazenamento, volta ao padrão.
+  }
+}
+
+/** Seleção do modelo do OpenRouter: recomendados, gratuitos, pagos ou id digitado. */
+function ModelPicker({ choice, value, onChange, error }: { choice: ModelChoice; value: string; onChange: (v: string) => void; error?: string | undefined }) {
+  const known = new Map(choice.models.map((m) => [m.id, m]))
+  const listed = value === "" || known.has(value)
+  const [custom, setCustom] = React.useState(!listed)
+  const recommended = choice.recommended.filter((r) => known.has(r.id))
+  const recIds = new Set(recommended.map((r) => r.id))
+  const free = choice.models.filter((m) => m.free && !recIds.has(m.id))
+  const paid = choice.models.filter((m) => !m.free && !recIds.has(m.id))
+  const selected = known.get(value)
+  const why = recommended.find((r) => r.id === value)?.why
+  const label = (m: ModelChoice["models"][number]) =>
+    m.free ? `${m.name} — grátis` : `${m.name} — ${usd(m.inputPerMillion)} / ${usd(m.outputPerMillion)} por 1M tokens`
+
+  return (
+    <Field
+      id="generation-model"
+      label="Modelo de IA (OpenRouter)"
+      description={
+        choice.models.length === 0
+          ? "Não foi possível carregar a lista do OpenRouter agora. Digite o id do modelo (ex.: google/gemini-2.5-flash) ou deixe vazio para usar o padrão."
+          : why ?? (selected ? `${selected.id}` : `Padrão do worker: ${choice.defaultModel ?? "openrouter/free"}.`)
+      }
+      error={error}
+    >
+      {(field) =>
+        choice.models.length === 0 || custom ? (
+          <div className="grid gap-2">
+            <Input {...field} value={value} placeholder={choice.defaultModel ?? "openrouter/free"} maxLength={120} onChange={(e) => onChange(e.target.value.trim())} />
+            {choice.models.length > 0 ? (
+              <button type="button" className="w-fit text-xs font-medium text-primary-text underline-offset-4 hover:underline" onClick={() => { setCustom(false); onChange("") }}>
+                Escolher da lista
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <NativeSelect
+            {...field}
+            value={value}
+            onChange={(e) => {
+              if (e.target.value === CUSTOM) {
+                setCustom(true)
+                onChange("")
+              } else onChange(e.target.value)
+            }}
+          >
+            <option value="">Padrão do worker ({choice.defaultModel ?? "openrouter/free"})</option>
+            {recommended.length > 0 ? (
+              <optgroup label="Recomendados para sites">
+                {recommended.map((r) => {
+                  const m = known.get(r.id)
+                  return m ? <option key={m.id} value={m.id}>{label(m)}</option> : null
+                })}
+              </optgroup>
+            ) : null}
+            {free.length > 0 ? (
+              <optgroup label="Gratuitos">
+                {free.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}
+              </optgroup>
+            ) : null}
+            {paid.length > 0 ? (
+              <optgroup label="Pagos">
+                {paid.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}
+              </optgroup>
+            ) : null}
+            <option value={CUSTOM}>Outro (digitar o id)…</option>
+          </NativeSelect>
+        )
+      }
+    </Field>
+  )
 }
 
 /** Acompanha o job em tempo real (Supabase Realtime, sujeito a RLS) com polling de reserva. */
@@ -119,6 +225,7 @@ function RequestDialog({
   leadId,
   disabled,
   label,
+  modelChoice,
 }: {
   orgId: string
   slug: string
@@ -126,9 +233,12 @@ function RequestDialog({
   leadId: string
   disabled: boolean
   label: string
+  modelChoice?: ModelChoice | null | undefined
 }) {
   const [open, setOpen] = React.useState(false)
   const [instructions, setInstructions] = React.useState("")
+  const [model, setModel] = React.useState("")
+  const [modelError, setModelError] = React.useState<string | undefined>()
   const [error, setError] = React.useState<string | undefined>()
   const [key, setKey] = React.useState("")
   const [pending, startTransition] = React.useTransition()
@@ -139,17 +249,26 @@ function RequestDialog({
     if (next) {
       setKey(crypto.randomUUID())
       setError(undefined)
+      setModelError(undefined)
+      if (modelChoice) setModel(storedModel(orgId))
     }
   }
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
+    const chosen = modelChoice ? model.trim() : ""
+    if (chosen && !MODEL_ID.test(chosen)) {
+      setModelError("Use o id do modelo como aparece no OpenRouter, ex.: google/gemini-2.5-flash.")
+      return
+    }
     startTransition(async () => {
-      const result = await requestGenerationAction({ orgId, leadId, instructions: instructions.trim() || undefined, idempotencyKey: key })
+      const result = await requestGenerationAction({ orgId, leadId, instructions: instructions.trim() || undefined, model: chosen || undefined, idempotencyKey: key })
       if (!result.ok) {
-        setError(result.fieldErrors?.instructions ?? result.error)
+        if (result.fieldErrors?.model) setModelError(result.fieldErrors.model)
+        else setError(result.fieldErrors?.instructions ?? result.error)
         return
       }
+      if (modelChoice) rememberModel(orgId, chosen)
       toast.success(result.message ?? "Geração iniciada.")
       setOpen(false)
       setInstructions("")
@@ -170,7 +289,7 @@ function RequestDialog({
             <DialogTitle>Gerar protótipo de site</DialogTitle>
             <DialogDescription>
               A IA analisa os dados do lead e monta um site com textos e identidade visual. Fatos como contato e avaliação vêm só dos dados reais do
-              lead; imagens entram como espaços reservados.
+              lead. Fotos e vídeos vêm de banco licenciado quando configurado.
             </DialogDescription>
           </DialogHeader>
           <Field id="generation-instructions" label="Orientações (opcional)" description="Ex.: destacar encomendas para eventos; tom mais sofisticado." error={error}>
@@ -178,6 +297,7 @@ function RequestDialog({
               <Textarea {...field} maxLength={1000} rows={4} value={instructions} onChange={(e) => setInstructions(e.target.value)} />
             )}
           </Field>
+          {modelChoice ? <ModelPicker choice={modelChoice} value={model} onChange={(v) => { setModel(v); setModelError(undefined) }} error={modelError} /> : null}
           <p className="flex items-start gap-2 text-xs text-muted-foreground">
             <BookOpenText aria-hidden className="mt-px size-3.5 shrink-0" />
             <span>
@@ -200,7 +320,7 @@ function RequestDialog({
   )
 }
 
-export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canRequest, generatorAvailable, budget, leadDeleted, activeGuidelines }: Props) {
+export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canRequest, generatorAvailable, budget, leadDeleted, activeGuidelines, generatorProblem, modelChoice }: Props) {
   const job = useLiveJob(initialJob)
   const [pending, startTransition] = React.useTransition()
   const router = useRouter()
@@ -223,6 +343,7 @@ export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canReque
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={STATUS_TONES[job.status]}>{STATUS_LABELS[job.status]}</Badge>
               {job.engine === "template" ? <Badge tone="neutral">Modelo pronto</Badge> : null}
+              {job.engine === "ai" && job.model ? <span className="text-xs text-muted-foreground">Modelo: {job.model}</span> : null}
             </div>
             {job.costMicros > 0 ? <span className="text-xs text-muted-foreground tabular-nums">Custo IA: {formatUsd(job.costMicros)}</span> : null}
           </div>
@@ -262,13 +383,18 @@ export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canReque
           <div className="flex flex-wrap gap-2">
             {generatorAvailable && !overBudget ? (
               <>
-                <RequestDialog orgId={orgId} slug={slug} activeGuidelines={activeGuidelines} leadId={leadId} disabled={false} label={job?.status === "succeeded" ? "Gerar novamente com IA" : "Gerar site com IA"} />
+                <RequestDialog orgId={orgId} slug={slug} activeGuidelines={activeGuidelines} leadId={leadId} disabled={false} modelChoice={modelChoice} label={job?.status === "succeeded" ? "Gerar novamente com IA" : "Gerar site com IA"} />
                 <StarterButton orgId={orgId} slug={slug} leadId={leadId} primary={false} />
               </>
             ) : (
               <StarterButton orgId={orgId} slug={slug} leadId={leadId} primary />
             )}
           </div>
+          {!generatorAvailable && generatorProblem ? (
+            <Alert tone="warning">
+              <span className="font-medium">Geração com IA indisponível.</span> {generatorProblem}
+            </Alert>
+          ) : null}
           <p className="text-xs text-muted-foreground">
             {!generatorAvailable
               ? "O modelo pronto usa os dados do lead e um layout do segmento, sem IA e sem custo. A geração com IA aparece quando o worker estiver configurado."

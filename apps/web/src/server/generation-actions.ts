@@ -2,6 +2,7 @@
 
 import { dbErrorMessage, toDbErrorCode } from "@leadstudio/db"
 import { PexelsClient, resolveMedia } from "@leadstudio/ai/media"
+import { OPENROUTER_MODEL_ID } from "@leadstudio/ai/steps"
 import { auditSiteDocument, buildStarterSite, parseSiteDocument, starterMediaRequest, type MediaLibrary } from "@leadstudio/site-schema"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
@@ -11,6 +12,7 @@ import { enqueue, generatorAvailable, getGeneratorStatus } from "@/lib/generatio
 import { logger } from "@/lib/logger"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { serverEnv } from "@/lib/env"
+import { getModelCatalog } from "@/lib/openrouter-models"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
 
@@ -23,6 +25,8 @@ const requestSchema = z.object({
   orgId: uuidSchema,
   leadId: uuidSchema,
   instructions: z.string().trim().max(1000, "Use no máximo 1000 caracteres.").optional(),
+  /** Modelo do OpenRouter para este pedido (vazio = padrão do worker). */
+  model: z.string().trim().regex(OPENROUTER_MODEL_ID, "Id de modelo inválido (ex.: google/gemini-2.5-flash).").optional(),
   /** Gerada no cliente por abertura do formulário: clique duplo não cria dois jobs. */
   idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,80}$/),
 })
@@ -30,18 +34,28 @@ const requestSchema = z.object({
 export async function requestGenerationAction(input: unknown): Promise<ActionResult<{ jobId: string; created: boolean }>> {
   const parsed = parseInput(requestSchema, input)
   if (!parsed.ok) return parsed.result
-  const { orgId, leadId, instructions, idempotencyKey } = parsed.data
+  const { orgId, leadId, instructions, model, idempotencyKey } = parsed.data
 
   const ctx = await authorizeOrgAction(orgId, "generation.request")
   if (!ctx) return FORBIDDEN
   if (!(await checkRateLimit("generation", ctx.user.id))) return RATE_LIMITED
-  if (!generatorAvailable(await getGeneratorStatus())) return UNAVAILABLE
+  const status = await getGeneratorStatus()
+  if (!generatorAvailable(status)) return UNAVAILABLE
+
+  // A escolha de modelo só vale com o OpenRouter; confere o id no catálogo quando ele está disponível.
+  const chosen = model && status.online && status.provider === "openrouter" ? model : undefined
+  if (chosen && chosen !== "openrouter/free") {
+    const catalog = await getModelCatalog()
+    if (catalog && !catalog.models.some((m) => m.id === chosen)) {
+      return failure("Modelo não encontrado no OpenRouter.", { code: "validation_failed", fieldErrors: { model: "Este modelo não existe no OpenRouter ou não aceita resposta estruturada." } })
+    }
+  }
 
   const supabase = await createClient()
   const { data, error } = await supabase.rpc("request_site_generation", {
     p_org: orgId,
     p_lead: leadId,
-    p_input: instructions ? { instructions } : {},
+    p_input: { ...(instructions ? { instructions } : {}), ...(chosen ? { model: chosen } : {}) },
     p_idempotency_key: idempotencyKey,
   })
   const row = data?.[0]

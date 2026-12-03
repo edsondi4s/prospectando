@@ -1,8 +1,8 @@
-import { LLMError, type LLMProvider, type StructuredResponse } from "@leadstudio/ai"
+import { GenerationError, LLMError, type LLMProvider, type StructuredResponse } from "@leadstudio/ai"
 import { pino } from "pino"
 import { describe, expect, it } from "vitest"
 import { readWorkerEnv } from "./env"
-import { processGeneration, RetryLaterError } from "./processor"
+import { failureMessage, modelOf, processGeneration, RetryLaterError } from "./processor"
 import type { GenerationContextRow, WorkerRpc } from "./rpc"
 
 const JOB = "6f1c1a4e-2b7d-4c1e-9a55-0d6c8f1b2a33"
@@ -65,6 +65,34 @@ describe("processGeneration", () => {
     const provider = failingProvider(new LLMError("overloaded", "529", true))
     expect(await processGeneration({ ...base, rpc, provider, isLastAttempt: true })).toBe("failed")
     expect(log).toEqual(["fail:llm_unavailable"])
+  })
+
+  it("modelo escolhido no pedido usa o provedor desse modelo; falha mostra o detalhe", async () => {
+    const messages: string[] = []
+    const { rpc } = fakeRpc({
+      context: () => Promise.resolve({ ...CONTEXT, job: { ...CONTEXT.job, input: { model: "google/gemini-2.5-flash" } } }),
+      fail: (_id, _code, message) => (messages.push(message), Promise.resolve()),
+    })
+    const chosen: string[] = []
+    const providerFor = (model: string) => {
+      chosen.push(model)
+      return failingProvider(new LLMError("invalid_request", "Requisição rejeitada pelo OpenRouter: model not found", false))
+    }
+    const result = await processGeneration({ ...base, rpc, provider: failingProvider(new Error("padrão não deveria rodar")), providerFor, isLastAttempt: false })
+    expect(result).toBe("failed")
+    expect(chosen).toEqual(["google/gemini-2.5-flash"])
+    expect(messages[0]).toContain("model not found")
+  })
+
+  it("modelOf aceita só ids válidos; mensagem de formato sugere trocar de modelo", () => {
+    expect(modelOf({ model: "openrouter/free" })).toBe("openrouter/free")
+    expect(modelOf({ model: "x; drop" })).toBeUndefined()
+    expect(modelOf(null)).toBeUndefined()
+    const msg = failureMessage("llm_invalid_output", new GenerationError("llm_invalid_output", "A etapa copywriting não produziu saída válida após 3 tentativas."))
+    expect(msg).toContain("tente outro modelo")
+    expect(msg).toContain("copywriting")
+    expect(msg.length).toBeLessThanOrEqual(500)
+    expect(failureMessage("budget_exceeded", new GenerationError("budget_exceeded", "x"))).toBe("O orçamento mensal de IA da organização foi atingido.")
   })
 
   it("lead removido falha sem chamar o LLM", async () => {
