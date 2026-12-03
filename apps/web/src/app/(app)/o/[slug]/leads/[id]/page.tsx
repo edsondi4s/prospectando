@@ -76,6 +76,8 @@ function activityText(type: string, payload: unknown): string {
       return "concluiu a geração do site"
     case "generation_failed":
       return "teve a geração do site interrompida por erro"
+    case "prototype_viewed":
+      return "registrou: o cliente abriu o protótipo pelo link compartilhado"
     default:
       return type
   }

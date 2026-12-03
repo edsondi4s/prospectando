@@ -435,6 +435,22 @@ export interface Database {
         Update: never
         Relationships: [Rel<"prototypes_organization_id_lead_id_fkey", "lead_id", "leads">]
       }
+      prototype_share_links: {
+        Row: {
+          id: string
+          organization_id: string
+          prototype_id: string
+          expires_at: string | null
+          revoked_at: string | null
+          view_count: number
+          last_viewed_at: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [Rel<"prototype_share_links_organization_id_prototype_id_fkey", "prototype_id", "prototypes">]
+      }
       prototype_pages: {
         Row: {
           id: string
@@ -578,6 +594,12 @@ export interface Database {
       }
       cancel_generation: { Args: { p_job: string }; Returns: undefined }
       retry_generation: { Args: { p_job: string }; Returns: { job_id: string; status: GenerationStatusEnum }[] }
+      create_prototype_share_link: {
+        Args: { p_prototype: string; p_days: number | null }
+        Returns: { link_id: string; token: string; expires_at: string | null }[]
+      }
+      revoke_prototype_share_link: { Args: { p_link: string }; Returns: undefined }
+      get_shared_prototype: { Args: { p_token: string }; Returns: Json }
       create_template_prototype: {
         Args: { p_org: string; p_lead: string; p_document: Json; p_audit: Json; p_idempotency_key: string }
         Returns: { job_id: string; prototype_id: string; created: boolean }[]

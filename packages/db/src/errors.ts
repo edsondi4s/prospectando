@@ -27,6 +27,7 @@ export const DB_ERROR_MESSAGES = {
   generation_active: "Já existe uma geração em andamento para este lead.",
   generation_not_active: "Esta geração não está mais em andamento.",
   generation_not_retryable: "Só é possível tentar novamente gerações que falharam ou foram canceladas.",
+  share_link_limit: "Este protótipo já tem 20 links ativos. Revogue algum antes de criar outro.",
   unknown: "Não foi possível concluir a operação. Tente novamente.",
 } as const
 

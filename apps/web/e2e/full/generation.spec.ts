@@ -12,7 +12,7 @@ test.describe.configure({ mode: "serial" })
 const run = `${Date.now().toString(36)}g`
 const slug = `gen-${run}`
 
-test("sem worker, a IA não é oferecida e o site por modelo pronto é criado", async ({ page }) => {
+test("sem worker, a IA não é oferecida e o site por modelo pronto é criado", async ({ page, browser }) => {
   await signUpAndConfirm(page, "Gil Gerador", `gil-${run}@e2e.test`)
   await page.getByLabel("Nome da organização").fill(`Gen ${run}`)
   await page.getByLabel("Identificador").fill(slug)
@@ -46,6 +46,32 @@ test("sem worker, a IA não é oferecida e o site por modelo pronto é criado", 
   await expect(page).toHaveURL(new RegExp(`/o/${slug}/prototypes/[0-9a-f-]{36}$`), { timeout: 20_000 })
   await expect(page.getByText(/Criada a partir de modelo pronto/)).toBeVisible()
   await expect(page.getByText("Seu carro em boas mãos").or(page.getByText("Diagnóstico claro e serviço bem feito")).first()).toBeVisible()
+
+  // Link público para o cliente: abre sem login, conta a visualização e pode ser revogado.
+  const prototypeUrl = page.url()
+  await page.getByLabel("Validade").selectOption("7")
+  await page.getByRole("button", { name: "Criar link" }).click()
+  const shareInput = page.getByLabel("Link criado")
+  await expect(shareInput).toHaveValue(/\/p\/[0-9a-f]{64}$/)
+  const shareUrl = await shareInput.inputValue()
+
+  const visitor = await browser.newContext()
+  const client = await visitor.newPage()
+  await client.goto(shareUrl)
+  await expect(client.getByRole("heading", { level: 1 })).toBeVisible()
+  await expect(client.getByText("Prévia do protótipo, ainda não publicada")).toBeVisible()
+  await expect(client.getByRole("link", { name: /Ver contato|Pedir orçamento/ }).first()).toHaveAttribute("href", /#contato$/)
+  await expect(client.getByRole("link", { name: "Entrar" })).toHaveCount(0)
+  const shared = await new AxeBuilder({ page: client }).withTags(["wcag2a", "wcag2aa"]).analyze()
+  expect(shared.violations).toEqual([])
+
+  await page.goto(prototypeUrl)
+  await expect(page.getByText("Aberto 1 vez", { exact: false })).toBeVisible()
+  await page.getByRole("button", { name: "Revogar" }).click()
+  await expect(page.getByText("Revogado", { exact: true })).toBeVisible()
+  await client.reload()
+  await expect(client.getByRole("heading", { name: "Protótipo indisponível" })).toBeVisible()
+  await visitor.close()
 
   await page.goto(leadUrl)
   const after = page.getByRole("complementary", { name: "Resumo do lead" })

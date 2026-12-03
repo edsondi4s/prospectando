@@ -204,3 +204,21 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
   - depois de uma busca sem empresas, com sugestões de outro nicho ou de uma região maior.
 - Durante a busca aparece "Buscando empresas…".
 - Verificado no navegador, em tela larga e no celular, sem rolagem horizontal. O e2e confere o estado vazio.
+
+## Link do protótipo para o cliente (2026-12-03)
+- Na página do protótipo, o cartão **Compartilhar com o cliente** cria um link público (`/p/<token>`), somente leitura e sem login. Validade de 7 dias, 30 dias (padrão) ou sem prazo.
+- O link completo aparece uma vez, com botões de copiar e abrir. Depois, a lista mostra cada link com situação (ativo, expirado ou revogado), validade, quantas vezes foi aberto e quando. Cada link pode ser revogado.
+- A primeira abertura vira atividade no lead ("o cliente abriu o protótipo").
+- Página pública:
+  - links que funcionam (WhatsApp, telefone, e-mail e seções);
+  - ícones de verdade e títulos com a hierarquia correta;
+  - selo discreto "Prévia do protótipo, ainda não publicada";
+  - fora do Google, sem Referer e com limite de acessos por IP.
+- Banco: tabela `prototype_share_links` (só o hash do token) e as RPCs `create_prototype_share_link`, `revoke_prototype_share_link` e `get_shared_prototype` (anon).
+- Verificado:
+  - pgTAP: 178 testes, 16 novos (anon, revogação, isolamento, contagem e atividade);
+  - typecheck e lint;
+  - modo público conferido no navegador, em tela larga e no celular, sem rolagem horizontal;
+  - migration aplicada no leadstudio-dev.
+- O e2e completo (criar link, abrir sem login, revogar) roda no CI.
+- Limitação: as fontes do tema ainda não são carregadas. O texto usa a fonte padrão até a etapa de publicação.

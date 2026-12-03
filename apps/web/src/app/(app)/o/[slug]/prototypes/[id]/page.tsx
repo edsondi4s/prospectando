@@ -1,4 +1,5 @@
 import { nodeTreeSchema, themeSchema, type SiteNode } from "@leadstudio/site-schema"
+import { can } from "@leadstudio/security"
 import { Alert } from "@leadstudio/ui/alert"
 import { Badge } from "@leadstudio/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@leadstudio/ui/card"
@@ -8,6 +9,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { z } from "zod"
 import { formatUsd } from "@/components/generation/job-view"
+import { ShareCard } from "@/components/prototypes/share-card"
 import { fontLabel, SitePreview } from "@/components/prototypes/site-preview"
 import { requireOrg } from "@/lib/auth"
 import { createClient } from "@/lib/supabase/server"
@@ -23,6 +25,11 @@ const REASONS: Record<string, string> = {
   autosave: "Salvamento automático",
   publish: "Publicação",
   restore: "Restauração",
+}
+
+/** Data já passou (fora do corpo do componente: leitura do relógio no servidor). */
+function isPast(iso: string | null): boolean {
+  return iso !== null && new Date(iso).getTime() <= Date.now()
 }
 
 const seoSchema = z.object({ title: z.string(), description: z.string() }).partial()
@@ -55,10 +62,17 @@ export default async function PrototypePage({
     .maybeSingle()
   if (!proto) notFound()
 
-  const [pages, versions, job] = await Promise.all([
+  const [pages, versions, job, shareLinks] = await Promise.all([
     supabase.from("prototype_pages").select("id, path, title, position, content, seo").eq("prototype_id", id).order("position"),
     supabase.from("prototype_versions").select("id, number, reason, created_at").eq("prototype_id", id).order("number", { ascending: false }),
     supabase.from("generation_jobs").select("cost_micros, steps, finished_at").eq("prototype_id", id).maybeSingle(),
+    supabase
+      .from("prototype_share_links")
+      .select("id, created_at, expires_at, revoked_at, view_count, last_viewed_at")
+      .eq("organization_id", ctx.org.id)
+      .eq("prototype_id", id)
+      .order("created_at", { ascending: false })
+      .limit(20),
   ])
 
   const theme = themeSchema.safeParse(proto.theme)
@@ -123,6 +137,21 @@ export default async function PrototypePage({
         </div>
 
         <aside className="grid content-start gap-6" aria-label="Detalhes do protótipo">
+          <ShareCard
+            orgId={ctx.org.id}
+            prototypeId={id}
+            canShare={can(ctx.role, "generation.request")}
+            links={(shareLinks.data ?? []).map((l) => ({
+              id: l.id,
+              createdAt: l.created_at,
+              expiresAt: l.expires_at,
+              expired: isPast(l.expires_at),
+              revokedAt: l.revoked_at,
+              viewCount: l.view_count,
+              lastViewedAt: l.last_viewed_at,
+            }))}
+          />
+
           {seo?.success ? (
             <Card>
               <CardHeader>

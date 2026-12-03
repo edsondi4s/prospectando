@@ -50,6 +50,12 @@ Implementação: `packages/security/permissions.ts` (fonte única) usada pelo se
 - **CSP**: na rota de prospecção libera apenas `img-src https://tile.openstreetmap.org` (nenhum script ou conexão de terceiros).
 - **LGPD**: campo "Não contatar" no lead; exclusão lógica com restauração; procedência registrada em `lead_sources` (dados do Google antigos com expiração de 30 dias; dados do OSM, licença ODbL, sem expiração).
 
+## 2.2 Links de compartilhamento de protótipos
+- Token de 32 bytes aleatórios (`gen_random_bytes`), exibido só na criação. O banco guarda apenas o sha256, e a coluna `token_hash` não é legível pela API.
+- A leitura pública (`anon`) passa só pela RPC `get_shared_prototype`, que devolve nome, tema e páginas do protótipo e nada do lead nem da organização. Link inexistente, revogado, expirado ou de protótipo excluído retorna o mesmo resultado (null).
+- Revogação imediata. Validade de 1 a 365 dias ou sem prazo. No máximo 20 links ativos por protótipo. Criação e revogação ficam na auditoria.
+- A página `/p/<token>` tem rate limit por IP, `noindex` e `Referrer-Policy: no-referrer`, para o token não vazar em links externos. Os hrefs do documento são revalidados pelo schema antes de renderizar.
+
 ## 3. Controles específicos de IA
 1. A IA **nunca produz código executável**: saída estruturada validada pelo schema Zod de um catálogo fechado de componentes.
 2. Dados do lead entram no prompt como **dados delimitados**, nunca como instruções (mitigação de prompt injection via nomes/descrições de empresas).

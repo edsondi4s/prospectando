@@ -25,6 +25,7 @@ export const LIMITS = {
   prospecting: { limit: 30, windowMs: 10 * 60_000 },
   autocomplete: { limit: 120, windowMs: 60_000 },
   generation: { limit: 10, windowMs: 10 * 60_000 },
+  shareView: { limit: 120, windowMs: 60_000 },
 } as const
 
 export type LimitName = keyof typeof LIMITS
