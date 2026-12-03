@@ -206,6 +206,9 @@ async function testGeneration(env: WorkerEnv) {
           print(`  [${elapsed()}] ${call.step} (tentativa ${call.attempt}): ${call.output_tokens} tokens, US$ ${cost}${errors}`)
         },
         budgetOk: async () => true,
+        onStep: (step, phase) => {
+          if (phase === "start") print(`  [${elapsed()}] ${step}: aguardando o modelo…`)
+        },
         persist: async () => randomUUID(),
       },
     )
