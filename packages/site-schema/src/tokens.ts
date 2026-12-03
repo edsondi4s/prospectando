@@ -98,8 +98,11 @@ export type Breakpoint = (typeof BREAKPOINTS)[number]
  * antigos (sem `layout`) usam LAYOUT_DEFAULTS.
  */
 export const LAYOUT_OPTIONS = {
-  /** split: texto + imagem lado a lado; split-reverse: imagem primeiro; centered: texto centralizado com imagem larga abaixo; banner: faixa na cor principal, sem imagem. */
-  hero: ["split", "split-reverse", "centered", "banner"],
+  /**
+   * split: texto + imagem lado a lado; split-reverse: imagem primeiro; centered: texto centralizado com imagem larga abaixo;
+   * banner: faixa na cor principal, sem imagem; immersive: foto ou vídeo em tela cheia com o texto por cima (sem mídia, vira centered).
+   */
+  hero: ["split", "split-reverse", "centered", "banner", "immersive"],
   /** Seção "sobre": imagem à esquerda, à direita ou só texto em coluna estreita. */
   about: ["image-left", "image-right", "text-only"],
   /** Serviços e diferenciais: cards em grade, lista em duas colunas ou linhas com ícone. */

@@ -257,3 +257,28 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 - A página do protótipo mostra o layout escolhido no cartão Identidade visual.
 - Verificado: unitários (site-schema 23, IA 41), typecheck, lint e build; layouts conferidos no navegador com as fontes carregadas.
 - Protótipos já gerados ganham fontes, cantos e sombras, mas o layout novo só aparece em uma nova geração.
+
+## Sites premium: fotos e vídeos reais, hero imersivo e animações (2026-12-03)
+- Problema: mesmo com fontes e layouts variados, o protótipo tinha cara de genérico. Todas as imagens eram placeholders tracejados e nada se mexia.
+- Fotos e vídeos de banco licenciado, pela API oficial do **Pexels** (gratuita, uso comercial permitido, crédito ao autor). Basta `PEXELS_API_KEY`: no worker para a geração por IA e no web para o modelo pronto. Sem a chave, tudo continua funcionando com placeholders.
+  - Cada imagem é buscada pela descrição escrita pela IA (em português) e completada por palavras-chave em inglês da identidade visual. As fotos não se repetem no site.
+  - O documento só aceita URLs de `images.pexels.com` e `videos.pexels.com` (validado no schema). A CSP libera apenas esses dois hosts, para imagem e vídeo.
+  - Falha na busca (chave inválida, limite, rede) nunca derruba a geração. As imagens que faltarem ficam como placeholder.
+  - A chave fica só no servidor e no worker; o navegador recebe apenas as URLs públicas das fotos.
+- Novo layout de abertura **immersive**: foto ou vídeo em tela cheia, camada escura, título grande em branco e um leve zoom de entrada. O vídeo é MP4 HD sem som e em loop, e não carrega para quem prefere menos movimento ou economia de dados. Sem mídia disponível, a abertura vira centralizada.
+- Chamada final com foto de fundo e camada na cor da marca. Galeria em mosaico, com a primeira foto em destaque.
+- Movimento:
+  - blocos aparecem suavemente ao rolar, com atraso escalonado em cards, itens e perguntas;
+  - cards e botões sobem levemente ao passar o mouse, e as fotos dão um zoom sutil;
+  - no link público, o cabeçalho fica fixo com fundo desfocado.
+  - Tudo respeita `prefers-reduced-motion`, e sem JavaScript o conteúdo aparece direto.
+- Créditos: o nome do autor aparece sobre cada foto e no rodapé do hero; o site traz a linha "Fotos e vídeos: Pexels".
+- IA: identidade visual **v5** (ativa) inclui o hero imersivo e o campo `imagery` (palavras-chave e busca do vídeo, em inglês). O texto da v4 foi congelado com as opções antigas.
+- Modelo pronto: a segunda composição usa o hero imersivo quando houver fotos.
+- `pnpm worker:diagnose` confere a chave do Pexels e a geração de teste já busca as fotos.
+- Verificado:
+  - unitários: site-schema 28, IA 50, web 23, worker 12; o cliente do Pexels foi testado com fetch falso (só nos testes);
+  - typecheck e lint de todo o monorepo;
+  - visual conferido no navegador: hero imersivo, foto no "Sobre", chamada com foto de fundo, revelação ao rolar e crédito.
+  - O ambiente desta sessão bloqueia os domínios do Pexels. Por isso, no screenshot as fotos foram imagens locais servidas pelo Playwright, e a chamada real à API é conferida com `pnpm worker:diagnose` na sua máquina.
+- Protótipos já gerados não mudam: as fotos e o hero imersivo aparecem nas próximas gerações.

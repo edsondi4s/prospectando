@@ -205,6 +205,14 @@ export const visualIdentityOutput = z
     shadows: z.enum(["none", "soft", "strong"]),
     /** Opcional para aceitar saídas da v1–v3; a v4 exige (check). */
     layout: layoutSchema.optional(),
+    /** Busca de fotos e vídeo no banco licenciado (inglês). Opcional para saídas da v1–v4; a v5 exige. */
+    imagery: z
+      .object({
+        keywords: z.array(s(40)).min(2).max(6),
+        videoQuery: s(60),
+      })
+      .strict()
+      .optional(),
     rationale: s(300),
   })
   .strict()

@@ -3,7 +3,8 @@
  *
  * Verifica, sem alterar dados: variáveis de ambiente, Redis (fila), Supabase
  * (chave secreta e RPCs do worker) e o provedor de IA escolhido (Anthropic ou
- * OpenRouter: chave e modelo). Nunca imprime valores de chaves.
+ * OpenRouter: chave e modelo) e a chave opcional do Pexels (fotos e vídeos).
+ * Nunca imprime valores de chaves.
  *
  * Com `pnpm worker:diagnose --gerar-teste`, executa o pipeline completo com um lead de exemplo,
  * SEM gravar no banco, e salva o SiteDocument em `generation-test.json`.
@@ -14,10 +15,12 @@ import { writeFileSync } from "node:fs"
 import { randomUUID } from "node:crypto"
 import Anthropic from "@anthropic-ai/sdk"
 import { runGeneration, type AiCallRecord } from "@leadstudio/ai"
+import { MediaError, PexelsClient } from "@leadstudio/ai/media"
 import { OPENROUTER_BASE_URL } from "@leadstudio/ai/openrouter"
 import { Redis } from "ioredis"
 import { createAiProvider, selectedProvider } from "./ai-provider"
 import { readWorkerEnv, type WorkerEnv } from "./env"
+import { createMediaResolver } from "./media"
 import { createWorkerRpc } from "./rpc"
 
 /** CLI: saída direta no terminal (o logger estruturado é para o processo do worker). */
@@ -160,6 +163,25 @@ async function checkAi(env: WorkerEnv): Promise<boolean> {
   return false
 }
 
+async function checkPexels(env: WorkerEnv) {
+  if (!env.PEXELS_API_KEY) {
+    report(
+      "warn",
+      "PEXELS_API_KEY ausente: os sites saem com placeholders no lugar das fotos",
+      "Para fotos e vídeos reais (gratuito): crie uma conta em pexels.com, gere a chave em pexels.com/api e preencha PEXELS_API_KEY em apps/worker/.env.local.",
+    )
+    return
+  }
+  try {
+    await new PexelsClient({ apiKey: env.PEXELS_API_KEY }).check(AbortSignal.timeout(15_000))
+    report("ok", "Pexels: chave válida (fotos e vídeos de banco licenciado)")
+  } catch (error) {
+    const auth = error instanceof MediaError && error.code === "auth"
+    report("warn", auth ? "Pexels recusou a chave" : "Pexels inacessível", `${message(error)}
+Sem fotos, os sites saem com placeholders.`)
+  }
+}
+
 async function testGeneration(env: WorkerEnv) {
   print("\nGeração de teste (sem gravar no banco)…")
   const provider = createAiProvider(env)
@@ -210,6 +232,7 @@ async function testGeneration(env: WorkerEnv) {
           if (phase === "start") print(`  [${elapsed()}] ${step}: aguardando o modelo…`)
         },
         persist: async () => randomUUID(),
+        media: createMediaResolver(env, (m, err) => print(`  ! ${m} ${message(err)}`)),
       },
     )
     const file = "generation-test.json"
@@ -238,6 +261,7 @@ async function main() {
   await checkRedis(env)
   await checkSupabase(env)
   const aiOk = await checkAi(env)
+  await checkPexels(env)
   if (process.argv.includes("--gerar-teste")) {
     if (aiOk) await testGeneration(env)
     else report("fail", "Geração de teste não executada: corrija o provedor de IA primeiro")

@@ -2,3 +2,24 @@
 @import "@leadstudio/ui/styles.css";
 
 @source "../../../../packages/ui/src";
+
+/* Sites gerados: revelação ao rolar (ativada por SiteMotion) e vídeo de fundo. */
+.site-motion [data-anim] {
+  opacity: 0;
+  transition:
+    opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--anim-delay, 0ms),
+    transform 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--anim-delay, 0ms);
+  will-change: opacity, transform;
+}
+.site-motion [data-anim="slide-up"] { transform: translateY(28px); }
+.site-motion [data-anim="slide-left"] { transform: translateX(28px); }
+.site-motion [data-anim="scale"] { transform: scale(0.96); }
+.site-motion [data-anim].is-visible { opacity: 1; transform: none; }
+.site-backdrop-video { animation: site-fade-in 1.2s ease-out both; }
+.site-hero-media { animation: site-ken-burns 18s ease-out both; }
+@keyframes site-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes site-ken-burns { from { transform: scale(1.08); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .site-motion [data-anim] { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .site-backdrop-video, .site-hero-media { animation: none !important; }
+}

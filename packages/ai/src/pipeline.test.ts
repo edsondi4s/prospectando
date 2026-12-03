@@ -12,10 +12,12 @@ import {
   type LLMProvider,
   type LlmStep,
   type PipelineContext,
+  type PipelineDeps,
   type StepOutput,
   type StructuredRequest,
   type StructuredResponse,
 } from "./index"
+import type { MediaRequest } from "./media"
 import { dataBlock } from "./prompts/shared"
 import { AnthropicProvider } from "./providers/anthropic"
 
@@ -137,6 +139,7 @@ const FIXTURES: { [S in LlmStep]: StepOutput<S> } = {
     spacing: "normal",
     shadows: "soft",
     layout: { hero: "centered", about: "image-right", features: "list", cards: "elevated", header: "brand", headings: "normal", rhythm: "contrast" },
+    imagery: { keywords: ["sourdough bread", "bakery counter"], videoQuery: "baker kneading dough" },
     rationale: "Tons quentes de forno com boa leitura.",
   },
 }
@@ -187,7 +190,7 @@ const LEAD = {
   ratings_count: 120,
 }
 
-function harness(provider: LLMProvider, opts: { status?: (step: GenerationStep) => string; budget?: boolean; steps?: PipelineContext["steps"]; lead?: unknown; guidelines?: unknown } = {}) {
+function harness(provider: LLMProvider, opts: { status?: (step: GenerationStep) => string; budget?: boolean; steps?: PipelineContext["steps"]; lead?: unknown; guidelines?: unknown; media?: PipelineDeps["media"] } = {}) {
   const calls: AiCallRecord[] = []
   const checkpoints: { step: GenerationStep; output: unknown }[] = []
   const persisted: SiteDocument[] = []
@@ -217,6 +220,7 @@ function harness(provider: LLMProvider, opts: { status?: (step: GenerationStep) 
         return Promise.resolve("proto-1")
       },
       newId: () => `node-${String(++i).padStart(5, "0")}`,
+      media: opts.media,
     })
   return { run, calls, checkpoints, persisted }
 }
@@ -305,6 +309,55 @@ describe("pipeline de geração", () => {
     const repaired = provider.requests.filter((r) => r.step === "visual_identity")
     expect(repaired).toHaveLength(2)
     expect(repaired[1]?.request.repair?.issues.join(" ")).toContain("layout")
+  })
+
+  it("identidade visual sem imagery é reparada; v5 está ativa", async () => {
+    const { imagery: _omit, ...withoutImagery } = FIXTURES.visual_identity
+    const provider = new FakeProvider((step, call) => (step === "visual_identity" && call === 1 ? { text: JSON.stringify(withoutImagery) } : undefined))
+    await harness(provider).run()
+    const reqs = provider.requests.filter((r) => r.step === "visual_identity")
+    expect(reqs).toHaveLength(2)
+    expect(reqs[1]?.request.repair?.issues.join(" ")).toContain("imagery")
+    expect(reqs[0]?.request.system).toContain("immersive")
+    expect(ACTIVE_PROMPTS.visual_identity.version).toBe(5)
+  })
+
+  it("fotos do banco licenciado substituem placeholders; vídeo só no hero imersivo", async () => {
+    const requests: MediaRequest[] = []
+    const photo = {
+      kind: "stock" as const,
+      provider: "pexels" as const,
+      url: "https://images.pexels.com/photos/1/pexels-photo-1.jpeg",
+      width: 1600,
+      height: 1067,
+      credit: { name: "Ana", url: "https://www.pexels.com/@ana" },
+    }
+    const h = harness(new FakeProvider(), {
+      media: (req) => {
+        requests.push(req)
+        return Promise.resolve({ images: Object.fromEntries(req.descriptions.map((d) => [d, photo])) })
+      },
+    })
+    const result = await h.run()
+    expect(requests[0]?.keywords).toEqual(["sourdough bread", "bakery counter"])
+    expect(requests[0]?.videoQuery).toBeUndefined()
+    expect(requests[0]?.descriptions.length).toBeGreaterThan(0)
+    const kinds: string[] = []
+    const visit = (n: { type: string; props: unknown; children?: unknown[] }) => {
+      if (n.type === "image") kinds.push((n.props as { source: { kind: string } }).source.kind)
+      for (const c of n.children ?? []) visit(c as typeof n)
+    }
+    result.document.pages.forEach((p) => visit(p.root))
+    expect(kinds.length).toBeGreaterThan(0)
+    expect(kinds.every((k) => k === "stock")).toBe(true)
+    expect(h.checkpoints.find((c) => c.step === "composition")?.output).toMatchObject({ media: { video: false } })
+  })
+
+  it("falha na busca de mídia não derruba a geração", async () => {
+    const h = harness(new FakeProvider(), { media: () => Promise.reject(new Error("rede")) })
+    const result = await h.run()
+    expect(result.prototypeId).toBe("proto-1")
+    expect(h.checkpoints.find((c) => c.step === "composition")?.output).toMatchObject({ media: null })
   })
 
   it("sem diretrizes, o bloco informa que não há nenhuma", async () => {

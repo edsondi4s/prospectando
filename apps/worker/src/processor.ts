@@ -1,4 +1,4 @@
-import { GENERATION_ERROR_MESSAGES, GenerationError, runGeneration, type LLMProvider } from "@leadstudio/ai"
+import { GENERATION_ERROR_MESSAGES, GenerationError, runGeneration, type LLMProvider, type PipelineDeps } from "@leadstudio/ai"
 import { defaultIdFactory } from "@leadstudio/site-schema"
 import type { Logger } from "pino"
 import type { WorkerRpc } from "./rpc"
@@ -13,6 +13,8 @@ export interface ProcessOptions {
   /** null quando o provedor de LLM não está configurado. */
   provider: LLMProvider | null
   logger: Logger
+  /** Busca de fotos/vídeo de banco licenciado (opcional). */
+  media?: PipelineDeps["media"]
   staleAfterSeconds: number
   heartbeatMs?: number | undefined
 }
@@ -81,6 +83,7 @@ export async function processGeneration(opts: ProcessOptions): Promise<ProcessOu
         newId: defaultIdFactory(),
         signal: abort.signal,
         onStep: (step, phase) => log.debug({ step, phase }, "etapa"),
+        media: opts.media,
       },
     )
     log.info({ prototypeId: result.prototypeId, score: result.audit.score, ms: Date.now() - started }, "geração concluída")

@@ -1,6 +1,7 @@
-import type { AuditResult, SiteDocument } from "@leadstudio/site-schema"
+import type { AuditResult, MediaLibrary, SiteDocument } from "@leadstudio/site-schema"
+import type { MediaRequest } from "./media"
 import type { z } from "zod"
-import { composeDocument, validateDocument } from "./compose"
+import { composeDocument, mediaRequestFor, validateDocument } from "./compose"
 import { GenerationError } from "./errors"
 import { jobGuidelinesSchema } from "./guidelines"
 import { costMicros } from "./pricing"
@@ -48,6 +49,11 @@ export interface PipelineDeps {
   /** Tentativas de reparo por etapa quando a saída não valida (padrão 2). */
   maxRepairs?: number | undefined
   onStep?: ((step: GenerationStep, phase: "start" | "resume" | "done") => void) | undefined
+  /**
+   * Busca fotos/vídeo de banco licenciado para as imagens do site (opcional).
+   * Deve ser "melhor esforço": sem resultado, o site usa placeholders.
+   */
+  media?: ((request: MediaRequest, signal?: AbortSignal) => Promise<MediaLibrary>) | undefined
 }
 
 /** Contexto do job (worker_generation_context). */
@@ -205,14 +211,23 @@ export async function runGeneration(ctx: PipelineContext, deps: PipelineDeps): P
 
   // Composição e validação são determinísticas e baratas: sempre recalculadas.
   deps.onStep?.("composition", "start")
-  const candidate = composeDocument(state, deps.newId)
+  let media: MediaLibrary | undefined
+  if (deps.media) {
+    try {
+      media = await deps.media(mediaRequestFor(state), deps.signal)
+    } catch {
+      media = undefined
+    }
+  }
+  const candidate = composeDocument(state, deps.newId, media)
   let nodes = 0
   const count = (n: { children?: unknown[] | undefined }): void => {
     nodes++
     for (const c of n.children ?? []) count(c as { children?: unknown[] })
   }
   candidate.pages.forEach((p) => count(p.root))
-  assertRunning(await deps.checkpoint("composition", { pages: candidate.pages.length, nodes }))
+  const mediaSummary = media ? { images: Object.keys(media.images).length, video: Boolean(media.heroVideo) } : null
+  assertRunning(await deps.checkpoint("composition", { pages: candidate.pages.length, nodes, media: mediaSummary }))
   deps.onStep?.("composition", "done")
 
   deps.onStep?.("validation", "start")

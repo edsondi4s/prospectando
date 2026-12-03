@@ -8,7 +8,7 @@ import { positioningV2 } from "./positioning/v2"
 import { segmentV1 } from "./segment/v1"
 import { renderTemplate, type PromptDefinition } from "./shared"
 import { sitePlanV2 } from "./site_plan/v2"
-import { visualIdentityV4 } from "./visual_identity/v4"
+import { visualIdentityV5 } from "./visual_identity/v5"
 
 export { BASE_RULES, dataBlock, renderTemplate, type PromptDefinition } from "./shared"
 export { GUIDELINES_RULES, guidelinesBlock } from "./guidelines"
@@ -21,7 +21,7 @@ export const ACTIVE_PROMPTS: { [S in LlmStep]: PromptDefinition<S> } = {
   site_plan: sitePlanV2,
   page_structure: pageStructureV3,
   copywriting: copywritingV3,
-  visual_identity: visualIdentityV4,
+  visual_identity: visualIdentityV5,
 }
 
 const hashCache = new WeakMap<object, string>()

@@ -49,6 +49,7 @@ Implementação: `packages/security/permissions.ts` (fonte única) usada pelo se
 - **Importação**: o cliente não é fonte confiável — Zod no servidor, score e URLs recalculados, constraints no banco, limite de 60 itens, auditoria `leads.imported`.
 - **XSS**: notas e dados externos renderizados como texto pelo React; links externos com `rel="noopener noreferrer nofollow"`.
 - **CSP**: na rota de prospecção libera apenas `img-src https://tile.openstreetmap.org` (nenhum script ou conexão de terceiros).
+- **Mídia dos sites gerados**: fotos e vídeos só do banco licenciado Pexels, pela API oficial com `PEXELS_API_KEY` no servidor e no worker (nunca no navegador). O schema do documento aceita apenas URLs de `images.pexels.com` e `videos.pexels.com`, e links de crédito de `www.pexels.com`. A CSP libera só esses hosts em `img-src` e `media-src`; `connect-src` continua fechado.
 - **LGPD**: campo "Não contatar" no lead; exclusão lógica com restauração; procedência registrada em `lead_sources` (dados do Google antigos com expiração de 30 dias; dados do OSM, licença ODbL, sem expiração).
 
 ## 2.2 Links de compartilhamento de protótipos

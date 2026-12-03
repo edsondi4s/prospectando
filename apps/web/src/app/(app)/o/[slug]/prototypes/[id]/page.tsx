@@ -29,7 +29,7 @@ function guidelinesUsed(job: { engine: string; guidelines: unknown; steps: unkno
 }
 
 const LAYOUT_LABELS = {
-  hero: { split: "abertura com imagem ao lado", "split-reverse": "abertura com imagem à esquerda", centered: "abertura centralizada", banner: "abertura em faixa" },
+  hero: { split: "abertura com imagem ao lado", "split-reverse": "abertura com imagem à esquerda", centered: "abertura centralizada", banner: "abertura em faixa", immersive: "abertura imersiva com foto ou vídeo" },
   features: { cards: "serviços em cards", list: "serviços em lista", rows: "serviços em linhas" },
   header: { light: "cabeçalho claro", dark: "cabeçalho escuro", brand: "cabeçalho na cor da marca" },
 } as const

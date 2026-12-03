@@ -21,6 +21,8 @@ const serverSchema = z.object({
   /** Instâncias do OpenStreetMap usadas na prospecção (padrão: públicas). Somente https. */
   OVERPASS_URL: z.url({ protocol: /^https$/ }).optional().or(z.literal("").transform(() => undefined)),
   NOMINATIM_URL: z.url({ protocol: /^https$/ }).optional().or(z.literal("").transform(() => undefined)),
+  /** Fotos e vídeos de banco licenciado no site por modelo pronto (opcional; só no servidor). */
+  PEXELS_API_KEY: z.string().min(20).max(200).optional().or(z.literal("").transform(() => undefined)),
 })
 
 export type PublicEnv = z.infer<typeof publicSchema>

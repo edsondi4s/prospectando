@@ -1,4 +1,18 @@
-import { FONT_CATALOG, LAYOUT_DEFAULTS, type FontId, type IconName, type Layout, type Palette, type SiteNode, type Style, type Theme } from "@leadstudio/site-schema"
+import {
+  FONT_CATALOG,
+  LAYOUT_DEFAULTS,
+  stockImageUrl,
+  walk,
+  type Backdrop,
+  type FontId,
+  type IconName,
+  type Layout,
+  type Palette,
+  type SiteNode,
+  type StockImage,
+  type Style,
+  type Theme,
+} from "@leadstudio/site-schema"
 import { cn } from "@leadstudio/ui/cn"
 import {
   Award, Briefcase, Calendar, Camera, Car, Check, Clock, Coffee, Dumbbell, GraduationCap, Heart, House, ImageIcon, Leaf, Mail,
@@ -7,6 +21,7 @@ import {
 } from "lucide-react"
 import type * as React from "react"
 import "./site-fonts"
+import { BackdropVideo, SiteMotion } from "./site-motion"
 
 /**
  * Renderiza o SiteDocument (catálogo fechado de componentes com os tokens do
@@ -32,6 +47,8 @@ interface Ctx {
   scale: Theme["typography"]["scale"]
   layout: Layout
   radius: Theme["radius"]
+  /** Dentro de seção com foto/vídeo e camada escura: títulos maiores. */
+  onMedia?: boolean
 }
 
 const FALLBACK: Record<"sans" | "serif" | "display", string> = {
@@ -143,11 +160,92 @@ function styleClasses(node: SiteNode, ctx: Ctx): { className: string; css: React
   if (base.radius) css.borderRadius = base.radius === "none" ? 0 : base.radius === "full" ? 9999 : "var(--site-radius)"
   const shadow = base.shadow ? SHADOWS[base.shadow] : undefined
   if (shadow) css.boxShadow = shadow
+  if (node.animation?.delayMs) (css as Record<string, string>)["--anim-delay"] = `${String(node.animation.delayMs)}ms`
+  // Cards (blocos com fundo e respiro próprios) sobem levemente ao passar o mouse.
+  if (node.type === "stack" && base.paddingX && base.radius) {
+    classes.push("transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-xl")
+  }
   return { className: cn(classes), css }
 }
 
+/** Atributo lido pelo SiteMotion para revelar o nó ao rolar a página. */
+const anim = (node: SiteNode) => (node.animation ? { "data-anim": node.animation.kind } : {})
+
+const ASPECT: Record<string, string> = { "1:1": "aspect-square", "4:3": "aspect-[4/3]", "3:2": "aspect-[3/2]", "16:9": "aspect-video", "3:4": "aspect-[3/4]" }
+const WIDTHS = [480, 800, 1200, 1600, 2000]
+
+function srcSet(photo: StockImage): string {
+  return WIDTHS.filter((w) => w <= photo.width).map((w) => `${stockImageUrl(photo.url, w)} ${String(w)}w`).join(", ")
+}
+
+/** Foto de banco licenciado: tamanhos responsivos, cor média enquanto carrega, crédito discreto. */
+function StockPhoto({ photo, alt, ratio, priority, className, style, credit = true, fill = false }: {
+  photo: StockImage
+  alt: string
+  ratio?: string | undefined
+  priority?: boolean | undefined
+  className?: string
+  style?: React.CSSProperties
+  credit?: boolean
+  fill?: boolean
+}) {
+  return (
+    <figure
+      className={cn("group relative overflow-hidden", fill ? "h-full" : ASPECT[ratio ?? "4:3"], className)}
+      style={{ background: photo.avgColor ?? "var(--site-surface)", borderRadius: "var(--site-radius)", ...style }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- CDN do banco de imagens já entrega o tamanho pedido */}
+      <img
+        src={stockImageUrl(photo.url, 1200)}
+        srcSet={srcSet(photo)}
+        sizes="(min-width: 1024px) 50vw, 100vw"
+        alt={alt}
+        loading={priority ? "eager" : "lazy"}
+        decoding="async"
+        fetchPriority={priority ? "high" : "auto"}
+        className="absolute inset-0 size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+      />
+      {credit ? (
+        <figcaption className="pointer-events-none absolute right-2 bottom-2 rounded bg-black/45 px-1.5 py-0.5 text-[10px] text-white opacity-0 transition-opacity group-hover:opacity-100">
+          Foto: {photo.credit.name} / Pexels
+        </figcaption>
+      ) : null}
+    </figure>
+  )
+}
+
+const OVERLAY: Record<Backdrop["overlay"], string> = {
+  dark: "linear-gradient(180deg, rgb(0 0 0 / 0.62) 0%, rgb(0 0 0 / 0.42) 45%, rgb(0 0 0 / 0.72) 100%)",
+  brand: "color-mix(in srgb, var(--site-primary) 86%, transparent)",
+}
+
+/** Fundo com foto (e vídeo) e camada para legibilidade; sobre a camada escura o texto fica claro. */
+function BackdropLayer({ backdrop, hero }: { backdrop: Backdrop; hero: boolean }) {
+  return (
+    <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden" style={{ background: backdrop.image.avgColor ?? "var(--site-primary)" }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- fundo decorativo servido pela CDN do banco de imagens */}
+      <img
+        src={stockImageUrl(backdrop.image.url, 1600)}
+        srcSet={srcSet(backdrop.image)}
+        sizes="100vw"
+        alt=""
+        loading={hero ? "eager" : "lazy"}
+        decoding="async"
+        className={cn("absolute inset-0 size-full object-cover", hero && "site-hero-media")}
+      />
+      {backdrop.video ? <BackdropVideo src={backdrop.video.url} poster={stockImageUrl(backdrop.video.poster.url, 1600)} /> : null}
+      <div className="absolute inset-0" style={{ background: OVERLAY[backdrop.overlay] }} />
+    </div>
+  )
+}
+
+const ON_DARK = {
+  "--site-text": "#ffffff",
+  "--site-mutedText": "rgb(255 255 255 / 0.86)",
+} as React.CSSProperties
+
 /** Na pré-visualização os títulos ficam abaixo do H1 da página do painel; no modo público usam o nível real. */
-function Heading({ level, sized, children, className, style, ctx }: { level: number; sized: boolean; children: React.ReactNode; className?: string; style?: React.CSSProperties; ctx: Ctx }) {
+function Heading({ level, sized, children, className, style, ctx, anim: animNode }: { level: number; sized: boolean; children: React.ReactNode; className?: string; style?: React.CSSProperties; ctx: Ctx; anim?: SiteNode }) {
   const tags = ctx.mode.interactive ? (["h1", "h2", "h3", "h4", "h5"] as const) : (["h2", "h3", "h4", "h5", "h5"] as const)
   const tag = tags[Math.min(level - 1, 4)] ?? "h5"
   const size = sized ? (level === 1 ? "font-bold" : "font-semibold") : (HEADING_SIZE[ctx.scale][level - 1] ?? "font-semibold")
@@ -155,16 +253,17 @@ function Heading({ level, sized, children, className, style, ctx }: { level: num
   const Tag = tag
   return (
     <Tag
-      className={cn(size, "leading-tight text-balance", upper && "tracking-wide uppercase", className)}
+      className={cn(size, "leading-tight text-balance", upper ? "tracking-wide uppercase" : level <= 2 && "tracking-tight", ctx.onMedia && level === 1 && "@3xl:text-6xl drop-shadow-sm", className)}
       style={{ fontFamily: "var(--site-font-heading)", ...style }}
+      {...(animNode ? anim(animNode) : {})}
     >
       {children}
     </Tag>
   )
 }
 
-function Placeholder({ description, ratio }: { description: string; ratio?: string | undefined }) {
-  const aspect = { "1:1": "aspect-square", "4:3": "aspect-[4/3]", "3:2": "aspect-[3/2]", "16:9": "aspect-video", "3:4": "aspect-[3/4]" }[ratio ?? "4:3"]
+function Placeholder({ description, ratio, fill = false }: { description: string; ratio?: string | undefined; fill?: boolean }) {
+  const aspect = fill ? "h-full" : ASPECT[ratio ?? "4:3"]
   return (
     <div
       className={cn("flex flex-col items-center justify-center gap-2 border border-dashed p-4 text-center text-xs", aspect)}
@@ -187,30 +286,55 @@ function Node({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode {
     case "stack":
     case "grid":
       return (
-        <div className={className} style={css}>
+        <div className={className} style={css} {...anim(node)}>
           {children}
         </div>
       )
-    case "section":
+    case "section": {
+      const backdrop = node.props.backdrop
+      if (backdrop) {
+        const hero = node.props.label === "hero"
+        const dark = backdrop.overlay === "dark"
+        const inner: Ctx = { ...ctx, onMedia: dark && hero }
+        return (
+          <section
+            id={mode.interactive ? node.props.anchor : undefined}
+            aria-label={node.props.label ? `Seção ${node.props.label}` : undefined}
+            className={cn(className, "relative isolate flex items-center overflow-hidden", hero && (mode.interactive ? "min-h-[82svh]" : "min-h-[560px]"), mode.interactive && "scroll-mt-20")}
+            style={{ ...css, background: undefined, ...(dark ? ON_DARK : {}) }}
+          >
+            <BackdropLayer backdrop={backdrop} hero={hero} />
+            <div className="w-full">
+              {node.children?.map((c) => <Node key={c.id} node={c} ctx={inner} />)}
+            </div>
+            {backdrop.video ? (
+              <span className="absolute right-3 bottom-2 text-[10px] text-white/70">Vídeo: {backdrop.video.credit.name} / Pexels</span>
+            ) : (
+              <span className="absolute right-3 bottom-2 text-[10px] text-white/70">Foto: {backdrop.image.credit.name} / Pexels</span>
+            )}
+          </section>
+        )
+      }
       return (
         <section
           id={mode.interactive ? node.props.anchor : undefined}
           aria-label={node.props.label ? `Seção ${node.props.label}` : undefined}
-          className={cn(className, mode.interactive && "scroll-mt-4")}
+          className={cn(className, mode.interactive && "scroll-mt-20")}
           style={css}
         >
           {children}
         </section>
       )
+    }
     case "heading":
       return (
-        <Heading level={node.props.level} sized={Boolean(node.style?.base.fontSize)} className={className} style={css} ctx={ctx}>
+        <Heading level={node.props.level} sized={Boolean(node.style?.base.fontSize)} className={className} style={css} ctx={ctx} anim={node}>
           {node.props.text}
         </Heading>
       )
     case "text":
       return (
-        <p className={cn("leading-relaxed", className)} style={css}>
+        <p className={cn("leading-relaxed", className)} style={css} {...anim(node)}>
           {node.props.content.map((run, i) => (
             <MaybeLink key={i} href={run.href} mode={mode} className={cn(run.bold && "font-semibold", run.italic && "italic", run.href && "underline")}>
               {run.text}
@@ -218,8 +342,16 @@ function Node({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode {
           ))}
         </p>
       )
-    case "image":
-      return <Placeholder description={node.props.source.kind === "placeholder" ? node.props.source.description : node.props.alt} ratio={node.props.aspectRatio} />
+    case "image": {
+      const source = node.props.source
+      const image =
+        source.kind === "stock" ? (
+          <StockPhoto photo={source} alt={node.props.alt} ratio={node.props.aspectRatio} priority={node.props.priority} style={css.boxShadow ? { boxShadow: css.boxShadow } : undefined} />
+        ) : (
+          <Placeholder description={source.kind === "placeholder" ? source.description : node.props.alt} ratio={node.props.aspectRatio} />
+        )
+      return node.animation ? <div {...anim(node)}>{image}</div> : image
+    }
     case "button": {
       const variant = node.props.variant
       const look: React.CSSProperties =
@@ -230,11 +362,11 @@ function Node({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode {
             : { border: "1px solid var(--site-border)", color: "var(--site-text)" }
       return (
         mode.interactive ? (
-          <MaybeLink href={node.props.href} mode={mode} className="inline-flex w-fit items-center px-5 py-2.5 text-sm font-semibold" style={{ ...look, borderRadius: "var(--site-btn-radius)" }}>
+          <MaybeLink href={node.props.href} mode={mode} className="inline-flex w-fit items-center px-6 py-3 text-sm font-semibold shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:brightness-110 active:translate-y-0" style={{ ...look, borderRadius: "var(--site-btn-radius)" }}>
             {node.props.label}
           </MaybeLink>
         ) : (
-          <span className="inline-flex w-fit items-center px-5 py-2.5 text-sm font-semibold" style={{ ...look, borderRadius: "var(--site-btn-radius)" }} title={`Link: ${node.props.href}`}>
+          <span className="inline-flex w-fit items-center px-6 py-3 text-sm font-semibold shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg" style={{ ...look, borderRadius: "var(--site-btn-radius)" }} title={`Link: ${node.props.href}`}>
             {node.props.label}
           </span>
         )
@@ -263,8 +395,11 @@ function Node({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode {
       const ctaLook: React.CSSProperties = onBrand
         ? { background: "var(--site-onPrimary)", color: "var(--site-primary)" }
         : { background: "var(--site-primary)", color: "var(--site-onPrimary)" }
+      const sticky: React.CSSProperties = mode.interactive && css.background
+        ? { background: `color-mix(in srgb, ${String(css.background)} 88%, transparent)` }
+        : {}
       return (
-        <div className={cn("flex flex-wrap items-center justify-between gap-3", className)} style={css}>
+        <div className={cn("flex flex-wrap items-center justify-between gap-3", mode.interactive && "backdrop-blur-md", className)} style={{ ...css, ...sticky }}>
           <span className={cn("text-lg font-bold", ctx.layout.headings === "uppercase" && "tracking-wide uppercase")} style={{ fontFamily: "var(--site-font-heading)" }}>
             {node.props.brand}
           </span>
@@ -275,7 +410,7 @@ function Node({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode {
               </MaybeLink>
             ))}
             {node.props.cta ? (
-              <MaybeLink href={node.props.cta.href} mode={mode} className="px-4 py-2 font-semibold" style={{ ...ctaLook, borderRadius: "var(--site-btn-radius)" }}>
+              <MaybeLink href={node.props.cta.href} mode={mode} className="px-4 py-2 font-semibold transition hover:-translate-y-0.5 hover:shadow-md" style={{ ...ctaLook, borderRadius: "var(--site-btn-radius)" }}>
                 {node.props.cta.label}
               </MaybeLink>
             ) : null}
@@ -324,15 +459,39 @@ function Node({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode {
       )
     case "gallery":
       return (
-        <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-3">
-          {node.props.images.map((img, i) => (
-            <Placeholder key={i} description={img.source.kind === "placeholder" ? img.source.description : img.alt} ratio="1:1" />
-          ))}
+        <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-3 @3xl:gap-4" {...anim(node)}>
+          {node.props.images.map((img, i) => {
+            const feature = i === 0 && node.props.images.length >= 4
+            return (
+              <div key={i} className={cn(feature ? "col-span-2 row-span-2 aspect-square @3xl:aspect-auto" : "aspect-square")}>
+                {img.source.kind === "stock" ? (
+                  <StockPhoto photo={img.source} alt={img.alt} fill />
+                ) : (
+                  <Placeholder description={img.source.kind === "placeholder" ? img.source.description : img.alt} fill />
+                )}
+              </div>
+            )
+          })}
         </div>
       )
     case "divider":
       return <hr className="w-full" style={{ borderColor: "var(--site-border)" }} />
   }
+}
+
+/** Indica se o documento usa fotos/vídeos do banco licenciado (para o crédito ao Pexels). */
+function usesStockMedia(nodes: (SiteNode | null)[]): boolean {
+  let found = false
+  for (const n of nodes) {
+    if (!n) continue
+    walk(n, (x) => {
+      if (found) return
+      if (x.type === "image" && x.props.source.kind === "stock") found = true
+      else if (x.type === "gallery" && x.props.images.some((i) => i.source.kind === "stock")) found = true
+      else if (x.type === "section" && x.props.backdrop) found = true
+    })
+  }
+  return found
 }
 
 export function themeVars(colors: Palette): React.CSSProperties {
@@ -360,12 +519,14 @@ export function SitePreview({
     "--site-radius": CARD_RADIUS[theme.radius],
     "--site-btn-radius": BUTTON_RADIUS[theme.radius],
   } as React.CSSProperties
+  const stock = usesStockMedia([header, root, footer])
   return (
     <div
-      className={cn("@container overflow-hidden antialiased", mode.interactive ? "min-h-dvh" : "rounded-lg border border-border")}
+      className={cn("@container antialiased", mode.interactive ? "min-h-dvh overflow-x-clip" : "overflow-hidden rounded-lg border border-border")}
       style={{ ...vars, background: "var(--site-background)", color: "var(--site-text)", fontFamily: "var(--site-font-body)" }}
     >
-      {header ? mode.interactive ? <header><Node node={header} ctx={ctx} /></header> : <Node node={header} ctx={ctx} /> : null}
+      <SiteMotion />
+      {header ? mode.interactive ? <header className="sticky top-0 z-40"><Node node={header} ctx={ctx} /></header> : <Node node={header} ctx={ctx} /> : null}
       {mode.interactive ? (
         <main>
           <Node node={root} ctx={ctx} />
@@ -374,6 +535,19 @@ export function SitePreview({
         <Node node={root} ctx={ctx} />
       )}
       {footer ? mode.interactive ? <footer><Node node={footer} ctx={ctx} /></footer> : <Node node={footer} ctx={ctx} /> : null}
+      {stock ? (
+        <p className="px-4 pb-6 text-xs" style={{ background: "var(--site-surface)", color: "var(--site-mutedText)" }}>
+          Fotos e vídeos:{" "}
+          {mode.interactive ? (
+            <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer nofollow" className="underline">
+              Pexels
+            </a>
+          ) : (
+            "Pexels"
+          )}{" "}
+          (licença gratuita; autores creditados em cada imagem).
+        </p>
+      ) : null}
     </div>
   )
 }

@@ -1,7 +1,8 @@
 "use server"
 
 import { dbErrorMessage, toDbErrorCode } from "@leadstudio/db"
-import { auditSiteDocument, buildStarterSite, parseSiteDocument } from "@leadstudio/site-schema"
+import { PexelsClient, resolveMedia } from "@leadstudio/ai/media"
+import { auditSiteDocument, buildStarterSite, parseSiteDocument, starterMediaRequest, type MediaLibrary } from "@leadstudio/site-schema"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
@@ -9,6 +10,7 @@ import { authorizeOrgAction } from "@/lib/auth"
 import { enqueue, generatorAvailable, getGeneratorStatus } from "@/lib/generation"
 import { logger } from "@/lib/logger"
 import { checkRateLimit } from "@/lib/rate-limit"
+import { serverEnv } from "@/lib/env"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
 
@@ -86,6 +88,20 @@ export async function retryGenerationAction(input: unknown): Promise<ActionResul
   return success({ jobId: row.job_id }, "Geração retomada a partir da última etapa concluída.")
 }
 
+/** Fotos/vídeo do banco licenciado para o modelo pronto; sem chave ou com falha, segue com placeholders. */
+async function starterMedia(lead: Parameters<typeof starterMediaRequest>[0]): Promise<MediaLibrary | undefined> {
+  const key = serverEnv().PEXELS_API_KEY
+  if (!key) return undefined
+  try {
+    return await resolveMedia(new PexelsClient({ apiKey: key, timeoutMs: 8_000 }), starterMediaRequest(lead), {
+      onWarning: (message, err) => logger.warn({ err }, message),
+    })
+  } catch (err) {
+    logger.warn({ err }, "fotos do modelo pronto indisponíveis")
+    return undefined
+  }
+}
+
 const starterSchema = z.object({
   orgId: uuidSchema,
   leadId: uuidSchema,
@@ -116,7 +132,8 @@ export async function createStarterSiteAction(input: unknown): Promise<ActionRes
     .maybeSingle()
   if (!lead) return failure("Lead não encontrado.", { code: "not_found" })
 
-  const checked = parseSiteDocument(JSON.parse(JSON.stringify(buildStarterSite(lead))))
+  const media = await starterMedia(lead)
+  const checked = parseSiteDocument(JSON.parse(JSON.stringify(buildStarterSite(lead, undefined, media))))
   if (!checked.ok) {
     logger.error({ leadId, issues: checked.issues }, "modelo pronto gerou documento inválido")
     return failure("Não foi possível montar o site a partir do modelo.", { code: "validation_failed" })

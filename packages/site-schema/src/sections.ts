@@ -1,6 +1,7 @@
 import { z } from "zod"
 import type { SiteDocument } from "./document"
-import { iconSchema, type IconName, type SiteNode, type Style } from "./node"
+import type { Backdrop, MediaLibrary, StockImage } from "./media"
+import { iconSchema, type IconName, type ImageSource, type SiteNode, type Style } from "./node"
 import { LAYOUT_DEFAULTS, type Layout, type Theme } from "./tokens"
 
 /**
@@ -86,6 +87,8 @@ export interface ComposeContext {
   layout?: Layout | undefined
   spacing?: Theme["spacing"] | undefined
   shadows?: Theme["shadows"] | undefined
+  /** Fotos e vídeo de banco licenciado já resolvidos; sem eles, as imagens ficam como placeholder. */
+  media?: MediaLibrary | undefined
 }
 
 export function defaultIdFactory(prefix = "n"): () => string {
@@ -132,9 +135,20 @@ const paragraph = (ctx: ComposeContext, value: string, muted = true, align: "lef
   n(ctx, "text", { content: [{ text: value }] }, {
     style: { base: { color: tone === "inverse" ? "onPrimary" : muted ? "mutedText" : "text", textAlign: align } },
   })
-const placeholderImage = (ctx: ComposeContext, description: string, ratio: "4:3" | "16:9" | "1:1" | "3:2", priority = false) =>
-  n(ctx, "image", { source: { kind: "placeholder", description }, alt: description, aspectRatio: ratio, ...(priority ? { priority: true } : {}) },
-    { style: { base: { radius: "lg" } } })
+/** Foto do banco para a descrição, quando resolvida. */
+const stockFor = (ctx: ComposeContext, description: string): StockImage | undefined => ctx.media?.images[description]
+
+const sourceFor = (ctx: ComposeContext, description: string): ImageSource =>
+  stockFor(ctx, description) ?? { kind: "placeholder", description }
+
+const placeholderImage = (ctx: ComposeContext, description: string, ratio: "4:3" | "16:9" | "1:1" | "3:2" | "3:4", priority = false) =>
+  n(ctx, "image", { source: sourceFor(ctx, description), alt: description, aspectRatio: ratio, ...(priority ? { priority: true } : {}) }, {
+    style: { base: { radius: "lg", ...(ctx.shadows && ctx.shadows !== "none" ? { shadow: ctx.shadows } : {}) } },
+    ...(priority ? {} : { animation: { kind: "scale" as const, delayMs: 0 } }),
+  })
+
+/** Revelação ao rolar: atraso escalonado para itens em sequência. */
+const stagger = (i: number) => ({ kind: "slide-up" as const, delayMs: Math.min(i, 8) * 90 })
 
 const layoutOf = (ctx: ComposeContext): Layout => ctx.layout ?? LAYOUT_DEFAULTS
 
@@ -152,10 +166,10 @@ const SECTION_PADDING: Record<NonNullable<ComposeContext["spacing"]>, { base: "1
   relaxed: { base: "24", md: "24", gap: "12" },
 }
 
-function section(ctx: ComposeContext, kind: SectionKind, children: SiteNode[], background: Bg = "background") {
+function section(ctx: ComposeContext, kind: SectionKind, children: SiteNode[], background: Bg = "background", backdrop?: Backdrop) {
   const pad = SECTION_PADDING[ctx.spacing ?? "normal"]
-  return n(ctx, "section", { anchor: SECTION_ANCHORS[kind], label: kind }, {
-    style: { base: { paddingY: pad.base, paddingX: "4", background }, md: { paddingY: pad.md } },
+  return n(ctx, "section", { anchor: SECTION_ANCHORS[kind], label: kind, ...(backdrop ? { backdrop } : {}) }, {
+    style: { base: { paddingY: backdrop && kind === "hero" ? "24" : pad.base, paddingX: "4", background }, md: { paddingY: backdrop && kind === "hero" ? "24" : pad.md } },
     children: [n(ctx, "container", {}, { style: { base: { maxWidth: "xl", gap: pad.gap } }, children })],
   })
 }
@@ -183,10 +197,10 @@ function features(ctx: ComposeContext, items: z.infer<typeof featureItemSchema>[
   if (layout === "list") {
     return n(ctx, "grid", {}, {
       style: { base: { columns: 1, gap: "8" }, md: { columns: 2 } },
-      children: items.map((item) =>
+      children: items.map((item, i) =>
         n(ctx, "stack", {}, {
           style: { base: { direction: "row", gap: "4", align: "start" } },
-          animation: { kind: "fade", delayMs: 0 },
+          animation: stagger(i),
           children: [
             n(ctx, "icon", { name: item.icon as IconName }),
             n(ctx, "stack", {}, { style: { base: { direction: "column", gap: "2" } }, children: [heading(ctx, 3, item.title), paragraph(ctx, item.description)] }),
@@ -202,6 +216,7 @@ function features(ctx: ComposeContext, items: z.infer<typeof featureItemSchema>[
         ...(i > 0 ? [n(ctx, "divider", {})] : []),
         n(ctx, "grid", {}, {
           style: { base: { columns: 1, gap: "3" }, md: { columns: 3 } },
+          animation: stagger(i),
           children: [
             n(ctx, "stack", {}, { style: { base: { direction: "row", gap: "3", align: "center" } }, children: [n(ctx, "icon", { name: item.icon as IconName }), heading(ctx, 3, item.title)] }),
             n(ctx, "stack", {}, { style: { base: { direction: "column" } }, children: [paragraph(ctx, item.description)] }),
@@ -213,10 +228,10 @@ function features(ctx: ComposeContext, items: z.infer<typeof featureItemSchema>[
   const card = cardStyle(ctx, on)
   return n(ctx, "grid", {}, {
     style: { base: { columns: 1, gap: "6" }, md: { columns: 2 }, lg: { columns: items.length % 3 === 0 ? 3 : 2 } },
-    children: items.map((item) =>
+    children: items.map((item, i) =>
       n(ctx, "stack", {}, {
         style: { base: card.style },
-        animation: { kind: "fade", delayMs: 0 },
+        animation: stagger(i),
         children: [n(ctx, "icon", { name: item.icon as IconName }), heading(ctx, 3, item.title, "left", card.tone), paragraph(ctx, item.description, true, "left", card.tone)],
       }),
     ),
@@ -236,16 +251,19 @@ export function composeSection<K extends SectionKind>(kind: K, raw: SectionConte
   switch (kind) {
     case "hero": {
       const c = content as SectionContent<"hero">
+      const heroPhoto = layout.hero === "immersive" ? stockFor(ctx, c.imageDescription) : undefined
+      const immersive = heroPhoto !== undefined
       const banner = layout.hero === "banner"
-      const filled = banner || layout.rhythm === "contrast"
-      const centered = banner || layout.hero === "centered"
+      // Sobre foto/vídeo o texto usa os tons base; o renderer os deixa claros sobre a camada escura.
+      const filled = !immersive && (banner || layout.rhythm === "contrast")
+      const centered = immersive || banner || layout.hero === "centered" || layout.hero === "immersive"
       const align = centered ? "center" : "left"
       const textCol: SiteNode[] = [
         ...(c.eyebrow
-          ? [n(ctx, "text", { content: [{ text: c.eyebrow, bold: true }] }, { style: { base: { color: filled ? "onPrimary" : "primary", fontSize: "sm", textAlign: align } } })]
+          ? [n(ctx, "text", { content: [{ text: c.eyebrow, bold: true }] }, { style: { base: { color: filled ? "onPrimary" : immersive ? "text" : "primary", fontSize: "sm", fontWeight: "semibold", textAlign: align } } })]
           : []),
         n(ctx, "heading", { level: level1 ? 1 : 2, text: c.headline }, {
-          style: { base: { fontSize: "4xl", color: filled ? "onPrimary" : "text", textAlign: align }, lg: { fontSize: "5xl" } },
+          style: { base: { fontSize: immersive ? "5xl" : "4xl", color: filled ? "onPrimary" : "text", textAlign: align }, lg: { fontSize: "5xl" } },
         }),
         n(ctx, "text", { content: [{ text: c.subheadline }] }, { style: { base: { fontSize: "lg", color: filled ? "onPrimary" : "mutedText", textAlign: align } } }),
         n(ctx, "stack", {}, {
@@ -264,7 +282,11 @@ export function composeSection<K extends SectionKind>(kind: K, raw: SectionConte
         animation: { kind: "slide-up", delayMs: 0 },
         children: textCol,
       })
-      const background: Bg = filled ? "primary" : "background"
+      const background: Bg = filled || immersive ? "primary" : "background"
+      if (heroPhoto) {
+        const video = ctx.media?.heroVideo
+        return section(ctx, kind, [text], background, { image: heroPhoto, ...(video ? { video } : {}), overlay: "dark" })
+      }
       if (banner) return section(ctx, kind, [text], background)
       if (centered) return section(ctx, kind, [text, placeholderImage(ctx, c.imageDescription, "16:9", true)], background)
       const image = placeholderImage(ctx, c.imageDescription, "4:3", true)
@@ -280,6 +302,7 @@ export function composeSection<K extends SectionKind>(kind: K, raw: SectionConte
       const bg = backgroundFor(ctx, kind, "surface")
       const body = n(ctx, "stack", {}, {
         style: { base: { direction: "column", gap: "4", ...(layout.about === "text-only" ? { maxWidth: "lg" as const } : {}) } },
+        animation: { kind: "slide-up", delayMs: 0 },
         children: [
           h(c.heading),
           ...c.paragraphs.map((p) => paragraph(ctx, p)),
@@ -303,6 +326,7 @@ export function composeSection<K extends SectionKind>(kind: K, raw: SectionConte
       return section(ctx, kind, [
         n(ctx, "stack", {}, {
           style: { base: { direction: "column", gap: "3", align: intro === "center" ? "center" : "start" } },
+          animation: { kind: "slide-up", delayMs: 0 },
           children: [h(c.heading, intro), ...(c.intro ? [paragraph(ctx, c.intro, true, intro)] : [])],
         }),
         features(ctx, c.items, bg),
@@ -312,7 +336,9 @@ export function composeSection<K extends SectionKind>(kind: K, raw: SectionConte
       const c = content as SectionContent<"gallery">
       return section(ctx, kind, [
         h(c.heading, "center"),
-        n(ctx, "gallery", { images: c.images.map((img) => ({ source: { kind: "placeholder" as const, description: img.description }, alt: img.description })) }),
+        n(ctx, "gallery", { images: c.images.map((img) => ({ source: sourceFor(ctx, img.description), alt: img.description })) }, {
+          animation: { kind: "fade", delayMs: 100 },
+        }),
       ], backgroundFor(ctx, kind, "background"))
     }
     case "faq": {
@@ -321,22 +347,30 @@ export function composeSection<K extends SectionKind>(kind: K, raw: SectionConte
         h(c.heading, "center"),
         n(ctx, "stack", {}, {
           style: { base: { direction: "column", gap: "6", maxWidth: "md" } },
-          children: c.items.flatMap((item) => [heading(ctx, 3, item.question), paragraph(ctx, item.answer)]),
+          children: c.items.map((item, i) =>
+            n(ctx, "stack", {}, {
+              style: { base: { direction: "column", gap: "2" } },
+              animation: stagger(i),
+              children: [heading(ctx, 3, item.question), paragraph(ctx, item.answer)],
+            }),
+          ),
         }),
       ], backgroundFor(ctx, kind, "surface"))
     }
     case "cta": {
       const c = content as SectionContent<"cta">
+      const photo = ctx.media?.ctaImage
       return section(ctx, kind, [
         n(ctx, "stack", {}, {
           style: { base: { direction: "column", gap: "4", align: "center", textAlign: "center" } },
+          animation: { kind: "scale", delayMs: 0 },
           children: [
             h(c.headline, "center", "inverse"),
             paragraph(ctx, c.text, false, "center", "inverse"),
             n(ctx, "button", { label: c.cta.label, href: resolveCta(c.cta.target, ctx), variant: "secondary" }),
           ],
         }),
-      ], "primary")
+      ], "primary", photo ? { image: photo, overlay: "brand" } : undefined)
     }
     case "contact": {
       const c = content as SectionContent<"contact">

@@ -1,5 +1,6 @@
 export * from "./tokens"
 export * from "./color"
+export * from "./media"
 export * from "./node"
 export * from "./document"
 export * from "./seo"

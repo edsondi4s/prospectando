@@ -13,6 +13,7 @@ import { Worker } from "bullmq"
 import { Redis } from "ioredis"
 import { createAiProvider } from "./ai-provider"
 import { readWorkerEnv } from "./env"
+import { createMediaResolver } from "./media"
 import { processGeneration } from "./processor"
 import { createWorkerRpc } from "./rpc"
 
@@ -20,6 +21,7 @@ const env = readWorkerEnv()
 const logger = createLogger({ service: "worker", level: env.LOG_LEVEL })
 const rpc = createWorkerRpc(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
 const provider = createAiProvider(env)
+const media = createMediaResolver(env, (message, err) => logger.warn({ err }, message))
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 3 })
 const queue = createGenerationQueue(env.REDIS_URL)
 
@@ -56,6 +58,7 @@ if (provider) {
         rpc,
         provider,
         logger,
+        media,
         staleAfterSeconds: env.STALE_AFTER_SECONDS,
       })
     },

@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { enforcePaletteContrast } from "./color"
 import { SCHEMA_VERSION, type SiteDocument } from "./document"
+import type { MediaLibrary } from "./media"
 import type { IconName } from "./node"
 import {
   composeFooter,
@@ -518,17 +519,45 @@ function fill(template: string, name: string, city: string | undefined, max: num
   return fit(template.replaceAll("{nome}", name).replaceAll("{cidade}", ""), max)
 }
 
+/** Buscas em inglês no banco de imagens licenciado, por modelo (fotos e vídeo do hero). */
+const STARTER_MEDIA: Record<string, { keywords: string[]; video: string }> = {
+  padaria: { keywords: ["artisan bakery", "fresh bread"], video: "baker kneading dough" },
+  restaurante: { keywords: ["restaurant dish", "chef plating"], video: "chef cooking kitchen" },
+  beleza: { keywords: ["beauty salon", "hairdresser"], video: "hairdresser styling hair" },
+  saude: { keywords: ["modern clinic", "doctor consultation"], video: "modern clinic interior" },
+  pet: { keywords: ["dog grooming", "happy dog"], video: "dog grooming" },
+  fitness: { keywords: ["gym workout", "fitness training"], video: "gym workout training" },
+  automotivo: { keywords: ["car mechanic", "auto repair shop"], video: "mechanic repairing car" },
+  profissional: { keywords: ["modern office", "business meeting"], video: "office team meeting" },
+  casa: { keywords: ["home renovation", "house painting"], video: "home renovation work" },
+  educacao: { keywords: ["classroom students", "teacher class"], video: "students classroom" },
+  hospedagem: { keywords: ["boutique hotel room", "hotel lobby"], video: "hotel room morning" },
+  loja: { keywords: ["boutique store", "retail shop"], video: "boutique store shopping" },
+}
+
+/** O que buscar no banco de imagens para o modelo pronto deste lead. */
+export function starterMediaRequest(lead: StarterLead): { descriptions: string[]; keywords: string[]; videoQuery?: string } {
+  const preset = starterPresetFor(lead)
+  const media = STARTER_MEDIA[preset.id]
+  return {
+    descriptions: [preset.heroImage, preset.aboutImage],
+    keywords: media?.keywords ?? ["small business", "storefront"],
+    ...(variantOf(lead.name) === 1 && media ? { videoQuery: media.video } : {}),
+  }
+}
+
 /** Layout do modelo pronto: duas composições distintas, ajustadas à fonte e às sombras do tema. */
 function starterLayout(seed: ThemeSeed, variant: number): Layout {
   const headings: Layout["headings"] = seed.heading === "oswald" ? "uppercase" : "normal"
   if (variant === 0) {
     return { hero: "split", about: "image-left", features: "cards", cards: seed.shadows === "none" ? "bordered" : "elevated", header: "light", headings, rhythm: "alternate" }
   }
-  return { hero: "centered", about: "image-right", features: "list", cards: "flat", header: "brand", headings, rhythm: "contrast" }
+  // Imersivo com foto/vídeo quando houver mídia; sem ela, vira centered.
+  return { hero: "immersive", about: "image-right", features: "list", cards: "flat", header: "dark", headings, rhythm: "contrast" }
 }
 
 /** Monta o site do lead a partir do modelo do segmento. Determinístico (exceto ids). */
-export function buildStarterSite(lead: StarterLead, newId: () => string = defaultIdFactory()): SiteDocument {
+export function buildStarterSite(lead: StarterLead, newId: () => string = defaultIdFactory(), media?: MediaLibrary): SiteDocument {
   const business = businessOf(lead)
   const hasPhone = (business.phone?.replace(/\D/g, "").length ?? 0) >= 10
   const preset = hasPhone ? starterPresetFor(lead) : withoutWhatsApp(starterPresetFor(lead))
@@ -548,6 +577,7 @@ export function buildStarterSite(lead: StarterLead, newId: () => string = defaul
     layout,
     spacing: seed.spacing ?? "normal",
     shadows: seed.shadows,
+    media,
   }
 
   const sections: { kind: SectionKind; content: SectionContent<SectionKind> }[] = [

@@ -12,12 +12,14 @@ import {
   type AuditResult,
   type ComposeContext,
   type CtaTarget,
+  type MediaLibrary,
   type NavLink,
   type SectionContent,
   type SectionKind,
   type SiteDocument,
 } from "@leadstudio/site-schema"
 import { GenerationError } from "./errors"
+import type { MediaRequest } from "./media"
 import { requireState } from "./prompts/shared"
 import type { PipelineState } from "./steps"
 
@@ -45,11 +47,38 @@ function businessFrom(state: PipelineState): SiteDocument["business"] {
 }
 
 /**
+ * Imagens que o documento vai pedir, em ordem de importância: hero e "sobre"
+ * de cada página primeiro, depois a galeria. O vídeo só é buscado para o hero
+ * imersivo.
+ */
+export function mediaRequestFor(state: PipelineState): MediaRequest {
+  const copy = requireState(state, "copywriting")
+  const visual = requireState(state, "visual_identity")
+  const primary: string[] = []
+  const secondary: string[] = []
+  for (const page of copy.pages) {
+    for (const section of page.sections) {
+      const content = section.content as { imageDescription?: unknown; images?: unknown }
+      if (typeof content.imageDescription === "string") primary.push(content.imageDescription)
+      if (Array.isArray(content.images)) {
+        for (const img of content.images as { description?: unknown }[]) if (typeof img.description === "string") secondary.push(img.description)
+      }
+    }
+  }
+  return {
+    descriptions: [...primary, ...secondary],
+    keywords: visual.imagery?.keywords ?? [],
+    videoQuery: visual.layout?.hero === "immersive" ? (visual.imagery?.videoQuery ?? visual.imagery?.keywords[0]) : undefined,
+    segment: state.segment?.segment,
+  }
+}
+
+/**
  * Etapa 8 (determinística): monta o SiteDocument a partir das saídas das
  * etapas de LLM e dos dados REAIS do lead (contato, avaliação). Corrige o
  * contraste da paleta e troca CTAs cujo destino não existe.
  */
-export function composeDocument(state: PipelineState, newId: () => string = defaultIdFactory()): SiteDocument {
+export function composeDocument(state: PipelineState, newId: () => string = defaultIdFactory(), media?: MediaLibrary): SiteDocument {
   const plan = requireState(state, "site_plan")
   const copy = requireState(state, "copywriting")
   const visual = requireState(state, "visual_identity")
@@ -66,6 +95,7 @@ export function composeDocument(state: PipelineState, newId: () => string = defa
     layout: visual.layout,
     spacing: visual.spacing,
     shadows: visual.shadows,
+    media,
   }
 
   /** Destino válido para um CTA exibido em `pageKinds` (seções da página atual). */

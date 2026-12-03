@@ -10,9 +10,11 @@ describe("buildAdminCsp", () => {
     expect(csp).not.toContain("unsafe-eval")
     expect(csp).toContain("upgrade-insecure-requests")
   })
-  it("não libera hosts de terceiros para imagens ou conexões", () => {
+  it("só o banco de imagens licenciado é liberado para mídia; conexões continuam fechadas", () => {
     const csp = buildAdminCsp({ nonce: "n", dev: false })
-    expect(csp).toContain("img-src 'self' data: blob:;")
+    expect(csp).toContain("img-src 'self' data: blob: https://images.pexels.com;")
+    expect(csp).toContain("media-src 'self' https://videos.pexels.com;")
+    expect(csp).toContain("connect-src 'self';")
     expect(csp).not.toContain("openstreetmap")
   })
   it("gera nonces distintos", () => {

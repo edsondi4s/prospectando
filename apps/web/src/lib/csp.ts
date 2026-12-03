@@ -11,7 +11,9 @@ export function buildAdminCsp(options: {
   const { nonce, supabaseUrl, dev } = options
   const supabase = supabaseUrl ? new URL(supabaseUrl) : null
   const connect = ["'self'"]
-  const img = ["'self'", "data:", "blob:"]
+  // Fotos e vídeos de banco licenciado usados nos sites gerados (Pexels).
+  const img = ["'self'", "data:", "blob:", "https://images.pexels.com"]
+  const media = ["'self'", "https://videos.pexels.com"]
   if (supabase) {
     connect.push(supabase.origin, `${supabase.protocol === "https:" ? "wss" : "ws"}://${supabase.host}`)
     img.push(supabase.origin)
@@ -25,6 +27,7 @@ export function buildAdminCsp(options: {
     "script-src": ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])],
     "style-src": style,
     "img-src": img,
+    "media-src": media,
     "font-src": font,
     "connect-src": connect,
     "frame-src": ["'none'"],

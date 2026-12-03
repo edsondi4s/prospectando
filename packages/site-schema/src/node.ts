@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { backdropSchema, stockImageSchema } from "./media"
 import {
   colorRoleSchema,
   fontSizeSchema,
@@ -55,11 +56,16 @@ export const richTextSchema = z
   .max(50)
 export type RichText = z.infer<typeof richTextSchema>
 
-/** Imagens: placeholder descritivo (R-02: nunca fotos do Google) ou asset enviado. */
+/**
+ * Imagens: placeholder descritivo, asset enviado ou foto de banco licenciado
+ * (Pexels, com crédito). R-02: nunca fotos do Google ou de sites de terceiros.
+ */
 export const imageSourceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("placeholder"), description: plain(200) }),
   z.object({ kind: z.literal("asset"), assetId: z.uuid() }),
+  stockImageSchema,
 ])
+export type ImageSource = z.infer<typeof imageSourceSchema>
 
 export const ICONS = [
   "check",
@@ -147,7 +153,14 @@ const linkSchema = z.object({ label: plain(60).pipe(z.string().min(1)), href: hr
 
 export const PROPS_SCHEMAS = {
   page: z.object({}).strict(),
-  section: z.object({ anchor: z.string().regex(/^[a-z0-9-]{1,60}$/).optional(), label: plain(80).optional() }).strict(),
+  section: z
+    .object({
+      anchor: z.string().regex(/^[a-z0-9-]{1,60}$/).optional(),
+      label: plain(80).optional(),
+      /** Foto/vídeo de fundo com camada escura (hero imersivo, chamadas). */
+      backdrop: backdropSchema.optional(),
+    })
+    .strict(),
   container: z.object({}).strict(),
   stack: z.object({}).strict(),
   grid: z.object({}).strict(),

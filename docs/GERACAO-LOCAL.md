@@ -23,6 +23,7 @@ Cada chave vai **só** nos arquivos `.env.local`. Esses arquivos ficam fora do G
 | `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API Keys → Secret keys (`sb_secret_…`). Ela ignora RLS, por isso fica **apenas** no worker. |
 | `OPENROUTER_API_KEY` (grátis) | openrouter.ai → entrar → Keys → Create Key. Não precisa de cartão para os modelos gratuitos. |
 | `ANTHROPIC_API_KEY` (pago) | console.anthropic.com → API Keys |
+| `PEXELS_API_KEY` (grátis, opcional) | pexels.com → criar conta → pexels.com/api → Your API Key. Liga fotos e vídeos reais nos sites; sem ela, as imagens ficam como placeholder. |
 
 Basta **uma** das chaves de IA. `apps/worker/.env.local` (copie de `apps/worker/.env.example`) para testar de graça:
 
@@ -32,7 +33,10 @@ SUPABASE_SECRET_KEY=sb_secret_...
 REDIS_URL=redis://127.0.0.1:6379
 OPENROUTER_API_KEY=sk-or-v1-...
 OPENROUTER_MODEL=openrouter/free
+PEXELS_API_KEY=...
 ```
+
+Para o **modelo pronto** (sem IA) também ter fotos, coloque a mesma `PEXELS_API_KEY` em `apps/web/.env.local`.
 
 Com `ANTHROPIC_API_KEY` no lugar da chave do OpenRouter, a geração usa o Claude. Se as duas estiverem preenchidas, vale a Anthropic; para forçar o OpenRouter, use `AI_PROVIDER=openrouter`.
 

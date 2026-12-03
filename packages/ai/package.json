@@ -9,6 +9,7 @@
     "./openrouter": "./src/providers/openrouter.ts",
     "./steps": "./src/steps.ts",
     "./guidelines": "./src/guidelines.ts",
+    "./media": "./src/media.ts",
     "./errors": "./src/errors.ts"
   },
   "scripts": {
