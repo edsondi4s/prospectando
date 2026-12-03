@@ -326,3 +326,14 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 - O heartbeat informa os provedores que aceitam escolha de modelo (`choosable`); o app valida o modelo contra eles.
 - `pnpm worker:diagnose` confere a chave e o modelo do Gemini.
 - Verificado: unitários com fetch falso (ai, worker, queue, web), typecheck e lint. Chamada real ao Gemini não testada aqui: sem chave nesta sessão.
+
+## Sites com visual premium e responsivo (2026-12-03)
+Vale para o modelo pronto e para os sites gerados por IA (mesmo compositor e renderer). Princípios tirados de análises públicas de design (DESIGN.md do getdesign.md, só como referência, sem copiar marcas): tipografia display grande, coluna contida com respiro, grades com linhas finas e índices numerados, faixas escuras de contraste e fotografia em destaque.
+- **Hero:** título display fluido (até 72 px), rótulo com traço, parágrafo de abertura, botão principal com seta e botão "Ver contatos". O hero imersivo alinha o texto à coluna, como capa de revista. A avaliação do Google só aparece se vier dos dados do lead.
+- **Seções:** abertura editorial (rótulo, título e introdução lado a lado), cards numerados (01, 02…) com ícone em tom da marca e elevação suave, perguntas frequentes em duas colunas com divisórias, chamada final em duas colunas.
+- **Contato:** cartão com telefone, WhatsApp, e-mail e endereço (com ícones e links), e botões "Falar no WhatsApp" e "Ligar agora".
+- **Cabeçalho:** monograma, links com sublinhado animado, efeito de vidro e **menu no celular** (sem JavaScript).
+- **Rodapé:** faixa escura em três colunas (marca, navegação e contato) e "Voltar ao topo".
+- **Sem fotos** (sem `PEXELS_API_KEY`): placeholders em degradê com as cores da marca, no lugar da caixa tracejada.
+- Schema: `text.variant` opcional (`eyebrow`, `lead`, `stat`, `label`); documentos antigos continuam válidos.
+- Verificado: unitários (auditoria sem problemas nos modelos prontos), typecheck, lint e axe WCAG 2.1 AA sem violações em 4 segmentos, com e sem fotos, em desktop e celular. Capturas em `docs/screenshots/site-premium-*.png`.

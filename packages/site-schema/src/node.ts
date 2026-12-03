@@ -165,7 +165,17 @@ export const PROPS_SCHEMAS = {
   stack: z.object({}).strict(),
   grid: z.object({}).strict(),
   heading: z.object({ level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]), text: plain(200).pipe(z.string().min(1)) }).strict(),
-  text: z.object({ content: richTextSchema }).strict(),
+  text: z
+    .object({
+      content: richTextSchema,
+      /**
+       * Papel tipográfico (opcional): eyebrow = rótulo curto acima do título;
+       * lead = parágrafo de abertura maior; stat = número/dado em destaque;
+       * label = legenda pequena de um dado.
+       */
+      variant: z.enum(["eyebrow", "lead", "stat", "label"]).optional(),
+    })
+    .strict(),
   image: z
     .object({
       source: imageSourceSchema,

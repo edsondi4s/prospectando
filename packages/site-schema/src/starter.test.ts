@@ -51,9 +51,10 @@ describe("buildStarterSite", () => {
   it("usa os dados reais do lead (contato, avaliação, cidade)", () => {
     const doc = buildStarterSite(FULL)
     const json = JSON.stringify(doc)
-    expect(json).toContain("Telefone: (85) 99999-0000")
+    expect(json).toContain('"text":"(85) 99999-0000","href":"tel:+5585999990000"')
     expect(json).toContain("https://wa.me/5585999990000")
-    expect(json).toContain("4,6 no Google (120 avaliações)")
+    expect(json).toContain("★ 4,6")
+    expect(json).toContain("120 avaliações no Google")
     expect(doc.pages[0]?.seo.title).toBe("Padaria Sol Nascente | Padaria em Fortaleza")
     expect(texts(home(doc))[0]).toMatch(/Fortaleza/)
   })
