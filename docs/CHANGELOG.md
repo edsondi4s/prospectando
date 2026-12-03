@@ -377,7 +377,8 @@ Vale para o modelo pronto e para os sites gerados por IA (mesmo compositor e ren
   - automático após 2,5 s de pausa, com controle de revisão: se outra aba ou pessoa salvou antes, nada é sobrescrito e o editor pede para recarregar;
   - "Criar versão" guarda um snapshot no histórico.
 
-Migrations: `20261211000100_lead_delete_editor` e `20261212000100_shared_prototype_performance` (aplicadas no projeto de desenvolvimento).
+Migrations: `20261211000100_lead_delete_editor`, `20261212000100_shared_prototype_performance` e `20261212000200_prototype_fill_fix` (aplicadas no projeto de desenvolvimento). A última corrige o trigger que copia `business`/`language` da versão: com snapshot sem `business`, ele zerava `language`. O shim de testes ganhou `storage.buckets`/`storage.objects`.
+- pgTAP: 231 testes passando localmente (Postgres 16 + shim).
 
 **Verificado:**
 - 30 tarefas de lint, typecheck e testes; site-schema com 47 testes. Os testes cobrem todos os modelos de todas as seções (documento válido, H1 único, sem erros de auditoria), operações, SEO automático, velocidade e snippets.
