@@ -15,7 +15,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
       user={{ name: profile?.full_name ?? "", email: profile?.email ?? user.email ?? "" }}
     >
       <div className="mb-8 grid gap-4">
-        <h1 className="text-xl font-semibold tracking-tight">Minha conta</h1>
+        <h1 className="font-display font-medium tracking-[-0.02em] text-[28px] leading-tight">Minha conta</h1>
         <nav aria-label="Conta" className="flex gap-1">
           <NavLink href="/account/profile" icon={<User />}>
             Perfil

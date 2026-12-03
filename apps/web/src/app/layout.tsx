@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import { headers } from "next/headers"
 import { Providers } from "@/components/providers"
-import { geistSans } from "./fonts"
+import { newsreader, poppins } from "./fonts"
 import "./globals.css"
 
 export const metadata: Metadata = {
@@ -14,15 +14,15 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0b0d12" },
-    { media: "(prefers-color-scheme: light)", color: "#f7f7f9" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e0f11" },
+    { media: "(prefers-color-scheme: light)", color: "#fcfff7" },
   ],
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined
   return (
-    <html lang="pt-BR" className={geistSans.variable} suppressHydrationWarning>
+    <html lang="pt-BR" className={`${poppins.variable} ${newsreader.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh">
         <Providers nonce={nonce}>{children}</Providers>
       </body>

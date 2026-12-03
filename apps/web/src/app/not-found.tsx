@@ -5,7 +5,7 @@ export default function NotFound() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
       <p className="font-mono text-sm text-muted-foreground">404</p>
-      <h1 className="text-2xl font-semibold tracking-tight">Página não encontrada</h1>
+      <h1 className="font-display font-medium tracking-[-0.02em] text-3xl leading-tight">Página não encontrada</h1>
       <p className="max-w-sm text-sm text-muted-foreground">
         O endereço não existe ou você não tem acesso a este recurso.
       </p>

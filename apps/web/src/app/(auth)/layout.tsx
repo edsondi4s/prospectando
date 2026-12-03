@@ -17,7 +17,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <Logo />
         </Link>
         <figure className="relative max-w-md">
-          <blockquote className="text-2xl leading-snug font-medium tracking-tight text-balance">
+          <blockquote className="font-display text-[32px] leading-[1.15] font-medium tracking-[-0.02em] text-balance">
             “Da descoberta do lead ao protótipo publicado — em um único fluxo, com segurança de ponta a ponta.”
           </blockquote>
           <figcaption className="mt-4 text-sm text-muted-foreground">Plataforma LeadStudio AI</figcaption>

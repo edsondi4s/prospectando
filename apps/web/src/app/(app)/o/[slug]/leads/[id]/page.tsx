@@ -164,7 +164,7 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
         </Link>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="grid min-w-0 gap-2">
-            <h1 className="text-xl font-semibold tracking-tight break-words">{lead.name}</h1>
+            <h1 className="font-display font-medium tracking-[-0.02em] text-[28px] leading-tight break-words">{lead.name}</h1>
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <ScoreBadge score={lead.opportunity_score} />
               {lead.niche ? <Badge>{lead.niche}</Badge> : null}

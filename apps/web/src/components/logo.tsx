@@ -1,21 +1,12 @@
 import { cn } from "@leadstudio/ui/cn"
-import { useId } from "react"
 
 export function LogoMark({ className }: { className?: string }) {
-  // id único por instância: gradientes com id duplicado deixam de renderizar
-  // quando a primeira ocorrência está em um elemento oculto (display: none).
-  const gradientId = `ls-g-${useId().replace(/[^a-zA-Z0-9-]/g, "")}`
+  // Marca em lima elétrico (DESIGN.md) com traço quase preto: legível nos dois temas.
   return (
     <svg viewBox="0 0 32 32" aria-hidden className={cn("size-7", className)}>
-      <defs>
-        <linearGradient id={gradientId} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#635BFF" />
-          <stop offset="1" stopColor="#8B5CF6" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="8" fill={`url(#${gradientId})`} />
-      <path d="M10 9v14h12" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <circle cx="21" cy="11" r="2.4" fill="#fff" />
+      <rect width="32" height="32" rx="9" fill="#C5FF3D" />
+      <path d="M10 9v14h12" stroke="#0E0F11" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <circle cx="21" cy="11" r="2.4" fill="#0E0F11" />
     </svg>
   )
 }

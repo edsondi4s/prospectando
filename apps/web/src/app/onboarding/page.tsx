@@ -25,7 +25,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 pb-24">
-        <h1 className="text-2xl font-semibold tracking-tight">Crie sua organização</h1>
+        <h1 className="font-display font-medium tracking-[-0.02em] text-3xl leading-tight">Crie sua organização</h1>
         <p className="mt-2 mb-8 text-sm text-muted-foreground">
           A organização reúne sua equipe, leads, protótipos e configurações. Os dados são isolados das demais organizações.
         </p>

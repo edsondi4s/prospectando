@@ -89,10 +89,10 @@ export default function LandingPage() {
           <Badge tone="primary" className="mb-6">
             <Sparkles aria-hidden /> Acesso antecipado
           </Badge>
-          <h1 className="text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
+          <h1 className="font-display text-[40px] leading-[1.08] font-medium tracking-[-0.025em] text-balance sm:text-[60px]">
             Encontre clientes.
             <br />
-            <span className="bg-gradient-to-r from-primary-text to-secondary bg-clip-text text-transparent">
+            <span className="text-primary-text">
               Entregue o site antes da reunião.
             </span>
           </h1>

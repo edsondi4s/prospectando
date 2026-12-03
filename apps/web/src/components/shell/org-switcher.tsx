@@ -25,7 +25,7 @@ export function OrgSwitcher({ current, organizations }: { current: OrgOption | n
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="flex w-full items-center gap-2.5 rounded-md p-1.5 text-left transition-colors outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-primary to-secondary text-xs font-semibold text-white">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
           {(current?.name ?? "?").slice(0, 1).toUpperCase()}
         </span>
         <span className="grid min-w-0 flex-1">

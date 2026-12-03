@@ -337,3 +337,10 @@ Vale para o modelo pronto e para os sites gerados por IA (mesmo compositor e ren
 - **Sem fotos** (sem `PEXELS_API_KEY`): placeholders em degradê com as cores da marca, no lugar da caixa tracejada.
 - Schema: `text.variant` opcional (`eyebrow`, `lead`, `stat`, `label`); documentos antigos continuam válidos.
 - Verificado: unitários (auditoria sem problemas nos modelos prontos), typecheck, lint e axe WCAG 2.1 AA sem violações em 4 segmentos, com e sem fotos, em desktop e celular. Capturas em `docs/screenshots/site-premium-*.png`.
+
+## Painel com o design Resolutai (2026-12-03)
+- Novo `DESIGN.md` na raiz, baseado no DESIGN.md "Resolutai" (DesignMD): canvas `#0E0F11`, superfícies `#1D1D20`, acento lima `#C5FF3D`; tema claro derivado com lima escurecido (`#4F7000`) para contraste AA.
+- Tokens de `packages/ui/src/styles.css` reescritos (cores, raios 8/12/16/24px). Botões em pílula; avatar, seletor de organização, logo e favicon em lima.
+- Tipografia: Poppins (interface) + Newsreader (títulos, `font-display`), auto-hospedadas. Newsreader substitui a Sentient do original, sem distribuição em pacote.
+- Sites gerados para leads não mudam (têm temas próprios).
+- Verificado: typecheck, lint, testes; axe com 0 violações em `/`, `/login`, `/signup` e página de componentes, tema escuro e claro, 1280px e 390px. Prints em `docs/screenshots/painel-resolutai-*.png`.

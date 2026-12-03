@@ -25,7 +25,7 @@ export function Avatar({
       {src ? <AvatarPrimitive.Image src={src} alt="" className="aspect-square size-full object-cover" /> : null}
       <AvatarPrimitive.Fallback
         delayMs={src ? 300 : 0}
-        className="flex size-full items-center justify-center bg-gradient-to-br from-primary/80 to-secondary/80 text-[11px] font-semibold text-white"
+        className="flex size-full items-center justify-center bg-primary text-[11px] font-semibold text-primary-foreground"
       >
         {initialsOf(name)}
       </AvatarPrimitive.Fallback>
