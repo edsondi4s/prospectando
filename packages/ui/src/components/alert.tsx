@@ -30,7 +30,10 @@ export function Alert({
       <Icon aria-hidden />
       <div className="grid gap-0.5">
         {title ? <p className="font-medium">{title}</p> : null}
-        {children ? <div className="text-muted-foreground [&_a]:text-primary-text [&_a]:underline">{children}</div> : null}
+        {/* Sobre fundos coloridos (aviso, erro, sucesso) o texto secundário não tem contraste AA: usa a cor principal. */}
+        {children ? (
+          <div className={cn(tone === "info" ? "text-muted-foreground" : "text-foreground", "[&_a]:text-primary-text [&_a]:underline")}>{children}</div>
+        ) : null}
       </div>
     </div>
   )

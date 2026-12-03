@@ -391,8 +391,8 @@ export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canReque
             )}
           </div>
           {!generatorAvailable && generatorProblem ? (
-            <Alert tone="warning">
-              <span className="font-medium">Geração com IA indisponível.</span> {generatorProblem}
+            <Alert tone="warning" title="Geração com IA indisponível.">
+              {generatorProblem}
             </Alert>
           ) : null}
           <p className="text-xs text-muted-foreground">
