@@ -320,6 +320,77 @@ function RequestDialog({
   )
 }
 
+/** Nova tentativa com outro modelo: reaproveita as etapas já concluídas do job. */
+function RetryModelDialog({ orgId, jobId, current, modelChoice, disabled }: { orgId: string; jobId: string; current: string | null; modelChoice: ModelChoice; disabled: boolean }) {
+  const [open, setOpen] = React.useState(false)
+  const [model, setModel] = React.useState("")
+  const [modelError, setModelError] = React.useState<string | undefined>()
+  const [pending, startTransition] = React.useTransition()
+  const router = useRouter()
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const chosen = model.trim()
+    if (!chosen) {
+      setModelError("Escolha o modelo para a nova tentativa.")
+      return
+    }
+    if (!MODEL_ID.test(chosen)) {
+      setModelError("Use o id do modelo como aparece no OpenRouter, ex.: google/gemini-2.5-flash.")
+      return
+    }
+    startTransition(async () => {
+      const result = await retryGenerationAction({ orgId, jobId, model: chosen })
+      if (!result.ok) {
+        if (result.fieldErrors?.model) setModelError(result.fieldErrors.model)
+        else toast.error(result.error)
+        return
+      }
+      rememberModel(orgId, chosen)
+      toast.success(result.message ?? "Geração retomada.")
+      setOpen(false)
+      router.refresh()
+    })
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (next) {
+          setModelError(undefined)
+          const stored = storedModel(orgId)
+          setModel(stored && stored !== current ? stored : "")
+        }
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant="secondary" size="sm" disabled={disabled}>
+          <Sparkles aria-hidden /> Tentar com outro modelo
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-lg">
+        <form onSubmit={submit} className="grid gap-4">
+          <DialogHeader>
+            <DialogTitle>Tentar com outro modelo</DialogTitle>
+            <DialogDescription>
+              As etapas já concluídas são reaproveitadas; só as que faltam usam o novo modelo.
+              {current ? ` Modelo anterior: ${current}.` : ""} Modelos gratuitos podem falhar nas etapas longas (textos); os recomendados costumam concluir.
+            </DialogDescription>
+          </DialogHeader>
+          <ModelPicker choice={modelChoice} value={model} onChange={(v) => { setModel(v); setModelError(undefined) }} error={modelError} />
+          <DialogFooter>
+            <Button type="submit" disabled={pending}>
+              {pending ? <Spinner aria-hidden /> : <RotateCcw aria-hidden />} Tentar novamente
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canRequest, generatorAvailable, budget, leadDeleted, activeGuidelines, generatorProblem, modelChoice }: Props) {
   const job = useLiveJob(initialJob)
   const [pending, startTransition] = React.useTransition()
@@ -371,6 +442,9 @@ export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canReque
               >
                 <RotateCcw aria-hidden /> Tentar novamente
               </Button>
+            ) : null}
+            {(job.status === "failed" || job.status === "canceled") && canRequest && job.engine === "ai" && modelChoice ? (
+              <RetryModelDialog orgId={orgId} jobId={job.id} current={job.model} modelChoice={modelChoice} disabled={pending || !generatorAvailable || overBudget} />
             ) : null}
           </div>
         </div>

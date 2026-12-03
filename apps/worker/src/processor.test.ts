@@ -89,7 +89,7 @@ describe("processGeneration", () => {
     expect(modelOf({ model: "x; drop" })).toBeUndefined()
     expect(modelOf(null)).toBeUndefined()
     const msg = failureMessage("llm_invalid_output", new GenerationError("llm_invalid_output", "A etapa copywriting não produziu saída válida após 3 tentativas."))
-    expect(msg).toContain("tente outro modelo")
+    expect(msg).toContain("Tentar com outro modelo")
     expect(msg).toContain("copywriting")
     expect(msg.length).toBeLessThanOrEqual(500)
     expect(failureMessage("budget_exceeded", new GenerationError("budget_exceeded", "x"))).toBe("O orçamento mensal de IA da organização foi atingido.")

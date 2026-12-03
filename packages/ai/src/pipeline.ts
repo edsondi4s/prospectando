@@ -80,23 +80,95 @@ function zodIssues(error: z.ZodError): string[] {
   return error.issues.slice(0, MAX_ISSUES).map((i) => `${i.path.map(String).join(".") || "(raiz)"}: ${i.message}`)
 }
 
-function validateOutput<S extends LlmStep>(
-  def: PromptDefinition<S>,
-  value: unknown,
-  state: PipelineState,
-): { ok: true; output: StepOutput<S> } | { ok: false; issues: string[] } {
+type Validation<S extends LlmStep> =
+  | { ok: true; output: StepOutput<S> }
+  | { ok: false; issues: string[]; /** Saída válida no schema, reprovada só nas regras da etapa. */ soft?: StepOutput<S> }
+
+function validateOutput<S extends LlmStep>(def: PromptDefinition<S>, value: unknown, state: PipelineState): Validation<S> {
   const parsed = def.schema.safeParse(value)
   if (!parsed.success) return { ok: false, issues: zodIssues(parsed.error) }
   const output = parsed.data as StepOutput<S>
   const issues = def.check?.(output, state) ?? []
-  return issues.length > 0 ? { ok: false, issues: issues.slice(0, MAX_ISSUES) } : { ok: true, output }
+  return issues.length > 0 ? { ok: false, issues: issues.slice(0, MAX_ISSUES), soft: output } : { ok: true, output }
 }
 
-function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
+type Json = Record<string, unknown> | unknown[]
+const isContainer = (v: unknown): v is Json => typeof v === "object" && v !== null
+
+function at(root: unknown, path: PropertyKey[]): unknown {
+  let cur = root
+  for (const key of path) {
+    if (!isContainer(cur)) return undefined
+    cur = (cur as Record<PropertyKey, unknown>)[key]
+  }
+  return cur
+}
+
+/** Corta no último espaço antes do limite (texto não termina no meio da palavra). */
+function truncateText(text: string, max: number): string {
+  const chars = [...text]
+  if (chars.length <= max) return text
+  const cut = chars.slice(0, max).join("")
+  const space = cut.lastIndexOf(" ")
+  return (space >= max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:–—-]+$/u, "")
+}
+
+/**
+ * Corrige erros mecânicos de formato antes de validar: textos e listas acima do
+ * limite são encurtados e chaves fora do schema são removidas. Não inventa
+ * conteúdo: só reduz o que o modelo escreveu. Devolve o valor ajustado e quantas
+ * correções foram feitas.
+ */
+export function fitToSchema(schema: z.ZodType, value: unknown, rounds = 4): { value: unknown; fixes: number } {
+  if (!isContainer(value)) return { value, fixes: 0 }
+  const copy = structuredClone(value)
+  let fixes = 0
+  for (let round = 0; round < rounds; round++) {
+    const parsed = schema.safeParse(copy)
+    if (parsed.success) break
+    let changed = false
+    for (const issue of parsed.error.issues) {
+      const parentPath = issue.path.slice(0, -1)
+      const key = issue.path[issue.path.length - 1]
+      if (issue.code === "too_big" && key !== undefined && typeof issue.maximum === "number") {
+        const parent = at(copy, parentPath)
+        if (!isContainer(parent)) continue
+        const target = parent as Record<PropertyKey, unknown>
+        const current = target[key]
+        const max = Number(issue.maximum)
+        if (issue.origin === "string" && typeof current === "string") {
+          target[key] = truncateText(current, max)
+          changed = true
+          fixes++
+        } else if (issue.origin === "array" && Array.isArray(current)) {
+          target[key] = current.slice(0, max)
+          changed = true
+          fixes++
+        }
+      } else if (issue.code === "unrecognized_keys") {
+        const obj = at(copy, issue.path)
+        if (!isContainer(obj) || Array.isArray(obj)) continue
+        for (const k of issue.keys) Reflect.deleteProperty(obj, k)
+        changed = true
+        fixes++
+      }
+    }
+    if (!changed) break
+  }
+  return { value: copy, fixes }
+}
+
+/** JSON.parse tolerante: aceita BOM e vírgula sobrando antes de } ou ]. */
+export function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
+  const body = text.replace(/^\uFEFF/, "").trim()
   try {
-    return { ok: true, value: JSON.parse(text) as unknown }
+    return { ok: true, value: JSON.parse(body) as unknown }
   } catch {
-    return { ok: false }
+    try {
+      return { ok: true, value: JSON.parse(body.replace(/,(\s*[}\]])/g, "$1")) as unknown }
+    } catch {
+      return { ok: false }
+    }
   }
 }
 
@@ -110,6 +182,7 @@ async function runLlmStep<S extends LlmStep>(def: PromptDefinition<S>, state: Pi
   const hash = promptHash(def as PromptDefinition<LlmStep>)
   const maxAttempts = 1 + (deps.maxRepairs ?? 2)
   let repair: { previousOutput: string; issues: string[] } | undefined
+  let lastIssues: string[] = []
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     let response: StructuredResponse
@@ -161,15 +234,27 @@ async function runLlmStep<S extends LlmStep>(def: PromptDefinition<S>, state: Pi
     }
 
     const json = parseJson(response.text)
-    const result = json.ok ? validateOutput(def, json.value, state) : { ok: false as const, issues: ["A resposta não é um JSON válido."] }
+    const fitted = json.ok ? fitToSchema(def.schema, json.value) : null
+    const result: Validation<S> = fitted ? validateOutput(def, fitted.value, state) : { ok: false, issues: ["A resposta não é um JSON válido."] }
     if (result.ok) {
       await record(result.output, null)
       return result.output
     }
-    await record(json.ok ? json.value : { raw: response.text.slice(0, 20_000) }, result.issues)
+    lastIssues = result.issues
+    // Última tentativa: se o formato está certo e só sobraram regras de estilo
+    // da etapa, segue com a saída (a composição e a auditoria tratam o resto).
+    if (attempt === maxAttempts && result.soft !== undefined) {
+      await record(result.soft, result.issues.map((i) => `(aceito) ${i}`))
+      return result.soft
+    }
+    await record(fitted ? fitted.value : { raw: response.text.slice(0, 20_000) }, result.issues)
     repair = { previousOutput: response.text.slice(0, 60_000), issues: result.issues }
   }
-  throw new GenerationError("llm_invalid_output", `A etapa ${def.step} não produziu saída válida após ${maxAttempts} tentativas.`)
+  const detail = lastIssues.slice(0, 3).join(" | ").slice(0, 300)
+  throw new GenerationError(
+    "llm_invalid_output",
+    `A etapa ${def.step} não produziu saída válida após ${maxAttempts} tentativas.${detail ? ` Problemas: ${detail}` : ""}`,
+  )
 }
 
 /**
@@ -195,8 +280,10 @@ export async function runGeneration(ctx: PipelineContext, deps: PipelineDeps): P
     const saved = ctx.steps[step]?.output
     if (saved !== undefined) {
       const reused = validateOutput(def, saved, state)
-      if (reused.ok) {
-        Object.assign(state, { [step]: reused.output })
+      // Saída aceita com ressalvas na última tentativa também é reaproveitada.
+      const output = reused.ok ? reused.output : reused.soft
+      if (output !== undefined) {
+        Object.assign(state, { [step]: output })
         deps.onStep?.(step, "resume")
         continue
       }

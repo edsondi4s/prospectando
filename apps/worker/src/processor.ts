@@ -41,7 +41,7 @@ const DETAILED: ReadonlySet<GenerationErrorCode> = new Set(["llm_auth", "llm_una
 export function failureMessage(code: GenerationErrorCode, err: GenerationError | null): string {
   const base = GENERATION_ERROR_MESSAGES[code]
   if (!err || !DETAILED.has(code) || !err.message || err.message === base) return base
-  const hint = code === "llm_invalid_output" || code === "llm_truncated" ? " Modelos gratuitos falham com frequência nesta etapa; tente outro modelo." : ""
+  const hint = code === "llm_invalid_output" || code === "llm_truncated" ? " Modelos gratuitos falham com frequência nesta etapa; use “Tentar com outro modelo”." : ""
   return `${base}${hint} Detalhe: ${err.message}`.slice(0, 500)
 }
 

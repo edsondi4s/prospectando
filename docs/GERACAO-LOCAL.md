@@ -45,7 +45,7 @@ No diálogo **Gerar site com IA** aparece o campo **Modelo de IA** (só quando o
 
 - **Melhor qualidade:** Claude Sonnet (pago, alguns centavos por site).
 - **Melhor custo-benefício:** Gemini Flash ou GPT mini (pagos, frações de centavo por etapa) — quase nunca erram o formato.
-- **Grátis:** o gratuito recomendado da lista, ou `openrouter/free`. Funcionam, mas falham com mais frequência nas etapas longas (textos e estrutura). Se a geração falhar com "não produziu um conteúdo válido", tente de novo ou troque de modelo.
+- **Grátis:** o gratuito recomendado da lista, ou `openrouter/free`. Funcionam, mas falham com mais frequência nas etapas longas (textos e estrutura). Se a geração falhar com "não produziu um conteúdo válido", use **Tentar com outro modelo** no painel do lead: as etapas concluídas são reaproveitadas e só as que faltam usam o novo modelo.
 
 Modelos pagos precisam de créditos na conta do OpenRouter (openrouter.ai → Credits). A mesma chave serve para todos os modelos.
 

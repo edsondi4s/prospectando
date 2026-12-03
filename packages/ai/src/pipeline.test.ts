@@ -400,10 +400,63 @@ describe("pipeline de geração", () => {
     expect(repairReq?.repair?.issues.length).toBeGreaterThan(0)
   })
 
+  it("aceita, na última tentativa, saída válida no formato que só falha nas regras da etapa", async () => {
+    const provider = new FakeProvider((step) => {
+      if (step !== "copywriting") return undefined
+      const bad = structuredClone(FIXTURES.copywriting)
+      const page = bad.pages[0]
+      if (page) page.seo.title = "Curto"
+      return { text: JSON.stringify(bad) }
+    })
+    const h = harness(provider)
+    await h.run()
+    expect(h.persisted).toHaveLength(1)
+    const copyCalls = h.calls.filter((c) => c.step === "copywriting")
+    expect(copyCalls).toHaveLength(3)
+    expect(copyCalls[2]?.validation_errors?.[0]).toMatch(/^\(aceito\)/)
+  })
+
+  it("corrige textos longos, listas grandes, chaves extras e vírgula sobrando sem gastar reparo", async () => {
+    const provider = new FakeProvider((step) => {
+      if (step !== "analyze_lead") return undefined
+      const long = {
+        ...FIXTURES.analyze_lead,
+        knownFacts: [`${"Fica num bairro muito tradicional ".repeat(10)}de São Paulo`],
+        dataGaps: ["a", "b", "c", "d", "e", "f", "g", "h"],
+        extra: "remover",
+      }
+      return { text: `\uFEFF${JSON.stringify(long).replace(/}$/, ",}")}` }
+    })
+    const h = harness(provider)
+    await h.run()
+    const calls = h.calls.filter((c) => c.step === "analyze_lead")
+    expect(calls).toHaveLength(1)
+    const out = calls[0]?.output as { knownFacts: string[]; dataGaps: string[]; extra?: string }
+    expect(out.knownFacts[0]?.length).toBeLessThanOrEqual(200)
+    expect(out.knownFacts[0]).not.toMatch(/\s$/)
+    expect(out.dataGaps).toHaveLength(6)
+    expect(out.extra).toBeUndefined()
+  })
+
+  it("reaproveita checkpoint aceito com ressalvas", async () => {
+    const provider = new FakeProvider()
+    const steps: PipelineContext["steps"] = {}
+    for (const s of ["analyze_lead", "segment", "positioning", "site_plan", "page_structure"] as const) steps[s] = { output: FIXTURES[s] }
+    const copy = structuredClone(FIXTURES.copywriting)
+    const page = copy.pages[0]
+    if (page) page.seo.title = "Curto"
+    steps.copywriting = { output: copy }
+    const h = harness(provider, { steps })
+    await h.run()
+    expect(provider.requests.map((r) => r.step)).toEqual(["visual_identity"])
+  })
+
   it("falha após esgotar os reparos", async () => {
     const provider = new FakeProvider((step) => (step === "segment" ? { text: "não é json" } : undefined))
     const h = harness(provider)
-    await expectCode(h.run(), "llm_invalid_output")
+    const err = await h.run().then(() => null, (e: unknown) => e)
+    expect((err as GenerationError).code).toBe("llm_invalid_output")
+    expect((err as GenerationError).message).toContain("Problemas: A resposta não é um JSON válido.")
     expect(h.calls.filter((c) => c.step === "segment")).toHaveLength(3)
     expect(h.persisted).toHaveLength(0)
   })

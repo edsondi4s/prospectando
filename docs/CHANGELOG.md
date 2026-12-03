@@ -307,3 +307,14 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
   - e2e atualizado.
   - O catálogo real do OpenRouter não foi acessado aqui (domínio bloqueado nesta sessão).
 
+
+## Geração mais tolerante e nova tentativa com outro modelo (2026-12-03)
+- **Correção automática de erros mecânicos** antes de validar cada etapa (sem inventar conteúdo):
+  - texto acima do limite é cortado no último espaço; lista com itens demais fica com os primeiros;
+  - chaves fora do formato são removidas;
+  - JSON com BOM ou vírgula sobrando antes de `}`/`]` é aceito.
+- **Última tentativa com ressalvas:** se o formato está certo e só restam regras de estilo da etapa (ex.: título de SEO curto), a saída é aceita e as ressalvas ficam registradas em `ai_generations.validation_errors` com o prefixo "(aceito)". O checkpoint é reaproveitado ao retomar.
+- A mensagem de falha de formato agora lista os primeiros problemas encontrados.
+- **"Tentar com outro modelo"** (job de IA com falha ou cancelado, worker no OpenRouter): escolhe outro modelo e retoma da última etapa concluída.
+  - Migration `20261210000100_retry_generation_model`: `retry_generation(p_job, p_model)` valida o id, grava o modelo em `input.model` e registra na auditoria. `p_model` vazio volta ao padrão do worker; ausente mantém o modelo do job.
+- Verificado: pgTAP (204), unitários (ai 53, worker 15, web 27), typecheck e lint. Chamada real a modelos do OpenRouter não testada aqui (domínio bloqueado nesta sessão).

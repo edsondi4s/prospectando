@@ -21,12 +21,38 @@ const UNAVAILABLE = failure("O gerador de sites está indisponível no momento. 
   code: "generator_unavailable",
 })
 
+const modelSchema = z.string().trim().regex(OPENROUTER_MODEL_ID, "Id de modelo inválido (ex.: google/gemini-2.5-flash).")
+
+/**
+ * A escolha de modelo só vale com o OpenRouter; o id é conferido no catálogo
+ * quando ele está disponível (sem catálogo, aceita o id digitado).
+ */
+async function chooseModel(
+  model: string | undefined,
+  status: Awaited<ReturnType<typeof getGeneratorStatus>>,
+): Promise<{ ok: true; model: string | undefined } | { ok: false; result: ActionResult<never> }> {
+  const chosen = model && status.online && status.provider === "openrouter" ? model : undefined
+  if (chosen && chosen !== "openrouter/free") {
+    const catalog = await getModelCatalog()
+    if (catalog && !catalog.models.some((m) => m.id === chosen)) {
+      return {
+        ok: false,
+        result: failure("Modelo não encontrado no OpenRouter.", {
+          code: "validation_failed",
+          fieldErrors: { model: "Este modelo não existe no OpenRouter ou não aceita resposta estruturada." },
+        }),
+      }
+    }
+  }
+  return { ok: true, model: chosen }
+}
+
 const requestSchema = z.object({
   orgId: uuidSchema,
   leadId: uuidSchema,
   instructions: z.string().trim().max(1000, "Use no máximo 1000 caracteres.").optional(),
   /** Modelo do OpenRouter para este pedido (vazio = padrão do worker). */
-  model: z.string().trim().regex(OPENROUTER_MODEL_ID, "Id de modelo inválido (ex.: google/gemini-2.5-flash).").optional(),
+  model: modelSchema.optional(),
   /** Gerada no cliente por abertura do formulário: clique duplo não cria dois jobs. */
   idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,80}$/),
 })
@@ -42,14 +68,9 @@ export async function requestGenerationAction(input: unknown): Promise<ActionRes
   const status = await getGeneratorStatus()
   if (!generatorAvailable(status)) return UNAVAILABLE
 
-  // A escolha de modelo só vale com o OpenRouter; confere o id no catálogo quando ele está disponível.
-  const chosen = model && status.online && status.provider === "openrouter" ? model : undefined
-  if (chosen && chosen !== "openrouter/free") {
-    const catalog = await getModelCatalog()
-    if (catalog && !catalog.models.some((m) => m.id === chosen)) {
-      return failure("Modelo não encontrado no OpenRouter.", { code: "validation_failed", fieldErrors: { model: "Este modelo não existe no OpenRouter ou não aceita resposta estruturada." } })
-    }
-  }
+  const choice = await chooseModel(model, status)
+  if (!choice.ok) return choice.result
+  const chosen = choice.model
 
   const supabase = await createClient()
   const { data, error } = await supabase.rpc("request_site_generation", {
@@ -85,21 +106,38 @@ export async function cancelGenerationAction(input: unknown): Promise<ActionResu
   return success(undefined, "Geração cancelada.")
 }
 
+const retrySchema = jobSchema.extend({
+  /** Outro modelo do OpenRouter para a nova tentativa (ausente = mantém o do job). */
+  model: modelSchema.optional(),
+})
+
 export async function retryGenerationAction(input: unknown): Promise<ActionResult<{ jobId: string }>> {
-  const parsed = parseInput(jobSchema, input)
+  const parsed = parseInput(retrySchema, input)
   if (!parsed.ok) return parsed.result
   const ctx = await authorizeOrgAction(parsed.data.orgId, "generation.request")
   if (!ctx) return FORBIDDEN
   if (!(await checkRateLimit("generation", ctx.user.id))) return RATE_LIMITED
-  if (!generatorAvailable(await getGeneratorStatus())) return UNAVAILABLE
+  const status = await getGeneratorStatus()
+  if (!generatorAvailable(status)) return UNAVAILABLE
+
+  const choice = await chooseModel(parsed.data.model, status)
+  if (!choice.ok) return choice.result
 
   const supabase = await createClient()
-  const { data, error } = await supabase.rpc("retry_generation", { p_job: parsed.data.jobId })
+  const { data, error } = await supabase.rpc("retry_generation", {
+    p_job: parsed.data.jobId,
+    ...(choice.model ? { p_model: choice.model } : {}),
+  })
   const row = data?.[0]
   if (error || !row) return failure(dbErrorMessage(error), { code: toDbErrorCode(error) })
   await enqueue(row.job_id)
   revalidatePath(`/o/${ctx.org.slug}`, "layout")
-  return success({ jobId: row.job_id }, "Geração retomada a partir da última etapa concluída.")
+  return success(
+    { jobId: row.job_id },
+    choice.model
+      ? `Geração retomada com ${choice.model}, a partir da última etapa concluída.`
+      : "Geração retomada a partir da última etapa concluída.",
+  )
 }
 
 /** Fotos/vídeo do banco licenciado para o modelo pronto; sem chave ou com falha, segue com placeholders. */

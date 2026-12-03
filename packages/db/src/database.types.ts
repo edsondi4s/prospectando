@@ -614,7 +614,7 @@ export interface Database {
         Returns: { job_id: string; status: GenerationStatusEnum; created: boolean }[]
       }
       cancel_generation: { Args: { p_job: string }; Returns: undefined }
-      retry_generation: { Args: { p_job: string }; Returns: { job_id: string; status: GenerationStatusEnum }[] }
+      retry_generation: { Args: { p_job: string; p_model?: string }; Returns: { job_id: string; status: GenerationStatusEnum }[] }
       create_prototype_share_link: {
         Args: { p_prototype: string; p_days: number | null }
         Returns: { link_id: string; token: string; expires_at: string | null }[]
