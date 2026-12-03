@@ -24,6 +24,12 @@ export function SiteMotion() {
       },
       { rootMargin: "0px 0px -8% 0px", threshold: 0.12 },
     )
+    // O que já está na tela ao abrir aparece direto (sem piscar nem atrasar o LCP);
+    // só o conteúdo abaixo da dobra anima ao rolar.
+    const fold = window.innerHeight
+    root.querySelectorAll("[data-anim]").forEach((el) => {
+      if (el.getBoundingClientRect().top < fold) el.classList.add("is-visible")
+    })
     const watch = (scope: ParentNode) => scope.querySelectorAll("[data-anim]:not(.is-visible)").forEach((el) => io.observe(el))
     watch(root)
     root.classList.add("site-motion")

@@ -411,4 +411,6 @@ Cada tipo de seção ganhou layouts estruturalmente diferentes, escolhidos em mi
 - O vídeo só aparece nos layouts que o usam.
 - E2E: cada cadastro do e2e completo usa um IP de teste próprio. O limite de 5 cadastros por hora por IP continua valendo; com 6 cadastros no conjunto, o CI esbarrava nele.
 
+- Animações de entrada: o que já está na tela ao abrir o site aparece direto. Antes, começava transparente e podia ser lido pela verificação de acessibilidade no meio do esmaecimento; isso também atrasava o LCP. Só o conteúdo abaixo da dobra anima ao rolar.
+
 **Verificado:** 59 layouts renderizados no navegador em computador e celular (390 px), sem erros no console e sem rolagem horizontal.
