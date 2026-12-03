@@ -41,8 +41,8 @@ interface ImgRef {
 function imagesOf(page: SiteDocument["pages"][number]): ImgRef[] {
   const out: ImgRef[] = []
   ;(page.root.children ?? []).forEach((section, i) => {
-    if (section.type === "section" && section.props.backdrop) {
-      const img = section.props.backdrop.image
+    const img = section.type === "section" ? section.props.backdrop?.image : undefined
+    if (img) {
       out.push({ node: section, section: i, kind: img.kind, width: img.kind === "asset" ? img.width : undefined, priority: i === 0 })
     }
     walk(section, (n) => {

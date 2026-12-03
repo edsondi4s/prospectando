@@ -388,3 +388,27 @@ Migrations: `20261211000100_lead_delete_editor`, `20261212000100_shared_prototyp
 - Sem Supabase local neste ambiente, o salvamento real, o envio de imagens e os pixels e scripts não foram exercitados no navegador. Eles são cobertos pelo pgTAP `09_lead_delete_editor` e pelo e2e `e2e/full/editor.spec.ts`, que rodam no CI.
 - A busca no banco de fotos depende de `PEXELS_API_KEY`.
 - Capturas: `docs/screenshots/editor-secao.png` e `docs/screenshots/editor-modelos.png`.
+
+## Layouts por seção no editor (2026-12-03)
+Cada tipo de seção ganhou layouts estruturalmente diferentes, escolhidos em miniatura no editor. Trocar o layout mantém texto e fotos.
+- **Abertura (10):** texto e imagem, imagem e texto, centralizado, foto de fundo (texto à esquerda), foto de fundo centralizada, **vídeo de fundo** (texto na parte de baixo, estilo cinema), card sobre a foto, painel dividido, faixa de cor, tipográfico.
+- **Sobre (8):** imagem à esquerda/direita, foto larga no topo, foto de fundo, card sobre a foto, editorial, só texto, destaques em cards.
+- **Serviços e Diferenciais (8 cada):** cards, lista, linhas, editorial numerado, ícones centralizados, título ao lado, passo a passo, faixa de destaque.
+- **Galeria (7):** mosaico, alturas variadas, destaque e lista, faixa deslizante, texto e fotos, grade uniforme, fotos largas.
+- **Perguntas (5):** duas colunas, **sanfona** (abre ao clicar, funciona sem JavaScript), sanfona com título ao lado, coluna única, cards.
+- **Chamada (6):** faixa com botão, centralizado, foto de fundo, card, com WhatsApp e telefone, discreto.
+- **Contato (5):** texto e contatos, card por canal, faixa de cor, centralizado, compacto.
+
+**Detalhes:**
+- Layouts com foto de fundo funcionam sem foto: o fundo usa um degradê com as cores da marca até uma foto ser escolhida. Antes, a abertura "Foto de fundo" sem foto virava "Centralizado".
+- Escolha do vídeo de fundo no editor: busca no banco de vídeos (Pexels) pelo servidor, com prévia ao passar o mouse. A chave nunca chega ao navegador.
+- Ícones sobre a cor da marca passam a usar a cor de texto claro (antes sumiam).
+- Schema: `backdrop.image` agora é opcional; `overlay` ganhou `none` (foto limpa com card). Novo componente `accordion`; `gallery.layout` aceita `mosaic`, `masonry` ou `strip`. O conteúdo das seções (usado pela IA) não mudou.
+
+**Testes novos:**
+- Todo layout gera estrutura diferente dos outros do mesmo tipo.
+- Todo layout é válido como primeira seção (H1 único) e com fotos e vídeo reais.
+- O vídeo só aparece nos layouts que o usam.
+- E2E: cada cadastro do e2e completo usa um IP de teste próprio. O limite de 5 cadastros por hora por IP continua valendo; com 6 cadastros no conjunto, o CI esbarrava nele.
+
+**Verificado:** 59 layouts renderizados no navegador em computador e celular (390 px), sem erros no console e sem rolagem horizontal.

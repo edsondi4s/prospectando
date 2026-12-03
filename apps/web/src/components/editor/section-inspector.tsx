@@ -9,6 +9,7 @@ import {
   sectionSource,
   setSectionMediaExtra,
   setSectionPhoto,
+  stockImageUrl,
   updateLegacySectionStyle,
   updateNodeProps,
   updateSection,
@@ -28,15 +29,20 @@ import { Input, Textarea } from "@leadstudio/ui/input"
 import { Label } from "@leadstudio/ui/label"
 import { NativeSelect } from "@leadstudio/ui/select"
 import { Switch } from "@leadstudio/ui/switch"
-import { Check, ImageIcon, Monitor, Smartphone, X } from "lucide-react"
+import { Check, ImageIcon, Monitor, Smartphone, Video, X } from "lucide-react"
 import { useMemo, useState } from "react"
 import { ContentForm } from "./content-form"
 import { ImagePicker, photoThumbUrl } from "./image-picker"
+import { VideoPicker } from "./video-picker"
 import type { EditorApi } from "./use-editor"
 import { SectionThumb } from "./variant-preview"
 
 /** Modelos que não exibem a foto da seção (a descrição continua guardada). */
-const NO_IMAGE: Record<string, readonly string[]> = { hero: ["banner", "minimal"], about: ["text-only", "highlights"] }
+const NO_IMAGE: Record<string, readonly string[]> = { hero: ["banner", "minimal"], about: ["text-only", "highlights", "editorial"], cta: ["card", "minimal"] }
+/** Modelos com foto de fundo: sem foto, o fundo usa as cores da marca. */
+const BACKDROP: Record<string, readonly string[]> = { hero: ["immersive", "background-center", "video", "overlap"], about: ["background", "overlap"], cta: ["background"] }
+/** Modelos de abertura que tocam o vídeo de fundo. */
+const VIDEO_VARIANTS: readonly string[] = ["video", "immersive"]
 
 interface Common {
   editor: EditorApi
@@ -163,28 +169,57 @@ function PhotoSlot({ photo, label, onChange, onRemove }: { photo: Photo | undefi
 
 function ImagesGroup({ editor, pageId, section, src, orgId, prototypeId, assets, onAssetAdded }: Pick<Common, "editor" | "pageId" | "section" | "orgId" | "prototypeId" | "assets" | "onAssetAdded"> & { src: SectionSource }) {
   const [picking, setPicking] = useState<{ slot: string; label: string; cta?: boolean } | null>(null)
+  const [pickingVideo, setPickingVideo] = useState(false)
   const slots = imageSlots(src)
   const hidden = NO_IMAGE[src.kind]?.includes(src.variant) ?? false
+  const backdrop = BACKDROP[src.kind]?.includes(src.variant) ?? false
   const ctaImage = src.kind === "cta" ? src.media?.ctaImage : undefined
   const heroVideo = src.kind === "hero" ? src.media?.heroVideo : undefined
+  const showsVideo = src.kind === "hero" && VIDEO_VARIANTS.includes(src.variant)
   if (slots.length === 0 && src.kind !== "cta") return null
+  const description = hidden
+    ? "Este modelo não exibe foto; a escolhida volta ao trocar de modelo."
+    : backdrop
+      ? "Foto de fundo deste modelo. Sem foto, o fundo usa as cores da marca."
+      : "A descrição de cada foto é editada em Conteúdo."
 
   return (
-    <Group title="Imagens" description={hidden ? "Este modelo não exibe foto; a escolhida volta ao trocar de modelo." : "A descrição de cada foto é editada em Conteúdo."}>
+    <Group title="Imagens" description={description}>
       {slots.map((s) => (
         <PhotoSlot key={s.slot} photo={src.media?.images[s.slot]} label={s.label}
           onChange={() => setPicking(s)}
           onRemove={() => editor.apply((d) => setSectionPhoto(d, pageId, section.id, s.slot, null))} />
       ))}
-      {src.kind === "cta" ? (
-        <PhotoSlot photo={ctaImage} label="Foto de fundo (opcional)" onChange={() => setPicking({ slot: "cta", label: "Foto de fundo", cta: true })}
+      {src.kind === "cta" && !hidden ? (
+        <PhotoSlot photo={ctaImage} label={backdrop ? "Foto de fundo" : "Foto de fundo (opcional)"} onChange={() => setPicking({ slot: "cta", label: "Foto de fundo", cta: true })}
           onRemove={() => editor.apply((d) => setSectionMediaExtra(d, pageId, section.id, { ctaImage: null }))} />
       ) : null}
-      {heroVideo ? (
-        <div className="flex items-center justify-between gap-2 rounded-md border border-border p-2.5 text-sm">
-          <span>Vídeo de fundo · {heroVideo.credit.name}</span>
-          <Button size="sm" variant="ghost" onClick={() => editor.apply((d) => setSectionMediaExtra(d, pageId, section.id, { heroVideo: null }))}>Remover vídeo</Button>
+      {showsVideo || heroVideo ? (
+        <div className="flex items-center gap-3">
+          <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-surface-2">
+            {heroVideo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- capa do vídeo servida pela CDN do banco
+              <img src={stockImageUrl(heroVideo.poster.url, 200)} alt="" className="size-full object-cover" />
+            ) : (
+              <Video aria-hidden className="size-5 text-muted-foreground" />
+            )}
+          </div>
+          <div className="grid min-w-0 flex-1 gap-1">
+            <span className="truncate text-sm font-medium">Vídeo de fundo</span>
+            <span className="text-xs text-muted-foreground">
+              {heroVideo ? `Banco de vídeos · ${heroVideo.credit.name}${showsVideo ? "" : " · não exibido neste modelo"}` : "Sem vídeo: aparece a foto (ou as cores da marca)"}
+            </span>
+            <span className="flex gap-1">
+              {showsVideo ? <Button size="sm" variant="secondary" onClick={() => setPickingVideo(true)}>{heroVideo ? "Trocar" : "Escolher vídeo"}</Button> : null}
+              {heroVideo ? <Button size="sm" variant="ghost" onClick={() => editor.apply((d) => setSectionMediaExtra(d, pageId, section.id, { heroVideo: null }))}>Remover</Button> : null}
+            </span>
+          </div>
         </div>
+      ) : null}
+      {pickingVideo ? (
+        <VideoPicker open onOpenChange={setPickingVideo} orgId={orgId}
+          initialQuery={(src.content as SectionContent<"hero">).imageDescription}
+          onPick={(video) => editor.apply((d) => setSectionMediaExtra(d, pageId, section.id, { heroVideo: video }))} />
       ) : null}
       {picking ? (
         <ImagePicker open onOpenChange={(o) => !o && setPicking(null)} orgId={orgId} prototypeId={prototypeId} assets={assets} onAssetAdded={onAssetAdded}

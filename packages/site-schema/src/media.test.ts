@@ -62,11 +62,10 @@ describe("mídia de banco licenciado", () => {
     expect(all(hero).find((n) => n.type === "heading")?.style?.base.color).toBe("text")
   })
 
-  it("hero imersivo sem mídia vira centered com placeholder", () => {
+  it("hero com foto de fundo sem mídia mantém o fundo (degradê da marca) e não inventa imagem", () => {
     const hero = composeSection("hero", HERO, ctx({ hero: "immersive" }, false), true)
-    expect(hero.type === "section" ? hero.props.backdrop : "x").toBeUndefined()
-    const image = all(hero).find((n) => n.type === "image")
-    expect(image?.type === "image" ? image.props.source.kind : null).toBe("placeholder")
+    expect(hero.type === "section" ? hero.props.backdrop : "x").toEqual({ overlay: "dark" })
+    expect(all(hero).some((n) => n.type === "image")).toBe(false)
   })
 
   it("imagens e galeria usam a foto resolvida pela descrição; itens animam em sequência", () => {

@@ -11,6 +11,7 @@ import {
   siteSettingsSchema,
   validIntegrationId,
   type StockImage,
+  type StockVideo,
 } from "@leadstudio/site-schema"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
@@ -142,6 +143,24 @@ export async function searchStockPhotosAction(input: unknown): Promise<ActionRes
     logger.warn({ err }, "busca de fotos falhou")
     if (err instanceof MediaError && err.code === "rate_limited") return failure("Limite do banco de fotos atingido. Tente em alguns minutos.")
     return failure("Banco de fotos indisponível no momento. Tente novamente ou envie uma imagem.")
+  }
+}
+
+/** Busca vídeos de fundo no banco licenciado (chave só no servidor). */
+export async function searchStockVideosAction(input: unknown): Promise<ActionResult<{ videos: StockVideo[] }>> {
+  const parsed = parseInput(searchSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "prototypes.edit")
+  if (!g.ok) return g.result
+  const key = serverEnv().PEXELS_API_KEY
+  if (!key) return failure("Banco de vídeos não configurado (PEXELS_API_KEY).", { code: "not_configured" })
+  try {
+    const videos = await new PexelsClient({ apiKey: key, timeoutMs: 8_000 }).searchVideos(parsed.data.query, { perPage: 12 })
+    return success({ videos })
+  } catch (err) {
+    logger.warn({ err }, "busca de vídeos falhou")
+    if (err instanceof MediaError && err.code === "rate_limited") return failure("Limite do banco de vídeos atingido. Tente em alguns minutos.")
+    return failure("Banco de vídeos indisponível no momento. Tente novamente.")
   }
 }
 

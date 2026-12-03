@@ -187,6 +187,17 @@ export const PROPS_SCHEMAS = {
         .array(z.object({ source: imageSourceSchema, alt: plain(200) }).strict())
         .min(1)
         .max(12),
+      /** mosaic = primeira foto em destaque; masonry = alturas variadas; strip = faixa com rolagem lateral. */
+      layout: z.enum(["mosaic", "masonry", "strip"]).optional(),
+    })
+    .strict(),
+  /** Perguntas que abrem e fecham (sanfona); funciona sem JavaScript (<details>). */
+  accordion: z
+    .object({
+      items: z
+        .array(z.object({ question: plain(160).pipe(z.string().min(1)), answer: plain(600).pipe(z.string().min(1)) }).strict())
+        .min(1)
+        .max(12),
     })
     .strict(),
   divider: z.object({}).strict(),

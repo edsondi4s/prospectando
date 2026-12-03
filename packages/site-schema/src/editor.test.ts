@@ -7,6 +7,7 @@ import {
   moveSection,
   normalizePage,
   removeSection,
+  setSectionMediaExtra,
   setSectionPhoto,
   updateSection,
   updateTheme,
@@ -83,6 +84,67 @@ describe("modelos de seção", () => {
         expect(node && sectionSource(node)?.variant).toBe(variant.id)
       }
     }
+  })
+
+  it("cada modelo tem estrutura própria (não é só troca de rótulo)", () => {
+    const base = fresh()
+    const pageId = home(base).id
+    const shape = (node: SiteNode): unknown => ({
+      t: node.type,
+      s: node.style ?? null,
+      x: node.type === "section" ? (node.props.backdrop?.overlay ?? null) : node.type === "gallery" ? (node.props.layout ?? null) : null,
+      c: (node.children ?? []).map(shape),
+    })
+    for (const kind of SECTION_KINDS) {
+      const seen = new Map<string, string>()
+      for (const variant of SECTION_VARIANTS[kind]) {
+        const node = sections(insertSection(base, pageId, 1, kind, { variant: variant.id }).doc)[1]
+        if (!node) throw new Error()
+        const key = JSON.stringify(shape(node))
+        expect(seen.get(key), `${kind}/${variant.id} repete a estrutura de outro modelo`).toBeUndefined()
+        seen.set(key, variant.id)
+      }
+    }
+  })
+
+  it("todo modelo funciona como primeira seção (H1) e com fotos e vídeo reais", () => {
+    const base = fresh()
+    const pageId = home(base).id
+    const video = {
+      provider: "pexels" as const,
+      url: "https://videos.pexels.com/video-files/123/123-hd_1920_1080_25fps.mp4",
+      width: 1920,
+      height: 1080,
+      poster: { kind: "stock" as const, provider: "pexels" as const, url: "https://images.pexels.com/photos/1/pexels-photo-1.jpeg", width: 1920, height: 1080, credit: { name: "Autor", url: "https://www.pexels.com/@autor" } },
+      credit: { name: "Autor", url: "https://www.pexels.com/@autor" },
+    }
+    for (const kind of SECTION_KINDS) {
+      for (const variant of SECTION_VARIANTS[kind]) {
+        const inserted = insertSection(base, pageId, 0, kind, { variant: variant.id })
+        let doc = inserted.doc
+        const id = inserted.sectionId ?? ""
+        const src = sectionSource(sections(doc)[0] as SiteNode)
+        const content = src?.content as { imageDescription?: string; images?: { description: string }[] }
+        for (const slot of [content.imageDescription, ...(content.images ?? []).map((i) => i.description)]) {
+          if (slot) doc = setSectionPhoto(doc, pageId, id, slot, PHOTO)
+        }
+        if (kind === "cta") doc = setSectionMediaExtra(doc, pageId, id, { ctaImage: PHOTO })
+        if (kind === "hero") doc = setSectionMediaExtra(doc, pageId, id, { heroVideo: video })
+        valid(doc)
+        expect(h1s(doc), `${kind}/${variant.id}`).toBe(1)
+        expect(auditSiteDocument(doc).issues.filter((i) => i.severity === "error"), `${kind}/${variant.id}`).toEqual([])
+      }
+    }
+    // Vídeo só aparece nos modelos de fundo que o usam.
+    const withVideo = (variant: string) => {
+      const { doc, sectionId } = insertSection(base, pageId, 0, "hero", { variant })
+      const next = setSectionMediaExtra(doc, pageId, sectionId ?? "", { heroVideo: video })
+      const s = sections(next)[0]
+      return s?.type === "section" ? Boolean(s.props.backdrop?.video) : false
+    }
+    expect(withVideo("video")).toBe(true)
+    expect(withVideo("background-center")).toBe(false)
+    expect(withVideo("split")).toBe(false)
   })
 
   it("trocar o modelo mantém o id e o conteúdo da seção", () => {

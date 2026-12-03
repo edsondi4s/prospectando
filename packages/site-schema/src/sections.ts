@@ -154,8 +154,10 @@ const SECTION_PADDING: Record<NonNullable<ComposeContext["spacing"]>, { base: "1
 
 function section(ctx: ComposeContext, kind: SectionKind, children: SiteNode[], background: Bg = "background", backdrop?: SiteBackdrop) {
   const pad = SECTION_PADDING[ctx.spacing ?? "normal"]
+  // Seções com foto de fundo ganham mais respiro para a foto aparecer.
+  const tall = backdrop !== undefined && kind !== "cta"
   return n(ctx, "section", { anchor: SECTION_ANCHORS[kind], label: kind, ...(backdrop ? { backdrop } : {}) }, {
-    style: { base: { paddingY: backdrop && kind === "hero" ? "24" : pad.base, paddingX: "4", background }, md: { paddingY: backdrop && kind === "hero" ? "24" : pad.md } },
+    style: { base: { paddingY: tall ? "24" : pad.base, paddingX: "4", background }, md: { paddingY: tall ? "24" : pad.md } },
     children: [n(ctx, "container", {}, { style: { base: { maxWidth: "xl", gap: pad.gap } }, children })],
   })
 }
@@ -184,6 +186,10 @@ function cardStyle(ctx: ComposeContext, on: Bg): { style: Style; tone: Tone } {
 /** Texto sobre a cor da marca usa onPrimary. */
 const toneOn = (bg: Bg): Tone => (bg === "primary" ? "inverse" : "base")
 
+/** Ícone; sobre a cor da marca usa a cor do texto claro para não sumir. */
+const iconOn = (ctx: ComposeContext, name: string, tone: Tone) =>
+  n(ctx, "icon", { name: name as IconName }, tone === "inverse" ? { style: { base: { color: "onPrimary" } } } : {})
+
 function features(ctx: ComposeContext, items: FeatureItem[], on: Bg, variant: string): SiteNode {
   const tone = toneOn(on)
   const muted = tone === "inverse" ? "onPrimary" : "mutedText"
@@ -195,8 +201,50 @@ function features(ctx: ComposeContext, items: FeatureItem[], on: Bg, variant: st
           style: { base: { direction: "row", gap: "4", align: "start" } },
           animation: stagger(i),
           children: [
-            n(ctx, "icon", { name: item.icon as IconName }),
+            iconOn(ctx, item.icon, tone),
             n(ctx, "stack", {}, { style: { base: { direction: "column", gap: "2" } }, children: [heading(ctx, 3, item.title, "left", tone), paragraph(ctx, item.description, true, "left", tone)] }),
+          ],
+        }),
+      ),
+    })
+  }
+  if (variant === "split") {
+    return n(ctx, "stack", {}, {
+      style: { base: { direction: "column", gap: "6" } },
+      children: items.flatMap((item, i) => [
+        ...(i > 0 ? [n(ctx, "divider", {})] : []),
+        n(ctx, "stack", {}, {
+          style: { base: { direction: "row", gap: "4", align: "start" } },
+          animation: stagger(i),
+          children: [
+            iconOn(ctx, item.icon, tone),
+            n(ctx, "stack", {}, { style: { base: { direction: "column", gap: "2" } }, children: [heading(ctx, 3, item.title, "left", tone), paragraph(ctx, item.description, true, "left", tone)] }),
+          ],
+        }),
+      ]),
+    })
+  }
+  if (variant === "steps") {
+    return n(ctx, "grid", {}, {
+      style: { base: { columns: 1, gap: "8" }, md: { columns: 2 }, lg: { columns: Math.min(items.length, 4) } },
+      children: items.map((item, i) =>
+        n(ctx, "stack", {}, {
+          style: { base: { direction: "column", gap: "4" } },
+          animation: stagger(i),
+          children: [
+            // Marcador da etapa ligado por uma linha à próxima.
+            n(ctx, "stack", {}, {
+              style: { base: { direction: "row", gap: "3", align: "center" } },
+              children: [
+                n(ctx, "stack", {}, {
+                  style: { base: { direction: "row", background: tone === "inverse" ? "background" : "primary", radius: "full", paddingX: "4", paddingY: "2" } },
+                  children: [n(ctx, "text", { content: [{ text: String(i + 1).padStart(2, "0") }], variant: "label" }, { style: { base: { color: tone === "inverse" ? "primary" : "onPrimary" } } })],
+                }),
+                n(ctx, "divider", {}),
+              ],
+            }),
+            heading(ctx, 3, item.title, "left", tone),
+            paragraph(ctx, item.description, true, "left", tone),
           ],
         }),
       ),
@@ -211,7 +259,7 @@ function features(ctx: ComposeContext, items: FeatureItem[], on: Bg, variant: st
           style: { base: { columns: 1, gap: "3" }, md: { columns: 3 } },
           animation: stagger(i),
           children: [
-            n(ctx, "stack", {}, { style: { base: { direction: "row", gap: "3", align: "center" } }, children: [n(ctx, "icon", { name: item.icon as IconName }), heading(ctx, 3, item.title, "left", tone)] }),
+            n(ctx, "stack", {}, { style: { base: { direction: "row", gap: "3", align: "center" } }, children: [iconOn(ctx, item.icon, tone), heading(ctx, 3, item.title, "left", tone)] }),
             n(ctx, "stack", {}, { style: { base: { direction: "column" } }, children: [paragraph(ctx, item.description, true, "left", tone)] }),
           ],
         }),
@@ -244,7 +292,7 @@ function features(ctx: ComposeContext, items: FeatureItem[], on: Bg, variant: st
           style: { base: { direction: "column", gap: "3", align: "center", textAlign: "center" } },
           animation: stagger(i),
           children: [
-            n(ctx, "icon", { name: item.icon as IconName }),
+            iconOn(ctx, item.icon, tone),
             heading(ctx, 3, item.title, "center", tone),
             paragraph(ctx, item.description, true, "center", tone),
           ],
@@ -263,7 +311,7 @@ function features(ctx: ComposeContext, items: FeatureItem[], on: Bg, variant: st
           n(ctx, "stack", {}, {
             style: { base: { direction: "row", justify: "between", align: "start" } },
             children: [
-              n(ctx, "icon", { name: item.icon as IconName }),
+              iconOn(ctx, item.icon, card.tone),
               n(ctx, "text", { content: [{ text: String(i + 1).padStart(2, "0") }], variant: "label" }, { style: { base: { color: card.tone === "inverse" ? "onPrimary" : "mutedText" } } }),
             ],
           }),
@@ -372,22 +420,24 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
   switch (kind) {
     case "hero": {
       const c = content as SectionContent<"hero">
-      const heroPhoto = variant === "immersive" ? photoFor(ctx, c.imageDescription) : undefined
-      const immersive = heroPhoto !== undefined
+      const photo = photoFor(ctx, c.imageDescription)
+      const video = ctx.media?.heroVideo
+      const preferred: Bg = layout.rhythm === "contrast" ? "primary" : "background"
+      // Foto/vídeo de fundo com camada escura: texto claro (o renderer ajusta os tons base).
+      const onMedia = variant === "immersive" || variant === "background-center" || variant === "video"
+      const overlap = variant === "overlap"
+      const panel = variant === "panel"
       const banner = variant === "banner"
       const minimal = variant === "minimal"
-      const preferred: Bg = layout.rhythm === "contrast" ? "primary" : "background"
-      // Sobre foto/vídeo o texto usa os tons base; o renderer os deixa claros sobre a camada escura.
-      const filled = !immersive && (banner || (options.background ?? preferred) === "primary")
-      // Imersivo: texto à esquerda, como capa de revista. Sem foto, vira centralizado.
-      const centered = !immersive && (banner || variant === "centered" || variant === "immersive")
+      const filled = !onMedia && !overlap && (banner || panel || (options.background ?? preferred) === "primary")
+      const centered = banner || variant === "centered" || variant === "background-center"
       const align = centered ? "center" : "left"
       const primaryHref = resolveCta(c.primaryCta.target, ctx)
       const contactHref = resolveCta("contact", ctx)
       const textCol: SiteNode[] = [
-        ...(c.eyebrow ? [n(ctx, "text", { content: [{ text: c.eyebrow }], variant: "eyebrow" }, { style: { base: { color: filled ? "onPrimary" : immersive ? "text" : "primary", textAlign: align } } })] : []),
+        ...(c.eyebrow ? [n(ctx, "text", { content: [{ text: c.eyebrow }], variant: "eyebrow" }, { style: { base: { color: filled ? "onPrimary" : onMedia ? "text" : "primary", textAlign: align } } })] : []),
         n(ctx, "heading", { level: level1 ? 1 : 2, text: c.headline }, {
-          style: { base: { fontSize: "5xl", color: filled ? "onPrimary" : "text", textAlign: align } },
+          style: { base: { fontSize: overlap || panel ? "4xl" : "5xl", color: filled ? "onPrimary" : "text", textAlign: align } },
         }),
         n(ctx, "text", { content: [{ text: c.subheadline }], variant: "lead" }, { style: { base: { color: filled ? "onPrimary" : "mutedText", textAlign: align } } }),
         n(ctx, "stack", {}, {
@@ -409,13 +459,42 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
         animation: { kind: "slide-up", delayMs: 0 },
         children: textCol,
       })
-      const background: Bg = filled || immersive ? "primary" : "background"
-      if (heroPhoto) {
-        const video = ctx.media?.heroVideo
-        // Imersivo: o texto fica alinhado à esquerda dentro da coluna (não centralizado na tela).
-        const wrapped = n(ctx, "grid", {}, { style: { base: { columns: 1 }, lg: { columns: 2 } }, children: [text] })
-        return section(ctx, kind, [wrapped], background, { image: heroPhoto, ...(video ? { video } : {}), overlay: "dark" })
+      if (onMedia) {
+        // "Foto de fundo" mantém o vídeo quando houver (sites gerados com vídeo); "centralizada" usa só a foto.
+        const withVideo = variant === "video" || variant === "immersive" ? video : undefined
+        const backdrop: SiteBackdrop = { ...(photo ? { image: photo } : {}), ...(withVideo ? { video: withVideo } : {}), overlay: "dark" }
+        // Texto à esquerda: limitado a meia tela; centralizado: coluna central.
+        const body = centered ? text : n(ctx, "grid", {}, { style: { base: { columns: 1 }, lg: { columns: 2 } }, children: [text] })
+        const node = section(ctx, kind, [body], "primary", backdrop)
+        // Vídeo: texto ancorado na parte de baixo da tela, estilo cinema.
+        return variant === "video" && node.style ? { ...node, style: { ...node.style, base: { ...node.style.base, align: "end" } } } : node
       }
+      if (overlap) {
+        const card = n(ctx, "stack", {}, {
+          style: { base: { direction: "column", gap: "6", background: "background", radius: "lg", paddingX: "8", paddingY: "12", shadow: "strong" } },
+          animation: { kind: "slide-up", delayMs: 0 },
+          children: textCol,
+        })
+        return section(ctx, kind, [
+          n(ctx, "grid", {}, { style: { base: { columns: 1 }, lg: { columns: 2 } }, children: [card] }),
+        ], "background", { ...(photo ? { image: photo } : {}), overlay: "none" })
+      }
+      if (panel) {
+        return section(ctx, kind, [
+          n(ctx, "grid", {}, {
+            style: { base: { columns: 1, gap: "4", align: "stretch" }, lg: { columns: 2 } },
+            children: [
+              n(ctx, "stack", {}, {
+                style: { base: { direction: "column", gap: "6", justify: "center", background: "primary", radius: "lg", paddingX: "8", paddingY: "16" } },
+                animation: { kind: "slide-up", delayMs: 0 },
+                children: textCol,
+              }),
+              placeholderImage(ctx, c.imageDescription, "4:3", true),
+            ],
+          }),
+        ], options.background === "primary" ? "background" : (options.background ?? "background"))
+      }
+      const background: Bg = filled ? "primary" : "background"
       if (banner || minimal) return section(ctx, kind, [text], background)
       if (centered) return section(ctx, kind, [text, placeholderImage(ctx, c.imageDescription, "16:9", true)], background)
       const image = placeholderImage(ctx, c.imageDescription, "4:3", true)
@@ -428,8 +507,76 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
     }
     case "about": {
       const c = content as SectionContent<"about">
+      const photo = photoFor(ctx, c.imageDescription)
+      const onPhoto = variant === "background"
+      const overlap = variant === "overlap"
       const bg = bgFor("surface")
-      const tone = toneOn(bg)
+      // Sobre a foto escurecida o texto usa os tons base (o renderer os deixa claros).
+      const tone = onPhoto || overlap ? "base" : toneOn(bg)
+      const lead = (p: string, align: "left" | "center" = "left") =>
+        n(ctx, "text", { content: [{ text: p }], variant: "lead" }, { style: { base: { color: tone === "inverse" ? "onPrimary" : "text", textAlign: align } } })
+      const paragraphs = (align: "left" | "center" = "left") => c.paragraphs.map((p, i) => (i === 0 ? lead(p, align) : paragraph(ctx, p, true, align, tone)))
+      const highlightList = c.highlights.length > 0 ? [n(ctx, "list", { items: c.highlights, ordered: false, icon: "check" })] : []
+      if (onPhoto) {
+        return section(ctx, kind, [
+          n(ctx, "stack", {}, {
+            style: { base: { direction: "column", gap: "4", align: "center", maxWidth: "lg", textAlign: "center" } },
+            animation: { kind: "slide-up", delayMs: 0 },
+            children: [
+              // Sobre a camada escura o rótulo usa o tom de texto (fica claro), não a cor da marca.
+              n(ctx, "text", { content: [{ text: SECTION_EYEBROW.about ?? "Sobre" }], variant: "eyebrow" }, { style: { base: { color: "text", textAlign: "center" } } }),
+              h(c.heading, "center"),
+              ...paragraphs("center"),
+            ],
+          }),
+          ...(c.highlights.length > 0
+            ? [n(ctx, "grid", {}, {
+                style: { base: { columns: 1, gap: "4" }, md: { columns: 2 }, lg: { columns: Math.min(4, c.highlights.length) } },
+                children: c.highlights.map((hl, i) =>
+                  n(ctx, "stack", {}, {
+                    style: { base: { direction: "row", gap: "3", align: "center" } },
+                    animation: stagger(i),
+                    children: [n(ctx, "icon", { name: "check" }, { style: { base: { color: "text" } } }), n(ctx, "text", { content: [{ text: hl }] }, { style: { base: { color: "text", fontWeight: "medium" } } })],
+                  }),
+                ),
+              })]
+            : []),
+        ], "primary", { ...(photo ? { image: photo } : {}), overlay: "dark" })
+      }
+      if (overlap) {
+        return section(ctx, kind, [
+          n(ctx, "grid", {}, {
+            style: { base: { columns: 1 }, lg: { columns: 2 } },
+            children: [
+              // Coluna vazia: o card fica à direita e a foto aparece à esquerda.
+              n(ctx, "stack", {}, { style: { base: { direction: "column" } } }),
+              n(ctx, "stack", {}, {
+                style: { base: { direction: "column", gap: "4", background: "background", radius: "lg", paddingX: "8", paddingY: "12", shadow: "strong" } },
+                animation: { kind: "slide-up", delayMs: 0 },
+                children: [eyebrow(ctx, SECTION_EYEBROW.about ?? "Sobre"), h(c.heading), ...paragraphs(), ...highlightList],
+              }),
+            ],
+          }),
+        ], "background", { ...(photo ? { image: photo } : {}), overlay: "none" })
+      }
+      if (variant === "editorial" || variant === "image-top") {
+        const columns = n(ctx, "grid", {}, {
+          style: { base: { columns: 1, gap: "8", align: "start" }, lg: { columns: 2 } },
+          animation: { kind: "slide-up", delayMs: 0 },
+          children: [
+            n(ctx, "stack", {}, {
+              style: { base: { direction: "column", gap: "4" } },
+              children: [
+                eyebrow(ctx, SECTION_EYEBROW.about ?? "Sobre", "left", tone),
+                n(ctx, "heading", { level: level1 ? 1 : 2, text: c.heading }, { style: { base: { fontSize: "4xl", color: tone === "inverse" ? "onPrimary" : "text" } } }),
+              ],
+            }),
+            n(ctx, "stack", {}, { style: { base: { direction: "column", gap: "4" } }, children: [...paragraphs(), ...highlightList] }),
+          ],
+        })
+        if (variant === "editorial") return section(ctx, kind, [columns], bg)
+        return section(ctx, kind, [placeholderImage(ctx, c.imageDescription, "16:9"), columns], bg)
+      }
       const highlightsAsCards = variant === "highlights" && c.highlights.length > 0
       const body = n(ctx, "stack", {}, {
         style: { base: { direction: "column", gap: "4", ...(variant === "text-only" ? { maxWidth: "lg" as const } : {}) } },
@@ -437,8 +584,8 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
         children: [
           eyebrow(ctx, SECTION_EYEBROW.about ?? "Sobre", "left", tone),
           h(c.heading, "left", tone),
-          ...c.paragraphs.map((p, i) => (i === 0 ? n(ctx, "text", { content: [{ text: p }], variant: "lead" }, { style: { base: { color: tone === "inverse" ? "onPrimary" : "text" } } }) : paragraph(ctx, p, true, "left", tone))),
-          ...(c.highlights.length > 0 && !highlightsAsCards ? [n(ctx, "list", { items: c.highlights, ordered: false, icon: "check" })] : []),
+          ...paragraphs(),
+          ...(highlightsAsCards ? [] : highlightList),
         ],
       })
       if (highlightsAsCards) {
@@ -454,7 +601,7 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
                   n(ctx, "stack", {}, {
                     style: { base: { ...card.style, gap: "3" } },
                     animation: stagger(i),
-                    children: [n(ctx, "icon", { name: "check" }), n(ctx, "text", { content: [{ text: hl }] }, { style: { base: { color: card.tone === "inverse" ? "onPrimary" : "text", fontWeight: "medium" } } })],
+                    children: [iconOn(ctx, "check", card.tone), n(ctx, "text", { content: [{ text: hl }] }, { style: { base: { color: card.tone === "inverse" ? "onPrimary" : "text", fontWeight: "medium" } } })],
                   }),
                 ),
               }),
@@ -474,34 +621,87 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
     case "services":
     case "benefits": {
       const c = content as SectionContent<"services">
-      const bg = bgFor(kind === "benefits" ? "surface" : "background")
+      const bg = variant === "band" ? "primary" : bgFor(kind === "benefits" ? "surface" : "background")
       const tone = toneOn(bg)
-      const intro = variant === "centered"
+      if (variant === "split") {
+        return section(ctx, kind, [
+          n(ctx, "grid", {}, {
+            style: { base: { columns: 1, gap: "12", align: "start" }, lg: { columns: 2 } },
+            children: [
+              n(ctx, "stack", {}, {
+                style: { base: { direction: "column", gap: "4" } },
+                animation: { kind: "slide-up", delayMs: 0 },
+                children: [
+                  eyebrow(ctx, SECTION_EYEBROW[kind] ?? "", "left", tone),
+                  h(c.heading, "left", tone),
+                  ...(c.intro ? [n(ctx, "text", { content: [{ text: c.intro }], variant: "lead" }, { style: { base: { color: tone === "inverse" ? "onPrimary" : "mutedText" } } })] : []),
+                ],
+              }),
+              features(ctx, c.items, bg, "split"),
+            ],
+          }),
+        ], bg)
+      }
+      const centeredLook = variant === "centered" || variant === "band"
+      const intro = centeredLook
         ? centeredIntro(ctx, kind, c.heading, c.intro || undefined, level1, tone)
         : sectionIntro(ctx, kind, h(c.heading, "left", tone), c.intro || undefined, tone)
-      return section(ctx, kind, [intro, features(ctx, c.items, bg, variant)], bg)
+      return section(ctx, kind, [intro, features(ctx, c.items, bg, centeredLook ? "centered" : variant)], bg)
     }
     case "gallery": {
       const c = content as SectionContent<"gallery">
       const bg = bgFor("background")
       const tone = toneOn(bg)
       const intro = sectionIntro(ctx, kind, h(c.heading, "left", tone), undefined, tone)
+      const photoNode = (description: string, ratio: "4:3" | "16:9" | "1:1" | "3:4", i: number) => {
+        const node = placeholderImage(ctx, description, ratio)
+        return { ...node, animation: stagger(i) } as SiteNode
+      }
       if (variant === "uniform" || variant === "wide") {
         const wide = variant === "wide"
         return section(ctx, kind, [
           intro,
           n(ctx, "grid", {}, {
             style: { base: { columns: 1, gap: "4" }, md: { columns: 2 }, ...(wide ? {} : { lg: { columns: 3 } }) },
-            children: c.images.map((img, i) => {
-              const node = placeholderImage(ctx, img.description, wide ? "16:9" : "4:3")
-              return { ...node, animation: stagger(i) } as SiteNode
-            }),
+            children: c.images.map((img, i) => photoNode(img.description, wide ? "16:9" : "4:3", i)),
           }),
         ], bg)
       }
+      if (variant === "featured") {
+        const [first, ...rest] = c.images
+        return section(ctx, kind, [
+          intro,
+          n(ctx, "grid", {}, {
+            style: { base: { columns: 1, gap: "4", align: "start" }, lg: { columns: 2 } },
+            children: [
+              ...(first ? [photoNode(first.description, "1:1", 0)] : []),
+              n(ctx, "grid", {}, { style: { base: { columns: 2, gap: "4" } }, children: rest.map((img, i) => photoNode(img.description, "1:1", i + 1)) }),
+            ],
+          }),
+        ], bg)
+      }
+      if (variant === "split") {
+        return section(ctx, kind, [
+          n(ctx, "grid", {}, {
+            style: { base: { columns: 1, gap: "12", align: "center" }, lg: { columns: 2 } },
+            children: [
+              n(ctx, "stack", {}, {
+                style: { base: { direction: "column", gap: "4" } },
+                animation: { kind: "slide-up", delayMs: 0 },
+                children: [
+                  eyebrow(ctx, SECTION_EYEBROW.gallery ?? "Galeria", "left", tone),
+                  h(c.heading, "left", tone),
+                ],
+              }),
+              n(ctx, "grid", {}, { style: { base: { columns: 2, gap: "4" } }, children: c.images.slice(0, 4).map((img, i) => photoNode(img.description, "1:1", i)) }),
+            ],
+          }),
+        ], bg)
+      }
+      const galleryLayout = variant === "masonry" || variant === "strip" ? variant : undefined
       return section(ctx, kind, [
         intro,
-        n(ctx, "gallery", { images: c.images.map((img) => ({ source: sourceFor(ctx, img.description), alt: img.description })) }, {
+        n(ctx, "gallery", { images: c.images.map((img) => ({ source: sourceFor(ctx, img.description), alt: img.description })), ...(galleryLayout ? { layout: galleryLayout } : {}) }, {
           animation: { kind: "fade", delayMs: 100 },
         }),
       ], bg)
@@ -511,6 +711,24 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
       const bg = bgFor("surface")
       const tone = toneOn(bg)
       const qa = (item: { question: string; answer: string }) => [heading(ctx, 3, item.question, "left", tone), paragraph(ctx, item.answer, true, "left", tone)]
+      if (variant === "accordion" || variant === "accordion-split") {
+        const accordion = n(ctx, "accordion", { items: c.items.map((i) => ({ question: i.question, answer: i.answer })) }, {
+          style: { base: { color: tone === "inverse" ? "onPrimary" : "text" } },
+          animation: { kind: "slide-up", delayMs: 100 },
+        })
+        if (variant === "accordion") {
+          return section(ctx, kind, [
+            centeredIntro(ctx, kind, c.heading, undefined, level1, tone),
+            n(ctx, "stack", {}, { style: { base: { direction: "column", maxWidth: "lg" } }, children: [accordion] }),
+          ], bg)
+        }
+        return section(ctx, kind, [
+          n(ctx, "grid", {}, {
+            style: { base: { columns: 1, gap: "8", align: "start" }, lg: { columns: 2 } },
+            children: [sectionIntro(ctx, kind, h(c.heading, "left", tone), undefined, tone), accordion],
+          }),
+        ], bg)
+      }
       if (variant === "cards") {
         const card = cardStyle(ctx, bg)
         return section(ctx, kind, [
@@ -545,20 +763,48 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
     case "cta": {
       const c = content as SectionContent<"cta">
       const photo = ctx.media?.ctaImage
+      const phone = digits(ctx.business.phone)
       const button = n(ctx, "button", { label: c.cta.label, href: resolveCta(c.cta.target, ctx), variant: "secondary" })
-      if (variant === "centered") {
+      if (variant === "centered" || variant === "background") {
+        const onPhoto = variant === "background"
         return section(ctx, kind, [
           n(ctx, "stack", {}, {
             style: { base: { direction: "column", gap: "6", align: "center", maxWidth: "lg", textAlign: "center" } },
             animation: { kind: "scale", delayMs: 0 },
             children: [
-              h(c.headline, "center", "inverse"),
-              n(ctx, "text", { content: [{ text: c.text }], variant: "lead" }, { style: { base: { color: "onPrimary", textAlign: "center" } } }),
-              button,
+              h(c.headline, "center", onPhoto ? "base" : "inverse"),
+              n(ctx, "text", { content: [{ text: c.text }], variant: "lead" }, { style: { base: { color: onPhoto ? "mutedText" : "onPrimary", textAlign: "center" } } }),
+              onPhoto ? n(ctx, "button", { label: c.cta.label, href: resolveCta(c.cta.target, ctx), variant: "primary" }) : button,
             ],
           }),
-        ], "primary", photo ? { image: photo, overlay: "brand" } : undefined)
+        ], "primary", onPhoto ? { ...(photo ? { image: photo } : {}), overlay: "dark" } : photo ? { image: photo, overlay: "brand" } : undefined)
       }
+      if (variant === "minimal") {
+        const outer = options.background === "primary" ? "background" : (options.background ?? "background")
+        return section(ctx, kind, [
+          n(ctx, "divider", {}),
+          n(ctx, "grid", {}, {
+            style: { base: { columns: 1, gap: "6", align: "center" }, lg: { columns: 2 } },
+            animation: { kind: "slide-up", delayMs: 0 },
+            children: [
+              n(ctx, "stack", {}, {
+                style: { base: { direction: "column", gap: "3" } },
+                children: [h(c.headline), n(ctx, "text", { content: [{ text: c.text }], variant: "lead" }, { style: { base: { color: "mutedText" } } })],
+              }),
+              n(ctx, "stack", {}, {
+                style: { base: { direction: "row", justify: "start", wrap: true, gap: "3" }, lg: { justify: "end" } },
+                children: [n(ctx, "button", { label: c.cta.label, href: resolveCta(c.cta.target, ctx), variant: "primary" })],
+              }),
+            ],
+          }),
+        ], outer)
+      }
+      const actions = variant === "contact" && phone
+        ? [
+            n(ctx, "button", { label: "Falar no WhatsApp", href: `https://wa.me/${phone}`, variant: "secondary" }),
+            n(ctx, "button", { label: "Ligar agora", href: `tel:+${phone}`, variant: "outline" }, { style: { base: { color: "onPrimary" } } }),
+          ]
+        : [button]
       const inner = n(ctx, "grid", {}, {
         style: { base: { columns: 1, gap: "6", align: "center" }, lg: { columns: 2 } },
         animation: { kind: "scale", delayMs: 0 },
@@ -569,7 +815,7 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
           }),
           n(ctx, "stack", {}, {
             style: { base: { direction: "row", justify: "start", wrap: true, gap: "3" }, lg: { justify: "end" } },
-            children: [button],
+            children: actions,
           }),
         ],
       })
@@ -588,7 +834,7 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
       const c = content as SectionContent<"contact">
       const b = ctx.business
       const phone = digits(b.phone)
-      const bg = bgFor("background")
+      const bg = variant === "band" ? "primary" : bgFor("background")
       const tone = toneOn(bg)
       const rows: { icon: IconName; label: string; value: string; href?: string }[] = [
         ...(b.phone && phone ? [{ icon: "phone" as const, label: "Telefone", value: b.phone, href: `tel:+${phone}` }] : []),
@@ -597,16 +843,16 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
         ...(b.address ? [{ icon: "map-pin" as const, label: "Endereço", value: [b.address, b.city && !b.address.includes(b.city) ? b.city : undefined].filter(Boolean).join(" · ").slice(0, 280) }] : []),
       ]
       const cardBg: Bg = bg === "surface" ? "background" : "surface"
-      const row = (r: (typeof rows)[number]) =>
+      const row = (r: (typeof rows)[number], rowTone: Tone = "base") =>
         n(ctx, "stack", {}, {
           style: { base: { direction: "row", gap: "4", align: "start" } },
           children: [
-            n(ctx, "icon", { name: r.icon }),
+            iconOn(ctx, r.icon, rowTone),
             n(ctx, "stack", {}, {
               style: { base: { direction: "column", gap: "1" } },
               children: [
-                n(ctx, "text", { content: [{ text: r.label }], variant: "label" }, { style: { base: { color: variant === "minimal" && tone === "inverse" ? "onPrimary" : "mutedText" } } }),
-                n(ctx, "text", { content: [{ text: r.value, ...(r.href ? { href: r.href } : {}) }] }, { style: { base: { color: variant === "minimal" && tone === "inverse" ? "onPrimary" : "text", fontWeight: "medium" } } }),
+                n(ctx, "text", { content: [{ text: r.label }], variant: "label" }, { style: { base: { color: rowTone === "inverse" ? "onPrimary" : "mutedText" } } }),
+                n(ctx, "text", { content: [{ text: r.value, ...(r.href ? { href: r.href } : {}) }] }, { style: { base: { color: rowTone === "inverse" ? "onPrimary" : "text", fontWeight: "medium" } } }),
               ],
             }),
           ],
@@ -620,6 +866,7 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
         successMessage: "Mensagem enviada! Retornaremos em breve." }, {
         style: { base: { background: cardBg, paddingX: "8", paddingY: "8", radius: "lg" } },
       })
+      const formBlock = c.showForm ? [n(ctx, "stack", {}, { style: { base: { direction: "column", maxWidth: "md" } }, children: [form] })] : []
       const buttons = (justify?: "center") =>
         phone
           ? [n(ctx, "stack", {}, {
@@ -630,18 +877,56 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
               ],
             })]
           : []
+      const centeredHead = (withButtons: boolean) =>
+        n(ctx, "stack", {}, {
+          style: { base: { direction: "column", gap: "6", align: "center", maxWidth: "lg", textAlign: "center" } },
+          animation: { kind: "slide-up", delayMs: 0 },
+          children: [
+            eyebrow(ctx, SECTION_EYEBROW.contact ?? "Contato", "center", tone),
+            h(c.heading, "center", tone),
+            n(ctx, "text", { content: [{ text: c.text }], variant: "lead" }, { style: { base: { color: tone === "inverse" ? "onPrimary" : "mutedText", textAlign: "center" } } }),
+            ...(withButtons ? buttons("center") : []),
+          ],
+        })
+      if (variant === "cards") {
+        const look = cardStyle(ctx, bg)
+        return section(ctx, kind, [
+          centeredHead(false),
+          ...(rows.length > 0
+            ? [n(ctx, "grid", {}, {
+                style: { base: { columns: 1, gap: "4" }, md: { columns: 2 }, lg: { columns: Math.min(4, rows.length) } },
+                children: rows.map((r, i) =>
+                  n(ctx, "stack", {}, {
+                    style: { base: { ...look.style, gap: "3" } },
+                    animation: stagger(i),
+                    children: [
+                      iconOn(ctx, r.icon, look.tone),
+                      n(ctx, "text", { content: [{ text: r.label }], variant: "label" }, { style: { base: { color: look.tone === "inverse" ? "onPrimary" : "mutedText" } } }),
+                      n(ctx, "text", { content: [{ text: r.value, ...(r.href ? { href: r.href } : {}) }] }, { style: { base: { color: look.tone === "inverse" ? "onPrimary" : "text", fontWeight: "medium" } } }),
+                    ],
+                  }),
+                ),
+              })]
+            : buttons("center")),
+          ...formBlock,
+        ], bg)
+      }
+      if (variant === "band") {
+        return section(ctx, kind, [
+          centeredHead(true),
+          ...(rows.length > 0
+            ? [n(ctx, "grid", {}, {
+                style: { base: { columns: 1, gap: "6" }, md: { columns: 2 }, lg: { columns: Math.min(4, rows.length) } },
+                animation: { kind: "slide-up", delayMs: 120 },
+                children: rows.map((r) => row(r, "inverse")),
+              })]
+            : []),
+          ...formBlock,
+        ], bg)
+      }
       if (variant === "centered") {
         return section(ctx, kind, [
-          n(ctx, "stack", {}, {
-            style: { base: { direction: "column", gap: "6", align: "center", maxWidth: "lg", textAlign: "center" } },
-            animation: { kind: "slide-up", delayMs: 0 },
-            children: [
-              eyebrow(ctx, SECTION_EYEBROW.contact ?? "Contato", "center", tone),
-              h(c.heading, "center", tone),
-              n(ctx, "text", { content: [{ text: c.text }], variant: "lead" }, { style: { base: { color: tone === "inverse" ? "onPrimary" : "mutedText", textAlign: "center" } } }),
-              ...buttons("center"),
-            ],
-          }),
+          centeredHead(true),
           ...(c.showForm || rows.length > 0
             ? [n(ctx, "stack", {}, { style: { base: { direction: "column", gap: "6", maxWidth: "md" } }, children: [...(rows.length > 0 ? [card] : []), ...(c.showForm ? [form] : [])] })]
             : []),
@@ -654,11 +939,11 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
             ? [n(ctx, "grid", {}, {
                 style: { base: { columns: 1, gap: "6" }, md: { columns: 2 }, lg: { columns: Math.min(4, rows.length) } },
                 animation: { kind: "slide-up", delayMs: 120 },
-                children: rows.map(row),
+                children: rows.map((r) => row(r, tone)),
               })]
             : []),
           ...buttons(),
-          ...(c.showForm ? [n(ctx, "stack", {}, { style: { base: { direction: "column", maxWidth: "md" } }, children: [form] })] : []),
+          ...formBlock,
         ], bg)
       }
       const side: SiteNode[] = c.showForm ? [form] : rows.length > 0 ? [card] : []

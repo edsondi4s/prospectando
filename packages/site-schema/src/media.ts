@@ -87,9 +87,11 @@ export function assetPublicPath(path: string): string {
 /** Fundo de seção com foto (e vídeo opcional) e camada escura para legibilidade. */
 export const backdropSchema = z
   .object({
-    image: photoSchema,
+    /** Sem foto: fundo em degradê com as cores da marca. */
+    image: photoSchema.optional(),
     video: stockVideoSchema.optional(),
-    overlay: z.enum(["dark", "brand"]),
+    /** dark = camada escura e texto claro; brand = camada na cor da marca; none = foto limpa (o texto fica num card). */
+    overlay: z.enum(["dark", "brand", "none"]),
   })
   .strict()
 export type Backdrop = z.infer<typeof backdropSchema>

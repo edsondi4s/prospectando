@@ -18,7 +18,7 @@ import { cn } from "@leadstudio/ui/cn"
 import {
   ArrowRight, ArrowUpRight, Award, Briefcase, Calendar, Camera, Car, Check, Clock, Coffee, Dumbbell, GraduationCap, Heart, House, ImageIcon, Leaf, Mail,
   MapPin, MessageCircle, Music, PawPrint, Phone, Scissors, Shield, ShoppingBag, Sparkles, Star, Stethoscope, Truck, Users,
-  Menu, Utensils, Wrench, type LucideIcon,
+  Menu, Plus, Utensils, Wrench, type LucideIcon,
 } from "lucide-react"
 import type * as React from "react"
 import { assetUrl } from "@/lib/site-assets"
@@ -174,7 +174,7 @@ function styleClasses(node: SiteNode, ctx: Ctx): { className: string; css: React
   if (shadow) css.boxShadow = shadow
   if (node.animation?.delayMs) (css as Record<string, string>)["--anim-delay"] = `${String(node.animation.delayMs)}ms`
   // Cards (blocos com fundo e respiro próprios) sobem levemente ao passar o mouse.
-  if (node.type === "stack" && base.paddingX && base.radius) {
+  if (node.type === "stack" && base.paddingX && base.radius && base.radius !== "full") {
     classes.push("transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(.2,.7,.2,1)] hover:-translate-y-1.5 hover:shadow-[0_24px_48px_-24px_rgb(0_0_0/0.35)]")
   }
   return { className: cn(classes), css }
@@ -256,26 +256,33 @@ function StockPhoto({ photo, alt, ratio, priority, className, style, credit = tr
   )
 }
 
-const OVERLAY: Record<Backdrop["overlay"], string> = {
+const OVERLAY: Record<Backdrop["overlay"], string | undefined> = {
   dark: "linear-gradient(180deg, rgb(0 0 0 / 0.62) 0%, rgb(0 0 0 / 0.42) 45%, rgb(0 0 0 / 0.72) 100%)",
   brand: "color-mix(in srgb, var(--site-primary) 86%, transparent)",
+  none: undefined,
 }
+
+/** Fundo sem foto: degradê com as cores da marca (até o usuário escolher uma foto). */
+const BRAND_BACKDROP =
+  "radial-gradient(90% 120% at 85% 0%, color-mix(in srgb, var(--site-accent) 55%, transparent) 0%, transparent 60%), radial-gradient(80% 100% at 0% 100%, color-mix(in srgb, var(--site-secondary) 60%, transparent) 0%, transparent 65%), linear-gradient(135deg, var(--site-primary), color-mix(in srgb, var(--site-primary) 55%, var(--site-text)))"
 
 /** Fundo com foto (e vídeo) e camada para legibilidade; sobre a camada escura o texto fica claro. */
 function BackdropLayer({ backdrop, hero, video }: { backdrop: Backdrop; hero: boolean; video: boolean }) {
   return (
-    <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden" style={{ background: backdrop.image.avgColor ?? "var(--site-primary)" }}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- fundo decorativo servido pela CDN do banco de imagens */}
-      <img
-        {...photoImgProps(backdrop.image, 1600)}
-        sizes="100vw"
-        alt=""
-        loading={hero ? "eager" : "lazy"}
-        decoding="async"
-        className={cn("absolute inset-0 size-full object-cover", hero && "site-hero-media")}
-      />
+    <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden" style={{ background: backdrop.image ? (backdrop.image.avgColor ?? "var(--site-primary)") : BRAND_BACKDROP }}>
+      {backdrop.image ? (
+        // eslint-disable-next-line @next/next/no-img-element -- fundo decorativo servido pela CDN do banco de imagens
+        <img
+          {...photoImgProps(backdrop.image, 1600)}
+          sizes="100vw"
+          alt=""
+          loading={hero ? "eager" : "lazy"}
+          decoding="async"
+          className={cn("absolute inset-0 size-full object-cover", hero && "site-hero-media")}
+        />
+      ) : null}
       {video && backdrop.video ? <BackdropVideo src={backdrop.video.url} poster={stockImageUrl(backdrop.video.poster.url, 1600)} /> : null}
-      <div className="absolute inset-0" style={{ background: OVERLAY[backdrop.overlay] }} />
+      {OVERLAY[backdrop.overlay] ? <div className="absolute inset-0" style={{ background: OVERLAY[backdrop.overlay] }} /> : null}
     </div>
   )
 }
@@ -372,7 +379,7 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
             {...(mode.editor ? { "data-section-id": node.id } : {})}
             id={mode.interactive ? node.props.anchor : undefined}
             aria-label={node.props.label ? `Seção ${node.props.label}` : undefined}
-            className={cn(className, "relative isolate flex items-center overflow-hidden", hero && (mode.interactive ? "min-h-[82svh]" : "min-h-[560px]"), mode.interactive && "scroll-mt-20", editorOutline(node, mode))}
+            className={cn("flex items-center", className, "relative isolate overflow-hidden", hero && (mode.interactive ? "min-h-[82svh]" : "min-h-[560px]"), mode.interactive && "scroll-mt-20", editorOutline(node, mode))}
             style={{ ...css, background: undefined, ...(dark ? ON_DARK : {}) }}
           >
             <BackdropLayer backdrop={backdrop} hero={hero} video={showVideo} />
@@ -381,7 +388,7 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
             </div>
             {showVideo && backdrop.video ? (
               <span className="absolute right-3 bottom-2 text-[10px] text-white/70">Vídeo: {backdrop.video.credit.name} / Pexels</span>
-            ) : backdrop.image.kind === "stock" ? (
+            ) : backdrop.image?.kind === "stock" ? (
               <span className="absolute right-3 bottom-2 text-[10px] text-white/70">Foto: {backdrop.image.credit.name} / Pexels</span>
             ) : null}
           </section>
@@ -456,8 +463,10 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
     }
     case "icon": {
       const Icon = ICONS[node.props.name] ?? Check
+      // Cor própria (ex.: sobre a cor da marca ou foto escura); senão, a cor da marca.
+      const tint = node.style?.base.color ? `var(--site-${node.style.base.color})` : "var(--site-primary)"
       return (
-        <span className="inline-flex size-12 shrink-0 items-center justify-center" style={{ background: "color-mix(in srgb, var(--site-primary) 10%, transparent)", color: "var(--site-primary)", borderRadius: "var(--site-btn-radius)" }}>
+        <span className="inline-flex size-12 shrink-0 items-center justify-center" style={{ background: `color-mix(in srgb, ${tint} 12%, transparent)`, color: tint, borderRadius: "var(--site-btn-radius)" }}>
           <Icon aria-hidden className="size-[22px]" strokeWidth={1.75} />
         </span>
       )
@@ -611,21 +620,64 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
           ) : null}
         </div>
       )
-    case "gallery":
+    case "gallery": {
+      const photo = (img: (typeof node.props.images)[number]) =>
+        img.source.kind !== "placeholder" ? (
+          <StockPhoto photo={img.source} alt={img.alt} fill />
+        ) : (
+          <Placeholder description={img.source.kind === "placeholder" ? img.source.description : img.alt} fill />
+        )
+      if (node.props.layout === "masonry") {
+        // Colunas com alturas alternadas (retrato, quadrada, paisagem).
+        const ratios = ["aspect-[3/4]", "aspect-square", "aspect-[4/3]"]
+        return (
+          <div className="columns-2 gap-3 @3xl:columns-3 @3xl:gap-4" {...anim(node)}>
+            {node.props.images.map((img, i) => (
+              <div key={i} className={cn("mb-3 break-inside-avoid @3xl:mb-4", ratios[i % ratios.length])}>
+                {photo(img)}
+              </div>
+            ))}
+          </div>
+        )
+      }
+      if (node.props.layout === "strip") {
+        return (
+          <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-3 @md:-mx-8 @md:px-8 @3xl:gap-4" {...anim(node)} tabIndex={mode.interactive ? 0 : undefined} aria-label="Galeria de fotos (role para o lado)">
+            {node.props.images.map((img, i) => (
+              <div key={i} className="aspect-[3/4] w-[72%] shrink-0 snap-start @md:w-[42%] @3xl:w-[28%]">
+                {photo(img)}
+              </div>
+            ))}
+          </div>
+        )
+      }
       return (
         <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-3 @3xl:gap-4" {...anim(node)}>
           {node.props.images.map((img, i) => {
             const feature = i === 0 && node.props.images.length >= 4
             return (
               <div key={i} className={cn(feature ? "col-span-2 row-span-2 aspect-square @3xl:aspect-auto" : "aspect-square")}>
-                {img.source.kind !== "placeholder" ? (
-                  <StockPhoto photo={img.source} alt={img.alt} fill />
-                ) : (
-                  <Placeholder description={img.source.kind === "placeholder" ? img.source.description : img.alt} fill />
-                )}
+                {photo(img)}
               </div>
             )
           })}
+        </div>
+      )
+    }
+    case "accordion":
+      return (
+        <div className={cn("grid", className)} style={css} {...anim(node)}>
+          {node.props.items.map((item, i) => (
+            <details key={i} open={i === 0} className="group border-b py-5" style={{ borderColor: "color-mix(in srgb, currentColor 16%, transparent)" }}>
+              <summary className="flex cursor-pointer list-none items-start justify-between gap-6 text-lg font-semibold [&::-webkit-details-marker]:hidden" style={{ fontFamily: "var(--site-font-heading)" }}>
+                <span>{item.question}</span>
+                <Plus aria-hidden className="mt-1 size-5 shrink-0 transition-transform duration-300 group-open:rotate-45" style={{ color: css.color === "var(--site-onPrimary)" ? "var(--site-onPrimary)" : "var(--site-primary)" }} />
+              </summary>
+              <p className="pt-3 pr-10 leading-relaxed" style={{ color: css.color === "var(--site-onPrimary)" ? "var(--site-onPrimary)" : "var(--site-mutedText)" }}>
+                {item.answer}
+              </p>
+            </details>
+          ))}
         </div>
       )
     case "divider":
@@ -642,7 +694,7 @@ function usesStockMedia(nodes: (SiteNode | null)[]): boolean {
       if (found) return
       if (x.type === "image" && x.props.source.kind === "stock") found = true
       else if (x.type === "gallery" && x.props.images.some((i) => i.source.kind === "stock")) found = true
-      else if (x.type === "section" && (x.props.backdrop?.image.kind === "stock" || x.props.backdrop?.video)) found = true
+      else if (x.type === "section" && (x.props.backdrop?.image?.kind === "stock" || x.props.backdrop?.video)) found = true
     })
   }
   return found

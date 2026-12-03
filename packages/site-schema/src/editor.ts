@@ -1,5 +1,5 @@
 import type { SiteDocument, SitePage } from "./document"
-import type { MediaLibrary, Photo } from "./media"
+import type { MediaLibrary, Photo, StockVideo } from "./media"
 import { PROPS_SCHEMAS, walk, type PropsOf, type SiteNode } from "./node"
 import {
   composeContextFor,
@@ -289,7 +289,7 @@ export function setSectionMediaExtra(
   doc: Doc,
   pageId: string,
   sectionId: string,
-  patch: { ctaImage?: Photo | null; heroVideo?: null },
+  patch: { ctaImage?: Photo | null; heroVideo?: StockVideo | null },
 ): Doc {
   const node = findSection(doc, pageId, sectionId)
   const src = node ? sectionSource(node) : null
@@ -298,6 +298,7 @@ export function setSectionMediaExtra(
   if (patch.ctaImage === null) Reflect.deleteProperty(media, "ctaImage")
   else if (patch.ctaImage) media.ctaImage = patch.ctaImage
   if (patch.heroVideo === null) Reflect.deleteProperty(media, "heroVideo")
+  else if (patch.heroVideo) media.heroVideo = patch.heroVideo
   return updateSection(doc, pageId, sectionId, { media })
 }
 

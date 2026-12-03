@@ -57,7 +57,14 @@ export async function nextTotpWindow(): Promise<void> {
 
 export const PASSWORD = "SenhaForte2026!x"
 
+/** IP de teste exclusivo: cada cadastro simula um cliente diferente (o limite de cadastros por IP continua valendo). */
+function testClientIp(): string {
+  const r = () => Math.floor(Math.random() * 250) + 1
+  return `10.${String(r())}.${String(r())}.${String(r())}`
+}
+
 export async function signUpAndConfirm(page: Page, name: string, email: string) {
+  await page.context().setExtraHTTPHeaders({ "x-forwarded-for": testClientIp() })
   await page.goto("/signup")
   await page.getByLabel("Nome completo").fill(name)
   await page.getByLabel("E-mail de trabalho").fill(email)
