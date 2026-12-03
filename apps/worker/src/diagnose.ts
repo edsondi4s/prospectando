@@ -2,19 +2,21 @@
  * Diagnóstico do worker de geração: `pnpm worker:diagnose`.
  *
  * Verifica, sem alterar dados: variáveis de ambiente, Redis (fila), Supabase
- * (chave secreta e RPCs do worker) e Anthropic (chave e modelo). Nunca imprime
- * valores de chaves.
+ * (chave secreta e RPCs do worker) e o provedor de IA escolhido (Anthropic ou
+ * OpenRouter: chave e modelo). Nunca imprime valores de chaves.
  *
  * Com `pnpm worker:diagnose --gerar-teste`, executa o pipeline completo com um lead de exemplo,
  * SEM gravar no banco, e salva o SiteDocument em `generation-test.json`.
- * Isso consome créditos da Anthropic (aprox. US$ 1–3 com Opus).
+ * Com a Anthropic consome créditos (aprox. US$ 1–3 com Opus); com um modelo
+ * gratuito do OpenRouter não tem custo, mas conta no limite diário de requisições.
  */
 import { writeFileSync } from "node:fs"
 import { randomUUID } from "node:crypto"
 import Anthropic from "@anthropic-ai/sdk"
 import { runGeneration, type AiCallRecord } from "@leadstudio/ai"
-import { AnthropicProvider } from "@leadstudio/ai/anthropic"
+import { OPENROUTER_BASE_URL } from "@leadstudio/ai/openrouter"
 import { Redis } from "ioredis"
+import { createAiProvider, selectedProvider } from "./ai-provider"
 import { readWorkerEnv, type WorkerEnv } from "./env"
 import { createWorkerRpc } from "./rpc"
 
@@ -96,9 +98,76 @@ async function checkAnthropic(env: WorkerEnv): Promise<boolean> {
   }
 }
 
+async function checkOpenRouter(env: WorkerEnv): Promise<boolean> {
+  if (!env.OPENROUTER_API_KEY) {
+    report("fail", "OPENROUTER_API_KEY ausente", "Crie a chave em openrouter.ai → Keys e coloque em apps/worker/.env.local.")
+    return false
+  }
+  const headers = { Authorization: `Bearer ${env.OPENROUTER_API_KEY}` }
+  try {
+    const keyRes = await fetch(`${OPENROUTER_BASE_URL}/key`, { headers, signal: AbortSignal.timeout(15_000) })
+    if (keyRes.status === 401 || keyRes.status === 403) {
+      report("fail", "OpenRouter recusou a chave", "Chave inválida ou revogada. Gere outra em openrouter.ai → Keys.")
+      return false
+    }
+    if (!keyRes.ok) {
+      report("fail", `OpenRouter respondeu ${String(keyRes.status)} ao validar a chave`, "Tente de novo em alguns minutos.")
+      return false
+    }
+    const key = (await keyRes.json()) as { data?: { is_free_tier?: boolean } }
+    report(
+      "ok",
+      "OpenRouter: chave válida",
+      key.data?.is_free_tier
+        ? "Conta sem créditos: modelos gratuitos têm limite diário de requisições (cada site usa cerca de 7 a 15)."
+        : undefined,
+    )
+  } catch (error) {
+    report("fail", "OpenRouter inacessível", `${message(error)}\nVerifique a conexão com openrouter.ai.`)
+    return false
+  }
+
+  if (env.OPENROUTER_MODEL === "openrouter/free") {
+    report("ok", "Modelo: openrouter/free (escolhe um modelo gratuito a cada etapa, sem custo)")
+    return true
+  }
+  try {
+    const res = await fetch(`${OPENROUTER_BASE_URL}/models`, { headers, signal: AbortSignal.timeout(15_000) })
+    const list = (await res.json()) as { data?: { id: string; pricing?: { prompt?: string; completion?: string } }[] }
+    const model = list.data?.find((m) => m.id === env.OPENROUTER_MODEL)
+    if (!model) {
+      report("fail", `Modelo "${env.OPENROUTER_MODEL}" não encontrado no OpenRouter`, "Use openrouter/free ou copie o id exato em openrouter.ai/models (filtro: free).")
+      return false
+    }
+    const free = Number(model.pricing?.prompt ?? "1") === 0 && Number(model.pricing?.completion ?? "1") === 0
+    report(free ? "ok" : "warn", `Modelo ${model.id} disponível${free ? " (gratuito)" : ""}`, free ? undefined : "Este modelo é pago: cada geração consome créditos do OpenRouter.")
+    return true
+  } catch (error) {
+    report("warn", "Não foi possível conferir o modelo no OpenRouter", message(error))
+    return true
+  }
+}
+
+async function checkAi(env: WorkerEnv): Promise<boolean> {
+  const name = selectedProvider(env)
+  if (name === "openrouter") return checkOpenRouter(env)
+  if (name === "anthropic") return checkAnthropic(env)
+  report(
+    "fail",
+    "Nenhum provedor de IA configurado",
+    "Sem chave o worker sobe, mas não consome a fila (o app informa que o gerador está indisponível).\nPara testar de graça: crie uma chave em openrouter.ai → Keys e preencha OPENROUTER_API_KEY em apps/worker/.env.local.\nOu use a Anthropic: ANTHROPIC_API_KEY (console.anthropic.com → API Keys).",
+  )
+  return false
+}
+
 async function testGeneration(env: WorkerEnv) {
   print("\nGeração de teste (sem gravar no banco)…")
-  const provider = new AnthropicProvider({ apiKey: env.ANTHROPIC_API_KEY ?? "", model: env.ANTHROPIC_MODEL })
+  const provider = createAiProvider(env)
+  if (!provider) {
+    report("fail", "Geração de teste não executada: provedor de IA sem chave")
+    return
+  }
+  print(`  Provedor: ${provider.id} · modelo: ${provider.model}`)
   const calls: AiCallRecord[] = []
   const steps: Record<string, { output?: unknown }> = {}
   const started = Date.now()
@@ -165,10 +234,10 @@ async function main() {
   }
   await checkRedis(env)
   await checkSupabase(env)
-  const aiOk = await checkAnthropic(env)
+  const aiOk = await checkAi(env)
   if (process.argv.includes("--gerar-teste")) {
     if (aiOk) await testGeneration(env)
-    else report("fail", "Geração de teste não executada: corrija a Anthropic primeiro")
+    else report("fail", "Geração de teste não executada: corrija o provedor de IA primeiro")
   }
   print(failures === 0 ? "\nTudo certo. Rode o worker com: pnpm --filter @leadstudio/worker dev" : `\n${failures} problema(s) encontrado(s).`)
   process.exitCode = failures === 0 ? 0 : 1

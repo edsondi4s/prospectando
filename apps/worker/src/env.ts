@@ -9,6 +9,12 @@ const schema = z.object({
   REDIS_URL: z.string().regex(/^rediss?:\/\//, "REDIS_URL deve começar com redis:// ou rediss://"),
   ANTHROPIC_API_KEY: optional(z.string().min(20)),
   ANTHROPIC_MODEL: z.string().regex(/^[a-z0-9.-]{3,80}$/).default("claude-opus-5-5"),
+  /** Provedor de IA. Vazio = Anthropic se houver ANTHROPIC_API_KEY, senão OpenRouter se houver OPENROUTER_API_KEY. */
+  AI_PROVIDER: optional(z.enum(["anthropic", "openrouter"])),
+  OPENROUTER_API_KEY: optional(z.string().min(20)),
+  /** `openrouter/free` escolhe um modelo gratuito; ou um id como `fornecedor/modelo:free`. */
+  OPENROUTER_MODEL: z.string().regex(/^[A-Za-z0-9._:/-]{3,80}$/).default("openrouter/free"),
+  OPENROUTER_MAX_TOKENS: z.coerce.number().int().min(1000).max(64000).default(16000),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
   /** Segundos sem heartbeat para considerar um job órfão. */
   STALE_AFTER_SECONDS: z.coerce.number().int().min(60).max(3600).default(120),

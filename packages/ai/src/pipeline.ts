@@ -138,7 +138,7 @@ async function runLlmStep<S extends LlmStep>(def: PromptDefinition<S>, state: Pi
         input_tokens: response.usage.inputTokens + response.usage.cacheWriteTokens,
         output_tokens: response.usage.outputTokens,
         cache_read_tokens: response.usage.cacheReadTokens,
-        cost_micros: costMicros(response.model, response.usage),
+        cost_micros: response.costMicros ?? costMicros(response.model, response.usage),
         latency_ms: Math.round(response.latencyMs),
         stop_reason: response.stopReason,
         output,

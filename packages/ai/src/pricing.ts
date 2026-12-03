@@ -28,7 +28,15 @@ const CONSERVATIVE: ModelPricing = Object.values(PRICING).reduce((max, p) => ({
   cacheWrite: Math.max(max.cacheWrite, p.cacheWrite),
 }))
 
+const FREE: ModelPricing = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+
+/** Modelos gratuitos do OpenRouter: sufixo `:free` ou o roteador `openrouter/free`. */
+export function isFreeModel(model: string): boolean {
+  return model.endsWith(":free") || model === "openrouter/free"
+}
+
 export function pricingFor(model: string): ModelPricing {
+  if (isFreeModel(model)) return FREE
   const exact = PRICING[model]
   if (exact) return exact
   // IDs datados (ex.: modelo-AAAAMMDD) usam o preço do alias.

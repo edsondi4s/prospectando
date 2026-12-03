@@ -237,3 +237,11 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
   - tela conferida no navegador, incluindo importação de `.md`;
   - migration aplicada no leadstudio-dev.
 - O e2e completo (importar skill, desativar, excluir, axe) roda no CI.
+
+## OpenRouter como provedor de IA (2026-12-03)
+- O worker aceita o **OpenRouter** além da Anthropic, para testar a geração sem custo com modelos gratuitos. Basta `OPENROUTER_API_KEY` no `apps/worker/.env.local`; o modelo padrão `openrouter/free` escolhe um modelo gratuito com suporte a resposta estruturada.
+- Escolha do provedor: `AI_PROVIDER` ou, se vazio, Anthropic quando houver a chave dela, senão OpenRouter.
+- Adaptador (`packages/ai/src/providers/openrouter.ts`): Chat Completions com `response_format: json_schema` e o schema também no system; limpa raciocínio exposto e cercas de código; nova tentativa com espera em 429/5xx; teto de tokens de saída configurável. A resposta continua passando pela validação e pelo reparo do pipeline.
+- Custo: usa o custo informado pelo OpenRouter; modelos `:free` e `openrouter/free` custam zero e não consomem o orçamento de IA.
+- `pnpm worker:diagnose` valida a chave e o modelo do OpenRouter e avisa sobre o limite diário de contas sem créditos.
+- Verificado: unitários do adaptador com fetch falso (só nos testes) e da escolha do provedor; typecheck e lint. A chamada real ao OpenRouter não foi feita aqui, porque o ambiente da sessão bloqueia o domínio; ela é conferida pelo `pnpm worker:diagnose --gerar-teste` na sua máquina.

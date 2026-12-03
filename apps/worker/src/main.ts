@@ -1,4 +1,3 @@
-import { AnthropicProvider } from "@leadstudio/ai/anthropic"
 import { createLogger } from "@leadstudio/observability"
 import {
   createGenerationQueue,
@@ -12,6 +11,7 @@ import {
 } from "@leadstudio/queue"
 import { Worker } from "bullmq"
 import { Redis } from "ioredis"
+import { createAiProvider } from "./ai-provider"
 import { readWorkerEnv } from "./env"
 import { processGeneration } from "./processor"
 import { createWorkerRpc } from "./rpc"
@@ -19,7 +19,7 @@ import { createWorkerRpc } from "./rpc"
 const env = readWorkerEnv()
 const logger = createLogger({ service: "worker", level: env.LOG_LEVEL })
 const rpc = createWorkerRpc(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
-const provider = env.ANTHROPIC_API_KEY ? new AnthropicProvider({ apiKey: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL }) : null
+const provider = createAiProvider(env)
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 3 })
 const queue = createGenerationQueue(env.REDIS_URL)
 
@@ -67,9 +67,9 @@ if (provider) {
   )
   worker.on("failed", (job, err) => logger.warn({ jobId: job?.id, err }, "tentativa falhou"))
   worker.on("error", (err) => logger.error({ err }, "erro no worker"))
-  logger.info({ concurrency: env.WORKER_CONCURRENCY, model: provider.model }, "worker de geração iniciado")
+  logger.info({ concurrency: env.WORKER_CONCURRENCY, provider: provider.id, model: provider.model }, "worker de geração iniciado")
 } else {
-  logger.warn("ANTHROPIC_API_KEY ausente: IA não configurada; a fila de geração não será consumida")
+  logger.warn("IA não configurada (falta ANTHROPIC_API_KEY ou OPENROUTER_API_KEY): a fila de geração não será consumida")
 }
 
 let stopping = false

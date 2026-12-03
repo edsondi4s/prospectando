@@ -38,6 +38,8 @@ export interface StructuredResponse {
   /** Modelo que efetivamente atendeu (pode diferir se houve fallback). */
   model: string
   usage: LLMUsage
+  /** Custo informado pelo provedor, em micros de USD (ex.: OpenRouter). Ausente = calculado pela tabela de preços. */
+  costMicros?: number | undefined
   latencyMs: number
 }
 
