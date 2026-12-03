@@ -190,3 +190,9 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
   - typecheck e lint;
   - migration aplicada no leadstudio-dev.
 - O e2e completo (criação real e página do protótipo) roda no CI.
+
+## Correção: "resposta inesperada" do OpenStreetMap (2026-12-03)
+- Causa: uma instância pública do Overpass sobrecarregada respondeu com uma página de erro (HTML) em vez de JSON. O cliente tratava isso como erro da consulta e encerrava a busca sem tentar as outras instâncias.
+- Agora a página de erro é classificada (`busy`, `rate_limited` ou `invalid_response`) e a busca segue para a próxima instância. Só uma consulta inválida (HTTP 400) encerra a busca de imediato.
+- Se todas as instâncias falharem, a mensagem pede para tentar de novo em alguns instantes.
+- Verificado: 47 testes em `core`, 2 novos (página de erro com status 200 e classificação).

@@ -537,6 +537,14 @@ const RESULT_CACHE_MAX = 100
 const UNHEALTHY_MS = 3 * 60 * 1000
 const GEOCODE_CACHE_MAX = 500
 
+/** Classifica uma página de erro (não JSON) devolvida por uma instância pública. */
+export function classifyErrorPage(text: string): OsmErrorCode {
+  const t = text.slice(0, 4000)
+  if (/too many requests|rate.?limit|quota/i.test(t)) return "rate_limited"
+  if (/timed out|timeout|too busy|overload|dispatcher|try again later|load|504|502|503/i.test(t)) return "busy"
+  return "invalid_response"
+}
+
 export function createOsmClient(options: OsmClientOptions): OsmClient {
   const doFetch: FetchLike = options.fetch ?? ((input, init) => fetch(input, init))
   const timeoutMs = options.timeoutMs ?? OVERPASS_QUERY_TIMEOUT_S * 1000 + OVERPASS_QUEUE_MARGIN_MS
@@ -570,10 +578,12 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
         response.status === 400 ? "invalid_request" : response.status === 429 || response.status === 403 || response.status === 629 ? "rate_limited" : response.status === 504 ? "busy" : "unavailable"
       throw new OsmError(code, `${service} respondeu ${response.status}`, response.status)
     }
+    const text = await response.text().catch(() => "")
     try {
-      return await response.json()
+      return JSON.parse(text) as unknown
     } catch {
-      throw new OsmError("invalid_response", `${service}: resposta não é JSON`, response.status)
+      // Instâncias sobrecarregadas às vezes respondem 200 com uma página de erro (HTML/XML).
+      throw new OsmError(classifyErrorPage(text), `${service}: resposta não é JSON`, response.status)
     }
   }
 
@@ -696,8 +706,9 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
             if (settled) return
             const current = error instanceof OsmError ? error : new OsmError("unavailable", "Overpass indisponível")
             attempts.push({ url, code: current.code, status: current.status, ms: Date.now() - started })
-            // Erro da própria consulta: outra instância não resolveria.
-            if (current.code === "invalid_request" || current.code === "invalid_response") {
+            // Erro da própria consulta: outra instância não resolveria. Resposta
+            // inválida é problema da instância: segue para a próxima.
+            if (current.code === "invalid_request") {
               settled = true
               clearTimeout(hedgeTimer)
               cancel.abort()

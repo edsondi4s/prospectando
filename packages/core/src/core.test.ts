@@ -6,6 +6,7 @@ import {
   createOsmClient,
   matchNiches,
   MAX_RESULTS,
+  classifyErrorPage,
   OsmError,
   OVERPASS_HEDGE_DELAY_MS,
   parseElement,
@@ -391,6 +392,24 @@ describe("osm: cliente", () => {
     expect(error).toBeInstanceOf(OsmError)
     expect((error as OsmError).code).toBe("busy")
     expect((error as OsmError).attempts.map((a) => [a.code, a.status])).toEqual([["busy", 504], ["busy", 504], ["busy", 504]])
+  })
+
+  it("instância que responde página de erro (200, não JSON) não interrompe a busca", async () => {
+    const fetch = fakeFetch((url) => {
+      if (url.includes("overpass-api.de")) return new Response("<html><body>Dispatcher_Client::request_read_and_idx::timeout</body></html>", { status: 200 })
+      if (url.includes("private.coffee")) return new Response("<osm><remark>something odd</remark></osm>", { status: 200 })
+      return new Response(JSON.stringify(overpassOk), { status: 200 })
+    })
+    const client = createOsmClient({ userAgent: "x", fetch })
+    const r = await client.search({ keyword: "padaria", center: { latitude: -23.55, longitude: -46.63 } })
+    expect(r.places).toHaveLength(1)
+    expect(fetch).toHaveBeenCalledTimes(3)
+  })
+
+  it("classifica páginas de erro das instâncias", () => {
+    expect(classifyErrorPage("<html>429 Too Many Requests</html>")).toBe("rate_limited")
+    expect(classifyErrorPage("<html>The server is probably too busy to handle your request.</html>")).toBe("busy")
+    expect(classifyErrorPage("<osm>???</osm>")).toBe("invalid_response")
   })
 
   it("reaproveita a mesma consulta por 10 min", async () => {

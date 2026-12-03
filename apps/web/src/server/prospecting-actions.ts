@@ -34,7 +34,7 @@ const PROVIDER_MESSAGES: Record<OsmErrorCode, string> = {
   timeout: "A consulta ficou pesada demais para o OpenStreetMap. Diminua a quantidade de leads, escolha uma região menor ou use um nicho da lista.",
   busy: "Os servidores públicos do OpenStreetMap estão sobrecarregados agora. Aguarde alguns segundos e tente de novo (a busca não foi descontada da quota).",
   unavailable: "O OpenStreetMap não respondeu. Tente novamente em instantes.",
-  invalid_response: "O OpenStreetMap retornou uma resposta inesperada.",
+  invalid_response: "Os servidores públicos do OpenStreetMap responderam com erro. Tente novamente em alguns instantes.",
 }
 
 function userAgent(): string {
