@@ -8,6 +8,7 @@ import {
   type IconName,
   type Layout,
   type Palette,
+  type Photo,
   type SiteNode,
   type StockImage,
   type Style,
@@ -20,6 +21,7 @@ import {
   Menu, Utensils, Wrench, type LucideIcon,
 } from "lucide-react"
 import type * as React from "react"
+import { assetUrl } from "@/lib/site-assets"
 import "./site-fonts"
 import { BackdropVideo, SiteMotion } from "./site-motion"
 
@@ -37,6 +39,17 @@ export interface RenderMode {
   interactive: boolean
   /** Converte um caminho interno do site ("/servicos") em URL da página atual. */
   pageHref?: (path: string) => string
+  /**
+   * Editor: marca cada seção com `data-section-id` (seleção por clique) e
+   * mostra as seções ocultas na tela atual com transparência, em vez de some-las.
+   */
+  editor?: boolean
+  /** Seção selecionada no editor (contorno). */
+  selectedId?: string | null | undefined
+  /** Desliga animações de entrada (configuração de velocidade do site). */
+  reduceMotion?: boolean
+  /** Remove o vídeo da abertura (configuração de velocidade do site). */
+  disableHeroVideo?: boolean
 }
 
 const PREVIEW: RenderMode = { interactive: false }
@@ -148,7 +161,6 @@ function styleClasses(node: SiteNode, ctx: Ctx): { className: string; css: React
     base.maxWidth && cn(MAX_W[base.maxWidth], "mx-auto w-full"),
     base.border && "border",
     base.wrap && "flex-wrap",
-    base.hidden && "hidden",
   ]
   if (node.type === "grid") classes.push("grid", COLS[base.columns ?? 1], md.columns ? MD_COLS[md.columns] : undefined, lg.columns ? LG_COLS[lg.columns] : undefined)
   if (node.type === "stack") classes.push("flex", base.direction === "row" ? "flex-row" : "flex-col")
@@ -168,8 +180,33 @@ function styleClasses(node: SiteNode, ctx: Ctx): { className: string; css: React
   return { className: cn(classes), css }
 }
 
+/** Contorno de seleção/hover das seções no editor. */
+function editorOutline(node: SiteNode, mode: RenderMode): string | false {
+  if (!mode.editor) return false
+  return node.id === mode.selectedId
+    ? "cursor-pointer outline-3 -outline-offset-3 outline-sky-500"
+    : "cursor-pointer hover:outline-2 hover:-outline-offset-2 hover:outline-dashed hover:outline-sky-500/70"
+}
+
 /** Atributo lido pelo SiteMotion para revelar o nó ao rolar a página. */
 const anim = (node: SiteNode) => (node.animation ? { "data-anim": node.animation.kind } : {})
+
+/**
+ * Visibilidade por tela (celular < @md, tablet @md, computador @3xl). Um
+ * invólucro `display: contents` não altera o layout do nó quando visível.
+ * Cada breakpoint herda o anterior quando não definido.
+ */
+function visibilityClass(node: SiteNode, editor: boolean): string | null {
+  const base = Boolean(node.style?.base.hidden)
+  const md = node.style?.md?.hidden ?? base
+  const lg = node.style?.lg?.hidden ?? md
+  if (!base && !md && !lg) return null
+  // Classes literais (o Tailwind só gera as que aparecem no código-fonte).
+  const cls = editor
+    ? [base ? "block opacity-35" : "contents opacity-100", md ? "@md:block @md:opacity-35" : "@md:contents @md:opacity-100", lg ? "@3xl:block @3xl:opacity-35" : "@3xl:contents @3xl:opacity-100"]
+    : [base ? "hidden" : "contents", md ? "@md:hidden" : "@md:contents", lg ? "@3xl:hidden" : "@3xl:contents"]
+  return cn(cls)
+}
 
 const ASPECT: Record<string, string> = { "1:1": "aspect-square", "4:3": "aspect-[4/3]", "3:2": "aspect-[3/2]", "16:9": "aspect-video", "3:4": "aspect-[3/4]" }
 const WIDTHS = [480, 800, 1200, 1600, 2000]
@@ -178,9 +215,15 @@ function srcSet(photo: StockImage): string {
   return WIDTHS.filter((w) => w <= photo.width).map((w) => `${stockImageUrl(photo.url, w)} ${String(w)}w`).join(", ")
 }
 
-/** Foto de banco licenciado: tamanhos responsivos, cor média enquanto carrega, crédito discreto. */
+/** Atributos de <img> da foto: banco licenciado com tamanhos responsivos; enviada pelo usuário em tamanho único (já otimizada no envio). */
+function photoImgProps(photo: Photo, width: number): { src: string; srcSet?: string } {
+  if (photo.kind === "asset") return { src: assetUrl(photo.path) }
+  return { src: stockImageUrl(photo.url, width), srcSet: srcSet(photo) }
+}
+
+/** Foto real (banco licenciado ou enviada): cor média enquanto carrega, crédito discreto do banco. */
 function StockPhoto({ photo, alt, ratio, priority, className, style, credit = true, fill = false }: {
-  photo: StockImage
+  photo: Photo
   alt: string
   ratio?: string | undefined
   priority?: boolean | undefined
@@ -196,8 +239,7 @@ function StockPhoto({ photo, alt, ratio, priority, className, style, credit = tr
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- CDN do banco de imagens já entrega o tamanho pedido */}
       <img
-        src={stockImageUrl(photo.url, 1200)}
-        srcSet={srcSet(photo)}
+        {...photoImgProps(photo, 1200)}
         sizes="(min-width: 1024px) 50vw, 100vw"
         alt={alt}
         loading={priority ? "eager" : "lazy"}
@@ -205,7 +247,7 @@ function StockPhoto({ photo, alt, ratio, priority, className, style, credit = tr
         fetchPriority={priority ? "high" : "auto"}
         className="absolute inset-0 size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
       />
-      {credit ? (
+      {credit && photo.kind === "stock" ? (
         <figcaption className="pointer-events-none absolute right-2 bottom-2 rounded bg-black/45 px-1.5 py-0.5 text-[10px] text-white opacity-0 transition-opacity group-hover:opacity-100">
           Foto: {photo.credit.name} / Pexels
         </figcaption>
@@ -220,20 +262,19 @@ const OVERLAY: Record<Backdrop["overlay"], string> = {
 }
 
 /** Fundo com foto (e vídeo) e camada para legibilidade; sobre a camada escura o texto fica claro. */
-function BackdropLayer({ backdrop, hero }: { backdrop: Backdrop; hero: boolean }) {
+function BackdropLayer({ backdrop, hero, video }: { backdrop: Backdrop; hero: boolean; video: boolean }) {
   return (
     <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden" style={{ background: backdrop.image.avgColor ?? "var(--site-primary)" }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- fundo decorativo servido pela CDN do banco de imagens */}
       <img
-        src={stockImageUrl(backdrop.image.url, 1600)}
-        srcSet={srcSet(backdrop.image)}
+        {...photoImgProps(backdrop.image, 1600)}
         sizes="100vw"
         alt=""
         loading={hero ? "eager" : "lazy"}
         decoding="async"
         className={cn("absolute inset-0 size-full object-cover", hero && "site-hero-media")}
       />
-      {backdrop.video ? <BackdropVideo src={backdrop.video.url} poster={stockImageUrl(backdrop.video.poster.url, 1600)} /> : null}
+      {video && backdrop.video ? <BackdropVideo src={backdrop.video.url} poster={stockImageUrl(backdrop.video.poster.url, 1600)} /> : null}
       <div className="absolute inset-0" style={{ background: OVERLAY[backdrop.overlay] }} />
     </div>
   )
@@ -294,6 +335,18 @@ const TEXT_VARIANT: Record<string, string> = {
 
 function Node({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode {
   if (node.meta?.hidden) return null
+  const visibility = visibilityClass(node, Boolean(ctx.mode.editor))
+  if (visibility) {
+    return (
+      <div className={visibility}>
+        <NodeInner node={node} ctx={ctx} />
+      </div>
+    )
+  }
+  return <NodeInner node={node} ctx={ctx} />
+}
+
+function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode {
   const mode = ctx.mode
   const { className, css } = styleClasses(node, ctx)
   const children = node.children?.map((c) => <Node key={c.id} node={c} ctx={ctx} />)
@@ -313,30 +366,33 @@ function Node({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode {
         const hero = node.props.label === "hero"
         const dark = backdrop.overlay === "dark"
         const inner: Ctx = { ...ctx, onMedia: dark && hero }
+        const showVideo = Boolean(backdrop.video) && !mode.disableHeroVideo && !mode.editor
         return (
           <section
+            {...(mode.editor ? { "data-section-id": node.id } : {})}
             id={mode.interactive ? node.props.anchor : undefined}
             aria-label={node.props.label ? `Seção ${node.props.label}` : undefined}
-            className={cn(className, "relative isolate flex items-center overflow-hidden", hero && (mode.interactive ? "min-h-[82svh]" : "min-h-[560px]"), mode.interactive && "scroll-mt-20")}
+            className={cn(className, "relative isolate flex items-center overflow-hidden", hero && (mode.interactive ? "min-h-[82svh]" : "min-h-[560px]"), mode.interactive && "scroll-mt-20", editorOutline(node, mode))}
             style={{ ...css, background: undefined, ...(dark ? ON_DARK : {}) }}
           >
-            <BackdropLayer backdrop={backdrop} hero={hero} />
+            <BackdropLayer backdrop={backdrop} hero={hero} video={showVideo} />
             <div className="w-full">
               {node.children?.map((c) => <Node key={c.id} node={c} ctx={inner} />)}
             </div>
-            {backdrop.video ? (
+            {showVideo && backdrop.video ? (
               <span className="absolute right-3 bottom-2 text-[10px] text-white/70">Vídeo: {backdrop.video.credit.name} / Pexels</span>
-            ) : (
+            ) : backdrop.image.kind === "stock" ? (
               <span className="absolute right-3 bottom-2 text-[10px] text-white/70">Foto: {backdrop.image.credit.name} / Pexels</span>
-            )}
+            ) : null}
           </section>
         )
       }
       return (
         <section
+          {...(mode.editor ? { "data-section-id": node.id } : {})}
           id={mode.interactive ? node.props.anchor : undefined}
           aria-label={node.props.label ? `Seção ${node.props.label}` : undefined}
-          className={cn(className, mode.interactive && "scroll-mt-20")}
+          className={cn(className, mode.interactive && "scroll-mt-20", editorOutline(node, mode))}
           style={css}
         >
           {children}
@@ -363,7 +419,7 @@ function Node({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode {
     case "image": {
       const source = node.props.source
       const image =
-        source.kind === "stock" ? (
+        source.kind !== "placeholder" ? (
           <StockPhoto photo={source} alt={node.props.alt} ratio={node.props.aspectRatio} priority={node.props.priority} style={css.boxShadow ? { boxShadow: css.boxShadow } : undefined} />
         ) : (
           <Placeholder description={source.kind === "placeholder" ? source.description : node.props.alt} ratio={node.props.aspectRatio} />
@@ -562,7 +618,7 @@ function Node({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode {
             const feature = i === 0 && node.props.images.length >= 4
             return (
               <div key={i} className={cn(feature ? "col-span-2 row-span-2 aspect-square @3xl:aspect-auto" : "aspect-square")}>
-                {img.source.kind === "stock" ? (
+                {img.source.kind !== "placeholder" ? (
                   <StockPhoto photo={img.source} alt={img.alt} fill />
                 ) : (
                   <Placeholder description={img.source.kind === "placeholder" ? img.source.description : img.alt} fill />
@@ -586,7 +642,7 @@ function usesStockMedia(nodes: (SiteNode | null)[]): boolean {
       if (found) return
       if (x.type === "image" && x.props.source.kind === "stock") found = true
       else if (x.type === "gallery" && x.props.images.some((i) => i.source.kind === "stock")) found = true
-      else if (x.type === "section" && x.props.backdrop) found = true
+      else if (x.type === "section" && (x.props.backdrop?.image.kind === "stock" || x.props.backdrop?.video)) found = true
     })
   }
   return found
@@ -623,7 +679,7 @@ export function SitePreview({
       className={cn("@container antialiased", mode.interactive ? "min-h-dvh overflow-x-clip" : "overflow-hidden rounded-lg border border-border")}
       style={{ ...vars, background: "var(--site-background)", color: "var(--site-text)", fontFamily: "var(--site-font-body)" }}
     >
-      <SiteMotion />
+      {mode.reduceMotion ? null : <SiteMotion />}
       {header ? mode.interactive ? <header className="sticky top-0 z-40"><Node node={header} ctx={ctx} /></header> : <Node node={header} ctx={ctx} /> : null}
       {mode.interactive ? (
         <main>

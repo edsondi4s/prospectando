@@ -1,5 +1,7 @@
 import { z } from "zod"
-import { backdropSchema, stockImageSchema } from "./media"
+import { iconSchema } from "./icons"
+import { assetImageSchema, backdropSchema, stockImageSchema } from "./media"
+import { sectionSourceSchema } from "./section-content"
 import {
   colorRoleSchema,
   fontSizeSchema,
@@ -62,47 +64,12 @@ export type RichText = z.infer<typeof richTextSchema>
  */
 export const imageSourceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("placeholder"), description: plain(200) }),
-  z.object({ kind: z.literal("asset"), assetId: z.uuid() }),
+  assetImageSchema,
   stockImageSchema,
 ])
 export type ImageSource = z.infer<typeof imageSourceSchema>
 
-export const ICONS = [
-  "check",
-  "star",
-  "phone",
-  "mail",
-  "map-pin",
-  "clock",
-  "calendar",
-  "heart",
-  "shield",
-  "sparkles",
-  "truck",
-  "wrench",
-  "scissors",
-  "utensils",
-  "coffee",
-  "stethoscope",
-  "paw",
-  "car",
-  "home",
-  "briefcase",
-  "graduation-cap",
-  "dumbbell",
-  "leaf",
-  "camera",
-  "music",
-  "shopping-bag",
-  "users",
-  "award",
-  "message-circle",
-  "instagram",
-  "facebook",
-  "whatsapp",
-] as const
-export const iconSchema = z.enum(ICONS)
-export type IconName = z.infer<typeof iconSchema>
+export { ICONS, iconSchema, type IconName } from "./icons"
 
 // ---------------------------------------------------------------------------
 // Estilo (por breakpoint) e animação
@@ -159,6 +126,12 @@ export const PROPS_SCHEMAS = {
       label: plain(80).optional(),
       /** Foto/vídeo de fundo com camada escura (hero imersivo, chamadas). */
       backdrop: backdropSchema.optional(),
+      /**
+       * Conteúdo e modelo de origem da seção (editor): a árvore é remontada a
+       * partir daqui ao editar o texto ou trocar o modelo. Ausente em seções
+       * antigas, que continuam editáveis elemento a elemento.
+       */
+      source: sectionSourceSchema.optional(),
     })
     .strict(),
   container: z.object({}).strict(),

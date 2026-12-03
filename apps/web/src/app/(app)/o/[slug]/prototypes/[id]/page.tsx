@@ -4,7 +4,8 @@ import { can } from "@leadstudio/security"
 import { Alert } from "@leadstudio/ui/alert"
 import { Badge } from "@leadstudio/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@leadstudio/ui/card"
-import { ArrowLeft } from "lucide-react"
+import { buttonVariants } from "@leadstudio/ui/button"
+import { ArrowLeft, PencilRuler } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -116,6 +117,11 @@ export default async function PrototypePage({
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-semibold tracking-tight">{proto.name}</h1>
           <Badge tone="primary">Rascunho</Badge>
+          {can(ctx.role, "prototypes.edit") ? (
+            <Link href={`${base}/prototypes/${id}/edit`} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
+              <PencilRuler aria-hidden /> Editar site
+            </Link>
+          ) : null}
         </div>
         <p className="text-sm text-muted-foreground">
           Criado em {dateTime.format(new Date(proto.created_at))}
@@ -147,8 +153,8 @@ export default async function PrototypePage({
             </nav>
           ) : null}
           <Alert tone="info">
-            Pré-visualização estrutural: textos, seções e cores do tema. Imagens são espaços reservados para fotos do próprio negócio. O editor visual
-            e a publicação chegam nas próximas etapas.
+            Pré-visualização do rascunho. Para trocar textos, modelos de seção, fotos, cores, fontes, SEO e pixels, use “Editar site”. A publicação em
+            domínio próprio chega na próxima etapa.
           </Alert>
           {theme.success && root ? (
             <SitePreview theme={theme.data} header={header} footer={footer} root={root} />

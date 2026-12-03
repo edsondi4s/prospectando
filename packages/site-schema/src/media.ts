@@ -57,10 +57,37 @@ export const stockVideoSchema = z
   .strict()
 export type StockVideo = z.infer<typeof stockVideoSchema>
 
+/** Caminho de imagem enviada no editor: org/{org}/prototypes/{protótipo}/{uuid}.{webp|jpg|png}. */
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+export const ASSET_PATH = new RegExp(`^org/${UUID}/prototypes/${UUID}/${UUID}\\.(?:webp|jpg|png)$`)
+export const SITE_ASSETS_BUCKET = "site-assets"
+
+/** Imagem enviada pelo usuário (Storage do Supabase, bucket público de sites). */
+export const assetImageSchema = z
+  .object({
+    kind: z.literal("asset"),
+    assetId: z.uuid(),
+    path: z.string().regex(ASSET_PATH, "Caminho de imagem inválido."),
+    width: z.number().int().min(1).max(10_000),
+    height: z.number().int().min(1).max(10_000),
+    avgColor: z.string().regex(HEX).optional(),
+  })
+  .strict()
+export type AssetImage = z.infer<typeof assetImageSchema>
+
+/** Foto real (banco licenciado ou enviada): o que pode substituir um placeholder. */
+export const photoSchema = z.discriminatedUnion("kind", [stockImageSchema, assetImageSchema])
+export type Photo = z.infer<typeof photoSchema>
+
+/** Caminho público de uma imagem enviada (relativo à URL do Supabase). */
+export function assetPublicPath(path: string): string {
+  return `/storage/v1/object/public/${SITE_ASSETS_BUCKET}/${path}`
+}
+
 /** Fundo de seção com foto (e vídeo opcional) e camada escura para legibilidade. */
 export const backdropSchema = z
   .object({
-    image: stockImageSchema,
+    image: photoSchema,
     video: stockVideoSchema.optional(),
     overlay: z.enum(["dark", "brand"]),
   })
@@ -72,17 +99,19 @@ export type Backdrop = z.infer<typeof backdropSchema>
  * placeholders) e um vídeo opcional para o hero.
  */
 export interface MediaLibrary {
-  images: Record<string, StockImage>
+  images: Record<string, Photo>
   heroVideo?: StockVideo | undefined
   /** Foto de fundo da chamada final (camada na cor da marca). */
-  ctaImage?: StockImage | undefined
+  ctaImage?: Photo | undefined
 }
 
-export const mediaLibrarySchema = z.object({
-  images: z.record(z.string().max(200), stockImageSchema),
-  heroVideo: stockVideoSchema.optional(),
-  ctaImage: stockImageSchema.optional(),
-})
+export const mediaLibrarySchema = z
+  .object({
+    images: z.record(z.string().max(200), photoSchema),
+    heroVideo: stockVideoSchema.optional(),
+    ctaImage: photoSchema.optional(),
+  })
+  .strict()
 
 /** URL da foto no tamanho pedido (CDN do Pexels redimensiona e comprime). */
 export function stockImageUrl(url: string, width: number): string {

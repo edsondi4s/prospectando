@@ -45,16 +45,18 @@ RPCs: `begin_prospecting_search` (papel + quota com lock por org + registro de u
 ### Protótipos e websites
 | Tabela | Colunas principais | Observações |
 |---|---|---|
-| `prototypes` | organization_id, lead_id, name, slug, status (`generating`,`draft`,`published`,`archived`), theme jsonb (validado), draft_revision, published_version_id, thumbnail_path, category, deleted_at | |
+| `prototypes` | organization_id, lead_id, name, slug, status (`generating`,`draft`,`published`,`archived`), theme jsonb (validado), business jsonb, language, settings jsonb (SEO do site e velocidade), draft_revision, published_version_id, thumbnail_path, category, deleted_at | Editor salva via `save_prototype_draft(proto, revisão, documento, settings)`: revisão desatualizada → `revision_conflict` (409 no app). Versão manual: `create_prototype_version`. |
 | `prototype_pages` | organization_id, prototype_id, path (único por protótipo), title, content jsonb (árvore de nós), position, revision | Granularidade por página para autosave e concorrência. |
 | `prototype_versions` | organization_id, prototype_id, number, snapshot jsonb (SiteDocument completo), reason (`generation`,`manual`,`autosave`,`publish`,`restore`), created_by, schema_version | Imutável. Publicação aponta para uma versão. |
 | `prototype_settings` | organization_id, prototype_id (1:1), layout jsonb, publishing jsonb (indexable, password?), analytics jsonb | |
 | `seo_settings` | organization_id, prototype_id, page_id nullable (null = site), meta_title, meta_description, canonical, og jsonb, twitter jsonb, schema_org jsonb, robots (`index`/`noindex`), last_audit jsonb, audit_score | |
 | `prototype_domains` | organization_id, prototype_id, hostname citext (**único global**), kind (`subdomain`,`custom`), verification_token_hash, dns_status, ssl_status, provider_ref, verified_at | |
-| `prototype_assets` | organization_id, prototype_id, storage_path, mime, bytes, width, height, alt, source (`upload`,`stock`), license jsonb | Storage com caminho `org/{org_id}/prototypes/{id}/…` e policies por org. |
-| `prototype_scripts` | organization_id, prototype_id, kind (`custom`), placement (`head`,`body_end`), content, allowed_origins text[], enabled, approved_by | Somente perfis Admin/Dev; auditado (ADR-010). |
-| `prototype_integrations` | organization_id, prototype_id, provider (`ga4`,`gtm`,`meta_pixel`,`tiktok_pixel`,`hotjar`,`clarity`…), config jsonb validado por provider | IDs, nunca código. |
+| `prototype_assets` | organization_id, prototype_id, storage_path, mime, bytes, width, height | Bucket público `site-assets`, caminho `org/{org_id}/prototypes/{id}/{uuid}.{webp,jpg,png}`, até 5 MB; escrita só por Admin/Gerente/Dev da org (policy em `storage.objects`). Registro via `register_prototype_asset` (tipo e tamanho lidos do objeto). Fotos do banco licenciado ficam no documento, não aqui. |
+| `prototype_scripts` | organization_id, prototype_id, name, placement (`head`,`body_end`), content (≤ 20 mil), allowed_origins text[] (https, ≤ 10), enabled, approved_by, approved_at | Leitura e escrita só Admin/Dev; nasce desativado; só Admin ativa; qualquer alteração desativa de novo; tudo auditado (ADR-010). Executado apenas no site publicado. |
+| `prototype_integrations` | organization_id, prototype_id, provider (`ga4`,`gtm`,`google_ads`,`meta_pixel`,`tiktok_pixel`,`clarity`,`hotjar`), config `{id}` validado por provedor, enabled | IDs, nunca código: o snippet oficial é gerado pela plataforma na publicação. |
 
+> `prototype_assets`, `prototype_scripts` e `prototype_integrations` foram implementados em `20261211000100` (editor); `get_shared_prototype` devolve também `settings.performance` desde `20261212000100`. `prototype_settings` e `seo_settings` foram substituídos por `prototypes.settings` e `prototype_pages.seo`.
+>
 > Implementados na migration `20261204000100`: `prototypes`, `prototype_pages`, `prototype_versions`, `generation_jobs`, `ai_generations` (detalhes em [stages/ETAPA-4.md](stages/ETAPA-4.md)). As demais tabelas desta seção chegam nas Etapas 5–6.
 
 ### IA e jobs

@@ -1,0 +1,176 @@
+import { z } from "zod"
+import { iconSchema } from "./icons"
+import { mediaLibrarySchema } from "./media"
+
+/**
+ * Conteúdo PLANO de cada tipo de seção (adequado a saída estruturada de LLM e
+ * a formulários do editor) e o catálogo de modelos visuais por tipo. A árvore
+ * de nós é montada em `sections.ts` a partir daqui.
+ */
+
+const text = (max: number) => z.string().min(1).max(max)
+
+export const ctaTargetSchema = z.enum(["contact", "whatsapp", "phone", "services"])
+export type CtaTarget = z.infer<typeof ctaTargetSchema>
+
+export const ctaSchema = z.object({ label: text(40), target: ctaTargetSchema }).strict()
+export const featureItemSchema = z.object({ title: text(80), description: text(300), icon: iconSchema }).strict()
+export type FeatureItem = z.infer<typeof featureItemSchema>
+
+export const SECTION_CONTENT_SCHEMAS = {
+  hero: z
+    .object({
+      eyebrow: z.string().max(60),
+      headline: text(90),
+      subheadline: text(240),
+      primaryCta: ctaSchema,
+      imageDescription: text(200),
+    })
+    .strict(),
+  about: z
+    .object({
+      heading: text(80),
+      paragraphs: z.array(text(600)).min(1).max(3),
+      highlights: z.array(text(120)).max(4),
+      imageDescription: text(200),
+    })
+    .strict(),
+  services: z
+    .object({ heading: text(80), intro: z.string().max(300), items: z.array(featureItemSchema).min(2).max(8) })
+    .strict(),
+  benefits: z
+    .object({ heading: text(80), intro: z.string().max(300), items: z.array(featureItemSchema).min(2).max(6) })
+    .strict(),
+  gallery: z
+    .object({ heading: text(80), images: z.array(z.object({ description: text(200) }).strict()).min(3).max(6) })
+    .strict(),
+  faq: z
+    .object({
+      heading: text(80),
+      items: z.array(z.object({ question: text(160), answer: text(600) }).strict()).min(2).max(6),
+    })
+    .strict(),
+  cta: z.object({ headline: text(90), text: text(300), cta: ctaSchema }).strict(),
+  contact: z.object({ heading: text(80), text: text(300), showForm: z.boolean() }).strict(),
+} as const
+
+export type SectionKind = keyof typeof SECTION_CONTENT_SCHEMAS
+export const SECTION_KINDS = Object.keys(SECTION_CONTENT_SCHEMAS) as SectionKind[]
+export const sectionKindSchema = z.enum(SECTION_KINDS as [SectionKind, ...SectionKind[]])
+export type SectionContent<K extends SectionKind> = z.infer<(typeof SECTION_CONTENT_SCHEMAS)[K]>
+
+export const SECTION_ANCHORS: Record<SectionKind, string> = {
+  hero: "inicio",
+  about: "sobre",
+  services: "servicos",
+  benefits: "diferenciais",
+  gallery: "galeria",
+  faq: "perguntas",
+  cta: "chamada",
+  contact: "contato",
+}
+
+/** Nome de cada tipo de seção na interface. */
+export const SECTION_LABELS: Record<SectionKind, string> = {
+  hero: "Abertura",
+  about: "Sobre",
+  services: "Serviços",
+  benefits: "Diferenciais",
+  gallery: "Galeria",
+  faq: "Perguntas frequentes",
+  cta: "Chamada para ação",
+  contact: "Contato",
+}
+
+const FEATURE_VARIANTS = [
+  { id: "cards", label: "Cards", description: "Cards numerados em grade." },
+  { id: "list", label: "Lista", description: "Ícone e texto em duas colunas." },
+  { id: "rows", label: "Linhas", description: "Linhas separadas por divisórias." },
+  { id: "numbered", label: "Editorial numerado", description: "Números grandes, estilo revista." },
+  { id: "centered", label: "Ícones centralizados", description: "Ícone em destaque, texto centralizado." },
+] as const
+
+/**
+ * Modelos visuais por tipo de seção. O primeiro de cada lista é o padrão. Os
+ * ids de hero/about/serviços coincidem com as opções de `theme.layout`.
+ */
+export const SECTION_VARIANTS = {
+  hero: [
+    { id: "split", label: "Texto e imagem", description: "Texto à esquerda, foto à direita." },
+    { id: "split-reverse", label: "Imagem e texto", description: "Foto à esquerda, texto à direita." },
+    { id: "centered", label: "Centralizado", description: "Texto centralizado com foto larga abaixo." },
+    { id: "banner", label: "Faixa de cor", description: "Faixa na cor da marca, sem foto." },
+    { id: "immersive", label: "Foto em tela cheia", description: "Foto ou vídeo de fundo com o texto por cima." },
+    { id: "minimal", label: "Tipográfico", description: "Só texto, com título grande." },
+  ],
+  about: [
+    { id: "image-left", label: "Imagem à esquerda", description: "Foto ao lado do texto." },
+    { id: "image-right", label: "Imagem à direita", description: "Texto primeiro, foto ao lado." },
+    { id: "text-only", label: "Só texto", description: "Coluna de leitura, sem foto." },
+    { id: "highlights", label: "Destaques em cards", description: "Texto e destaques em cards ao lado." },
+  ],
+  services: FEATURE_VARIANTS,
+  benefits: FEATURE_VARIANTS,
+  gallery: [
+    { id: "mosaic", label: "Mosaico", description: "Primeira foto em destaque." },
+    { id: "uniform", label: "Grade uniforme", description: "Fotos do mesmo tamanho em três colunas." },
+    { id: "wide", label: "Fotos largas", description: "Fotos panorâmicas em duas colunas." },
+  ],
+  faq: [
+    { id: "split", label: "Duas colunas", description: "Título à esquerda, perguntas à direita." },
+    { id: "stacked", label: "Coluna única", description: "Perguntas centralizadas em uma coluna." },
+    { id: "cards", label: "Cards", description: "Cada pergunta em um card." },
+  ],
+  cta: [
+    { id: "split", label: "Faixa com botão ao lado", description: "Faixa na cor da marca." },
+    { id: "centered", label: "Centralizado", description: "Faixa com texto e botão no centro." },
+    { id: "card", label: "Card destacado", description: "Bloco arredondado sobre o fundo do site." },
+  ],
+  contact: [
+    { id: "split", label: "Texto e contatos", description: "Texto ao lado do card de contatos ou formulário." },
+    { id: "centered", label: "Centralizado", description: "Texto centralizado e contatos abaixo." },
+    { id: "minimal", label: "Compacto", description: "Contatos em linha, sem card." },
+  ],
+} as const satisfies Record<SectionKind, readonly { id: string; label: string; description: string }[]>
+
+export type SectionVariant<K extends SectionKind = SectionKind> = (typeof SECTION_VARIANTS)[K][number]["id"]
+
+export function isSectionVariant(kind: SectionKind, variant: string): boolean {
+  return SECTION_VARIANTS[kind].some((v) => v.id === variant)
+}
+
+/** Ajustes da seção que sobrevivem à remontagem (fundo, respiro, visibilidade por tela). */
+export const sectionOptionsSchema = z
+  .object({
+    background: z.enum(["background", "surface", "primary"]).optional(),
+    spacing: z.enum(["compact", "normal", "relaxed"]).optional(),
+    hideOnMobile: z.boolean().optional(),
+    hideOnDesktop: z.boolean().optional(),
+  })
+  .strict()
+export type SectionOptions = z.infer<typeof sectionOptionsSchema>
+
+/** Origem da seção: tipo, modelo, conteúdo plano, fotos usadas e ajustes. */
+export const sectionSourceSchema = z
+  .object({
+    kind: sectionKindSchema,
+    variant: z.string().regex(/^[a-z-]{2,30}$/),
+    content: z.unknown(),
+    media: mediaLibrarySchema.optional(),
+    /** Avaliação real do Google (dados do lead), exibida na abertura. */
+    rating: z.object({ value: z.number().min(0).max(5), count: z.number().int().min(0).max(10_000_000) }).strict().optional(),
+    options: sectionOptionsSchema.optional(),
+  })
+  .strict()
+  .superRefine((src, ctx) => {
+    if (!isSectionVariant(src.kind, src.variant)) {
+      ctx.addIssue({ code: "custom", message: `Modelo "${src.variant}" não existe para ${src.kind}.`, path: ["variant"] })
+    }
+    const content = SECTION_CONTENT_SCHEMAS[src.kind].safeParse(src.content)
+    if (!content.success) {
+      for (const issue of content.error.issues) {
+        ctx.addIssue({ code: "custom", message: issue.message, path: ["content", ...issue.path.map((p) => String(p))] })
+      }
+    }
+  })
+export type SectionSource = z.infer<typeof sectionSourceSchema>

@@ -344,3 +344,46 @@ Vale para o modelo pronto e para os sites gerados por IA (mesmo compositor e ren
 - Tipografia: Poppins (interface) + Newsreader (títulos, `font-display`), auto-hospedadas. Newsreader substitui a Sentient do original, sem distribuição em pacote.
 - Sites gerados para leads não mudam (têm temas próprios).
 - Verificado: typecheck, lint, testes; axe com 0 violações em `/`, `/login`, `/signup` e página de componentes, tema escuro e claro, 1280px e 390px. Prints em `docs/screenshots/painel-resolutai-*.png`.
+
+## Excluir lead e editor avançado do site (2026-12-03)
+**Excluir lead** (commit anterior): "Excluir definitivamente" no lead (Admin/Gerente) apaga o lead, os sites dele (versões, páginas, scripts, gerações) e as imagens enviadas no Storage. "Mover para a lixeira" continua disponível.
+
+**Editor** em `/o/{org}/prototypes/{id}/edit` (Admin, Gerente, Desenvolvedor):
+- **Seções:** adicionar, mover, duplicar, excluir, com desfazer/refazer (Ctrl+Z, Ctrl+Shift+Z). Clique na pré-visualização seleciona a seção.
+- **Modelos por seção (templates):**
+  - Abertura: 6 modelos. Sobre: 4. Serviços e Diferenciais: 5 cada.
+  - Galeria: 3. Perguntas: 3. Chamada: 3. Contato: 3.
+  - Cada modelo aparece em miniatura real, com o tema do site. Trocar o modelo mantém o texto e as fotos.
+- **Conteúdo:** formulário por tipo de seção, validado pelo mesmo schema da geração. Seções antigas (sem origem) são editadas elemento a elemento.
+- **Imagens:** envio próprio, banco de fotos (Pexels, chave só no servidor) e biblioteca das imagens já enviadas.
+  - O envio reduz para até 2000 px e converte para WebP no navegador.
+  - O arquivo vai para o bucket `site-assets`, com escrita restrita por organização.
+- **Tema:** 10 papéis de cor (com verificação e correção de contraste), fontes de títulos e textos, escala, cantos, respiro, sombras, cabeçalho, cards e ritmo dos fundos.
+- **Negócio:** nome, telefone, e-mail e endereço. Mudanças remontam botões de WhatsApp e ligação, contatos e rodapé.
+- **Responsividade:** pré-visualização em computador, tablet e celular. Cada seção pode ser ocultada no celular/tablet ou no computador; no editor, a seção oculta aparece esmaecida.
+- **SEO:** análise com nota e "Corrigir automaticamente", que é determinístico e não inventa fatos:
+  - título e descrição a partir dos dados reais;
+  - H1 único;
+  - texto alternativo nas imagens.
+  - Também: prévia no Google, `noindex` por página ou no site, imagem de compartilhamento, verificação do Search Console e JSON-LD LocalBusiness com os dados reais.
+- **Velocidade:** análise com nota (prioridade do LCP, imagens grandes, animações, vídeo, tamanho da página).
+  - "Otimizar automaticamente" ajusta a prioridade das imagens e o excesso de animações.
+  - Opções: desligar animações; trocar o vídeo da abertura pela foto. Valem também no link compartilhado.
+- **Pixels e scripts:**
+  - GA4, GTM, Google Ads, Meta Pixel, TikTok Pixel, Clarity e Hotjar recebem só o ID; o código oficial é gerado pela plataforma.
+  - Scripts personalizados exigem origens https declaradas e nascem desativados. Só o Admin ativa, e qualquer alteração exige nova aprovação.
+  - Pixels e scripts **não rodam** no painel, no editor nem no link compartilhado. Rodarão só no site publicado, em domínio isolado (Etapa 6, ainda não implementada).
+- **Salvamento:**
+  - automático após 2,5 s de pausa, com controle de revisão: se outra aba ou pessoa salvou antes, nada é sobrescrito e o editor pede para recarregar;
+  - "Criar versão" guarda um snapshot no histórico.
+
+Migrations: `20261211000100_lead_delete_editor` e `20261212000100_shared_prototype_performance` (aplicadas no projeto de desenvolvimento).
+
+**Verificado:**
+- 30 tarefas de lint, typecheck e testes; site-schema com 47 testes. Os testes cobrem todos os modelos de todas as seções (documento válido, H1 único, sem erros de auditoria), operações, SEO automático, velocidade e snippets.
+- Interface conferida no navegador com um site de modelo pronto: troca de modelo, edição, desfazer, ocultar no celular, nova seção, abas.
+
+**Não verificado aqui:**
+- Sem Supabase local neste ambiente, o salvamento real, o envio de imagens e os pixels e scripts não foram exercitados no navegador. Eles são cobertos pelo pgTAP `09_lead_delete_editor` e pelo e2e `e2e/full/editor.spec.ts`, que rodam no CI.
+- A busca no banco de fotos depende de `PEXELS_API_KEY`.
+- Capturas: `docs/screenshots/editor-secao.png` e `docs/screenshots/editor-modelos.png`.

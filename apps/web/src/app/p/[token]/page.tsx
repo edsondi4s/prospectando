@@ -19,6 +19,8 @@ const TOKEN = /^[0-9a-f]{64}$/
 const sharedSchema = z.object({
   name: z.string(),
   theme: z.unknown(),
+  /** Ajustes de velocidade do editor (sem eles, padrão). */
+  performance: z.object({ reduceMotion: z.boolean().optional(), disableHeroVideo: z.boolean().optional() }).partial().catch({}).optional(),
   globals: z.object({ header: z.unknown(), footer: z.unknown() }).partial(),
   pages: z.array(
     z.object({
@@ -107,7 +109,12 @@ export default async function SharedPrototypePage({
         header={tree(shared.globals.header, "header")}
         footer={tree(shared.globals.footer, "footer")}
         root={root}
-        mode={{ interactive: true, pageHref: (path) => (path === "/" ? base : `${base}?page=${encodeURIComponent(path)}`) }}
+        mode={{
+          interactive: true,
+          pageHref: (path) => (path === "/" ? base : `${base}?page=${encodeURIComponent(path)}`),
+          reduceMotion: shared.performance?.reduceMotion === true,
+          disableHeroVideo: shared.performance?.disableHeroVideo === true,
+        }}
       />
       <p className="pointer-events-none fixed right-3 bottom-3 rounded-full border border-black/10 bg-white/90 px-3 py-1 text-xs text-neutral-700 shadow-sm backdrop-blur">
         Prévia do protótipo, ainda não publicada

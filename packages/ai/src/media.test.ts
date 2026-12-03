@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest"
+import type { Photo } from "@leadstudio/site-schema"
 import { MediaError, PexelsClient, resolveMedia, toStockImage, toStockVideo } from "./media"
+
+/** URL da foto do banco licenciado (fotos enviadas não têm URL própria). */
+const stockUrl = (p: Photo | undefined) => (p?.kind === "stock" ? p.url : undefined)
 
 const photo = (id: number, extra: Record<string, unknown> = {}) => ({
   id,
@@ -68,7 +72,7 @@ describe("Pexels", () => {
     expect(calls[0]?.url.searchParams.get("query")).toBe("bakery bread")
     expect(calls[1]?.url.searchParams.get("locale")).toBe("pt-BR")
     expect(Object.keys(lib.images)).toEqual(["Pães na bancada", "Bolo de fubá"])
-    const urls = [...Object.values(lib.images).map((p) => p.url), lib.ctaImage?.url]
+    const urls = [...Object.values(lib.images).map(stockUrl), stockUrl(lib.ctaImage)]
     expect(new Set(urls).size).toBe(urls.length)
     expect(lib.heroVideo?.width).toBe(1920)
   })
@@ -88,8 +92,8 @@ describe("Pexels", () => {
   it("sem resultado pela descrição, usa o conjunto geral", async () => {
     const { fn } = fakeFetch((url) => ({ body: { photos: url.searchParams.get("locale") ? [] : [photo(5), photo(6)] } }))
     const lib = await resolveMedia(new PexelsClient({ apiKey: "x", fetch: fn }), { descriptions: ["Fachada"], keywords: ["bakery", "bread"] })
-    expect(lib.images.Fachada?.url).toContain("/photos/5/")
-    expect(lib.ctaImage?.url).toContain("/photos/6/")
+    expect(stockUrl(lib.images.Fachada)).toContain("/photos/5/")
+    expect(stockUrl(lib.ctaImage)).toContain("/photos/6/")
   })
 
   it("exige chave", () => {

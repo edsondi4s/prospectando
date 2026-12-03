@@ -1,80 +1,33 @@
-import { z } from "zod"
 import type { SiteDocument } from "./document"
-import type { Backdrop, MediaLibrary, StockImage } from "./media"
-import { iconSchema, type IconName, type ImageSource, type SiteNode, type Style } from "./node"
+import type { MediaLibrary, Photo } from "./media"
+import type { IconName, ImageSource, SiteNode, Style } from "./node"
+import {
+  isSectionVariant,
+  SECTION_ANCHORS,
+  SECTION_CONTENT_SCHEMAS,
+  SECTION_VARIANTS,
+  type CtaTarget,
+  type FeatureItem,
+  type SectionContent,
+  type SectionKind,
+  type SectionOptions,
+  type SectionSource,
+} from "./section-content"
 import { LAYOUT_DEFAULTS, type Layout, type Theme } from "./tokens"
+
+export * from "./section-content"
 
 /**
  * Seções pré-definidas: o conteúdo de cada uma é um objeto PLANO (adequado a
- * saída estruturada de LLM, que não aceita schemas recursivos) e o layout é
- * montado de forma determinística aqui. Também reutilizado pelo editor
- * (Etapa 5) para inserir seções.
+ * saída estruturada de LLM e aos formulários do editor) e o layout é montado
+ * de forma determinística aqui, conforme o modelo (variante) escolhido. Cada
+ * seção guarda a própria origem (`props.source`) para o editor remontá-la ao
+ * editar o texto, trocar o modelo, as fotos ou o tema.
  *
  * Regra de veracidade: nenhuma seção exibe fatos que não vieram dos dados do
  * lead (avaliação, contato, endereço) — números, depoimentos e prêmios não
  * existem no catálogo.
  */
-
-const text = (max: number) => z.string().min(1).max(max)
-
-export const ctaTargetSchema = z.enum(["contact", "whatsapp", "phone", "services"])
-export type CtaTarget = z.infer<typeof ctaTargetSchema>
-
-const ctaSchema = z.object({ label: text(40), target: ctaTargetSchema }).strict()
-const featureItemSchema = z.object({ title: text(80), description: text(300), icon: iconSchema }).strict()
-
-export const SECTION_CONTENT_SCHEMAS = {
-  hero: z
-    .object({
-      eyebrow: z.string().max(60),
-      headline: text(90),
-      subheadline: text(240),
-      primaryCta: ctaSchema,
-      imageDescription: text(200),
-    })
-    .strict(),
-  about: z
-    .object({
-      heading: text(80),
-      paragraphs: z.array(text(600)).min(1).max(3),
-      highlights: z.array(text(120)).max(4),
-      imageDescription: text(200),
-    })
-    .strict(),
-  services: z
-    .object({ heading: text(80), intro: z.string().max(300), items: z.array(featureItemSchema).min(2).max(8) })
-    .strict(),
-  benefits: z
-    .object({ heading: text(80), intro: z.string().max(300), items: z.array(featureItemSchema).min(2).max(6) })
-    .strict(),
-  gallery: z
-    .object({ heading: text(80), images: z.array(z.object({ description: text(200) }).strict()).min(3).max(6) })
-    .strict(),
-  faq: z
-    .object({
-      heading: text(80),
-      items: z.array(z.object({ question: text(160), answer: text(600) }).strict()).min(2).max(6),
-    })
-    .strict(),
-  cta: z.object({ headline: text(90), text: text(300), cta: ctaSchema }).strict(),
-  contact: z.object({ heading: text(80), text: text(300), showForm: z.boolean() }).strict(),
-} as const
-
-export type SectionKind = keyof typeof SECTION_CONTENT_SCHEMAS
-export const SECTION_KINDS = Object.keys(SECTION_CONTENT_SCHEMAS) as SectionKind[]
-export const sectionKindSchema = z.enum(SECTION_KINDS as [SectionKind, ...SectionKind[]])
-export type SectionContent<K extends SectionKind> = z.infer<(typeof SECTION_CONTENT_SCHEMAS)[K]>
-
-export const SECTION_ANCHORS: Record<SectionKind, string> = {
-  hero: "inicio",
-  about: "sobre",
-  services: "servicos",
-  benefits: "diferenciais",
-  gallery: "galeria",
-  faq: "perguntas",
-  cta: "chamada",
-  contact: "contato",
-}
 
 export interface ComposeContext {
   business: SiteDocument["business"]
@@ -155,24 +108,24 @@ const SECTION_EYEBROW: Partial<Record<SectionKind, string>> = {
  * Abertura editorial da seção: eyebrow + título à esquerda e introdução à
  * direita em telas largas; empilhado no celular.
  */
-function sectionIntro(ctx: ComposeContext, kind: SectionKind, title: SiteNode, intro: string | undefined): SiteNode {
+function sectionIntro(ctx: ComposeContext, kind: SectionKind, title: SiteNode, intro: string | undefined, tone: Tone = "base"): SiteNode {
   const left = n(ctx, "stack", {}, {
     style: { base: { direction: "column", gap: "3" } },
-    children: [eyebrow(ctx, SECTION_EYEBROW[kind] ?? ""), title],
+    children: [eyebrow(ctx, SECTION_EYEBROW[kind] ?? "", "left", tone), title],
   })
   if (!intro) return n(ctx, "stack", {}, { style: { base: { direction: "column", maxWidth: "lg" } }, animation: { kind: "slide-up", delayMs: 0 }, children: [left] })
   return n(ctx, "grid", {}, {
     style: { base: { columns: 1, gap: "4", align: "end" }, lg: { columns: 2 } },
     animation: { kind: "slide-up", delayMs: 0 },
-    children: [left, n(ctx, "text", { content: [{ text: intro }], variant: "lead" }, { style: { base: { color: "mutedText" } } })],
+    children: [left, n(ctx, "text", { content: [{ text: intro }], variant: "lead" }, { style: { base: { color: tone === "inverse" ? "onPrimary" : "mutedText" } } })],
   })
 }
 
-/** Foto do banco para a descrição, quando resolvida. */
-const stockFor = (ctx: ComposeContext, description: string): StockImage | undefined => ctx.media?.images[description]
+/** Foto real (banco ou enviada) para a descrição, quando houver. */
+const photoFor = (ctx: ComposeContext, description: string): Photo | undefined => ctx.media?.images[description]
 
 const sourceFor = (ctx: ComposeContext, description: string): ImageSource =>
-  stockFor(ctx, description) ?? { kind: "placeholder", description }
+  photoFor(ctx, description) ?? { kind: "placeholder", description }
 
 const placeholderImage = (ctx: ComposeContext, description: string, ratio: "4:3" | "16:9" | "1:1" | "3:2" | "3:4", priority = false) =>
   n(ctx, "image", { source: sourceFor(ctx, description), alt: description, aspectRatio: ratio, ...(priority ? { priority: true } : {}) }, {
@@ -199,7 +152,7 @@ const SECTION_PADDING: Record<NonNullable<ComposeContext["spacing"]>, { base: "1
   relaxed: { base: "24", md: "24", gap: "12" },
 }
 
-function section(ctx: ComposeContext, kind: SectionKind, children: SiteNode[], background: Bg = "background", backdrop?: Backdrop) {
+function section(ctx: ComposeContext, kind: SectionKind, children: SiteNode[], background: Bg = "background", backdrop?: SiteBackdrop) {
   const pad = SECTION_PADDING[ctx.spacing ?? "normal"]
   return n(ctx, "section", { anchor: SECTION_ANCHORS[kind], label: kind, ...(backdrop ? { backdrop } : {}) }, {
     style: { base: { paddingY: backdrop && kind === "hero" ? "24" : pad.base, paddingX: "4", background }, md: { paddingY: backdrop && kind === "hero" ? "24" : pad.md } },
@@ -207,12 +160,15 @@ function section(ctx: ComposeContext, kind: SectionKind, children: SiteNode[], b
   })
 }
 
+type SiteBackdrop = NonNullable<Extract<SiteNode, { type: "section" }>["props"]["backdrop"]>
+
 /** Estilo do card conforme o layout; `on` é o fundo da seção em que ele está. */
 function cardStyle(ctx: ComposeContext, on: Bg): { style: Style; tone: Tone } {
   const cards = layoutOf(ctx).cards
   const contrast: Bg = on === "surface" ? "background" : "surface"
   const shadow = ctx.shadows === "strong" ? "strong" : "soft"
   const base: Style = { direction: "column", gap: "4", paddingX: "8", paddingY: "8", radius: "lg" }
+  if (on === "primary") return { style: { ...base, background: "background" }, tone: "base" }
   switch (cards) {
     case "elevated":
       return { style: { ...base, background: contrast, shadow }, tone: "base" }
@@ -225,9 +181,13 @@ function cardStyle(ctx: ComposeContext, on: Bg): { style: Style; tone: Tone } {
   }
 }
 
-function features(ctx: ComposeContext, items: z.infer<typeof featureItemSchema>[], on: Bg): SiteNode {
-  const layout = layoutOf(ctx).features
-  if (layout === "list") {
+/** Texto sobre a cor da marca usa onPrimary. */
+const toneOn = (bg: Bg): Tone => (bg === "primary" ? "inverse" : "base")
+
+function features(ctx: ComposeContext, items: FeatureItem[], on: Bg, variant: string): SiteNode {
+  const tone = toneOn(on)
+  const muted = tone === "inverse" ? "onPrimary" : "mutedText"
+  if (variant === "list") {
     return n(ctx, "grid", {}, {
       style: { base: { columns: 1, gap: "8" }, md: { columns: 2 } },
       children: items.map((item, i) =>
@@ -236,13 +196,13 @@ function features(ctx: ComposeContext, items: z.infer<typeof featureItemSchema>[
           animation: stagger(i),
           children: [
             n(ctx, "icon", { name: item.icon as IconName }),
-            n(ctx, "stack", {}, { style: { base: { direction: "column", gap: "2" } }, children: [heading(ctx, 3, item.title), paragraph(ctx, item.description)] }),
+            n(ctx, "stack", {}, { style: { base: { direction: "column", gap: "2" } }, children: [heading(ctx, 3, item.title, "left", tone), paragraph(ctx, item.description, true, "left", tone)] }),
           ],
         }),
       ),
     })
   }
-  if (layout === "rows") {
+  if (variant === "rows") {
     return n(ctx, "stack", {}, {
       style: { base: { direction: "column", gap: "6", maxWidth: "lg" } },
       children: items.flatMap((item, i) => [
@@ -251,15 +211,48 @@ function features(ctx: ComposeContext, items: z.infer<typeof featureItemSchema>[
           style: { base: { columns: 1, gap: "3" }, md: { columns: 3 } },
           animation: stagger(i),
           children: [
-            n(ctx, "stack", {}, { style: { base: { direction: "row", gap: "3", align: "center" } }, children: [n(ctx, "icon", { name: item.icon as IconName }), heading(ctx, 3, item.title)] }),
-            n(ctx, "stack", {}, { style: { base: { direction: "column" } }, children: [paragraph(ctx, item.description)] }),
+            n(ctx, "stack", {}, { style: { base: { direction: "row", gap: "3", align: "center" } }, children: [n(ctx, "icon", { name: item.icon as IconName }), heading(ctx, 3, item.title, "left", tone)] }),
+            n(ctx, "stack", {}, { style: { base: { direction: "column" } }, children: [paragraph(ctx, item.description, true, "left", tone)] }),
           ],
         }),
       ]),
     })
   }
-  const card = cardStyle(ctx, on)
+  if (variant === "numbered") {
+    return n(ctx, "grid", {}, {
+      style: { base: { columns: 1, gap: "8" }, md: { columns: 2 }, lg: { columns: items.length % 3 === 0 ? 3 : 2 } },
+      children: items.map((item, i) =>
+        n(ctx, "stack", {}, {
+          style: { base: { direction: "column", gap: "3" } },
+          animation: stagger(i),
+          children: [
+            n(ctx, "divider", {}),
+            n(ctx, "text", { content: [{ text: String(i + 1).padStart(2, "0") }], variant: "stat" }, { style: { base: { color: tone === "inverse" ? "onPrimary" : "primary" } } }),
+            heading(ctx, 3, item.title, "left", tone),
+            n(ctx, "text", { content: [{ text: item.description }] }, { style: { base: { color: muted } } }),
+          ],
+        }),
+      ),
+    })
+  }
   const columns = items.length % 3 === 0 ? 3 : items.length === 4 || items.length === 8 ? 4 : 2
+  if (variant === "centered") {
+    return n(ctx, "grid", {}, {
+      style: { base: { columns: 1, gap: "12" }, md: { columns: 2 }, lg: { columns } },
+      children: items.map((item, i) =>
+        n(ctx, "stack", {}, {
+          style: { base: { direction: "column", gap: "3", align: "center", textAlign: "center" } },
+          animation: stagger(i),
+          children: [
+            n(ctx, "icon", { name: item.icon as IconName }),
+            heading(ctx, 3, item.title, "center", tone),
+            paragraph(ctx, item.description, true, "center", tone),
+          ],
+        }),
+      ),
+    })
+  }
+  const card = cardStyle(ctx, on)
   return n(ctx, "grid", {}, {
     style: { base: { columns: 1, gap: "4" }, md: { columns: 2 }, lg: { columns } },
     children: items.map((item, i) =>
@@ -282,26 +275,112 @@ function features(ctx: ComposeContext, items: z.infer<typeof featureItemSchema>[
   })
 }
 
+/** Abertura de seção centralizada (modelos "centralizado"/"coluna única"). */
+function centeredIntro(ctx: ComposeContext, kind: SectionKind, title: string, intro: string | undefined, level1: boolean, tone: Tone = "base"): SiteNode {
+  return n(ctx, "stack", {}, {
+    style: { base: { direction: "column", gap: "3", align: "center", maxWidth: "lg", textAlign: "center" } },
+    animation: { kind: "slide-up", delayMs: 0 },
+    children: [
+      eyebrow(ctx, SECTION_EYEBROW[kind] ?? "", "center", tone),
+      heading(ctx, level1 ? 1 : 2, title, "center", tone),
+      ...(intro ? [n(ctx, "text", { content: [{ text: intro }], variant: "lead" }, { style: { base: { color: tone === "inverse" ? "onPrimary" : "mutedText", textAlign: "center" } } })] : []),
+    ],
+  })
+}
+
+/** Modelo padrão de cada tipo, a partir do layout do tema. */
+export function defaultVariant(kind: SectionKind, layout: Layout = LAYOUT_DEFAULTS): string {
+  if (kind === "hero") return layout.hero
+  if (kind === "about") return layout.about
+  if (kind === "services" || kind === "benefits") return layout.features
+  return SECTION_VARIANTS[kind][0].id
+}
+
+/** Fotos/vídeo do contexto que esta seção usa (guardados na origem para remontar). */
+function mediaFor(kind: SectionKind, content: SectionContent<SectionKind>, ctx: ComposeContext): MediaLibrary | undefined {
+  const lib = ctx.media
+  if (!lib) return undefined
+  const descriptions =
+    kind === "hero"
+      ? [(content as SectionContent<"hero">).imageDescription]
+      : kind === "about"
+        ? [(content as SectionContent<"about">).imageDescription]
+        : kind === "gallery"
+          ? (content as SectionContent<"gallery">).images.map((i) => i.description)
+          : []
+  const images: Record<string, Photo> = {}
+  for (const d of descriptions) {
+    const photo = lib.images[d]
+    if (photo) images[d] = photo
+  }
+  const heroVideo = kind === "hero" ? lib.heroVideo : undefined
+  const ctaImage = kind === "cta" ? lib.ctaImage : undefined
+  if (Object.keys(images).length === 0 && !heroVideo && !ctaImage) return undefined
+  return { images, ...(heroVideo ? { heroVideo } : {}), ...(ctaImage ? { ctaImage } : {}) }
+}
+
+export interface ComposeSectionOptions {
+  /** Modelo visual (padrão: o do tema, ver `defaultVariant`). */
+  variant?: string | undefined
+  /** Fundo, respiro e visibilidade por tela. */
+  options?: SectionOptions | undefined
+}
+
 /**
  * Monta a seção `kind` com o conteúdo informado. `level1` indica se o título
- * da seção é o H1 da página (somente uma por página). O layout vem de
- * `ctx.layout` (padrão: LAYOUT_DEFAULTS).
+ * da seção é o H1 da página (somente uma por página). A seção guarda a origem
+ * (tipo, modelo, conteúdo, fotos e ajustes) em `props.source`.
  */
-export function composeSection<K extends SectionKind>(kind: K, raw: SectionContent<K>, ctx: ComposeContext, level1 = false): SiteNode {
+export function composeSection<K extends SectionKind>(
+  kind: K,
+  raw: SectionContent<K>,
+  baseCtx: ComposeContext,
+  level1 = false,
+  opts: ComposeSectionOptions = {},
+): SiteNode {
   const content = SECTION_CONTENT_SCHEMAS[kind].parse(raw) as SectionContent<SectionKind>
+  const options = opts.options ?? {}
+  const ctx: ComposeContext = { ...baseCtx, spacing: options.spacing ?? baseCtx.spacing }
+  const variant = opts.variant && isSectionVariant(kind, opts.variant) ? opts.variant : defaultVariant(kind, layoutOf(ctx))
+  const node = build(kind, content, ctx, level1, variant, options)
+  const media = mediaFor(kind, content, ctx)
+  const source: SectionSource = {
+    kind,
+    variant,
+    content,
+    ...(media ? { media } : {}),
+    ...(kind === "hero" && ctx.rating ? { rating: ctx.rating } : {}),
+    ...(Object.keys(options).length > 0 ? { options } : {}),
+  }
+  const props = { ...(node.props as Extract<SiteNode, { type: "section" }>["props"]), source }
+  const style = node.style ? { ...node.style } : { base: {} }
+  if (options.hideOnMobile) {
+    style.base = { ...style.base, hidden: true }
+    style.md = { ...style.md, hidden: true }
+  }
+  if (options.hideOnDesktop || options.hideOnMobile) {
+    style.lg = { ...style.lg, hidden: Boolean(options.hideOnDesktop) }
+  }
+  return { ...node, props, style } as SiteNode
+}
+
+function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: ComposeContext, level1: boolean, variant: string, options: SectionOptions): SiteNode {
   const layout = layoutOf(ctx)
   const h = (value: string, align: "left" | "center" = "left", tone: Tone = "base") => heading(ctx, level1 ? 1 : 2, value, align, tone)
+  const bgFor = (preferred: Bg): Bg => options.background ?? backgroundFor(ctx, kind, preferred)
 
   switch (kind) {
     case "hero": {
       const c = content as SectionContent<"hero">
-      const heroPhoto = layout.hero === "immersive" ? stockFor(ctx, c.imageDescription) : undefined
+      const heroPhoto = variant === "immersive" ? photoFor(ctx, c.imageDescription) : undefined
       const immersive = heroPhoto !== undefined
-      const banner = layout.hero === "banner"
+      const banner = variant === "banner"
+      const minimal = variant === "minimal"
+      const preferred: Bg = layout.rhythm === "contrast" ? "primary" : "background"
       // Sobre foto/vídeo o texto usa os tons base; o renderer os deixa claros sobre a camada escura.
-      const filled = !immersive && (banner || layout.rhythm === "contrast")
+      const filled = !immersive && (banner || (options.background ?? preferred) === "primary")
       // Imersivo: texto à esquerda, como capa de revista. Sem foto, vira centralizado.
-      const centered = !immersive && (banner || layout.hero === "centered" || layout.hero === "immersive")
+      const centered = !immersive && (banner || variant === "centered" || variant === "immersive")
       const align = centered ? "center" : "left"
       const primaryHref = resolveCta(c.primaryCta.target, ctx)
       const contactHref = resolveCta("contact", ctx)
@@ -326,7 +405,7 @@ export function composeSection<K extends SectionKind>(kind: K, raw: SectionConte
           : []),
       ]
       const text = n(ctx, "stack", {}, {
-        style: { base: { direction: "column", gap: "6", ...(centered ? { align: "center" as const, maxWidth: "lg" as const } : {}) } },
+        style: { base: { direction: "column", gap: "6", ...(centered ? { align: "center" as const, maxWidth: "lg" as const } : minimal ? { maxWidth: "lg" as const } : {}) } },
         animation: { kind: "slide-up", delayMs: 0 },
         children: textCol,
       })
@@ -337,132 +416,252 @@ export function composeSection<K extends SectionKind>(kind: K, raw: SectionConte
         const wrapped = n(ctx, "grid", {}, { style: { base: { columns: 1 }, lg: { columns: 2 } }, children: [text] })
         return section(ctx, kind, [wrapped], background, { image: heroPhoto, ...(video ? { video } : {}), overlay: "dark" })
       }
-      if (banner) return section(ctx, kind, [text], background)
+      if (banner || minimal) return section(ctx, kind, [text], background)
       if (centered) return section(ctx, kind, [text, placeholderImage(ctx, c.imageDescription, "16:9", true)], background)
       const image = placeholderImage(ctx, c.imageDescription, "4:3", true)
       return section(ctx, kind, [
         n(ctx, "grid", {}, {
           style: { base: { columns: 1, gap: "12", align: "center" }, lg: { columns: 2 } },
-          children: layout.hero === "split-reverse" ? [image, text] : [text, image],
+          children: variant === "split-reverse" ? [image, text] : [text, image],
         }),
       ], background)
     }
     case "about": {
       const c = content as SectionContent<"about">
-      const bg = backgroundFor(ctx, kind, "surface")
+      const bg = bgFor("surface")
+      const tone = toneOn(bg)
+      const highlightsAsCards = variant === "highlights" && c.highlights.length > 0
       const body = n(ctx, "stack", {}, {
-        style: { base: { direction: "column", gap: "4", ...(layout.about === "text-only" ? { maxWidth: "lg" as const } : {}) } },
+        style: { base: { direction: "column", gap: "4", ...(variant === "text-only" ? { maxWidth: "lg" as const } : {}) } },
         animation: { kind: "slide-up", delayMs: 0 },
         children: [
-          eyebrow(ctx, SECTION_EYEBROW.about ?? "Sobre"),
-          h(c.heading),
-          ...c.paragraphs.map((p, i) => (i === 0 ? n(ctx, "text", { content: [{ text: p }], variant: "lead" }, { style: { base: { color: "text" } } }) : paragraph(ctx, p))),
-          ...(c.highlights.length > 0 ? [n(ctx, "list", { items: c.highlights, ordered: false, icon: "check" })] : []),
+          eyebrow(ctx, SECTION_EYEBROW.about ?? "Sobre", "left", tone),
+          h(c.heading, "left", tone),
+          ...c.paragraphs.map((p, i) => (i === 0 ? n(ctx, "text", { content: [{ text: p }], variant: "lead" }, { style: { base: { color: tone === "inverse" ? "onPrimary" : "text" } } }) : paragraph(ctx, p, true, "left", tone))),
+          ...(c.highlights.length > 0 && !highlightsAsCards ? [n(ctx, "list", { items: c.highlights, ordered: false, icon: "check" })] : []),
         ],
       })
-      if (layout.about === "text-only") return section(ctx, kind, [body], bg)
+      if (highlightsAsCards) {
+        const card = cardStyle(ctx, bg)
+        return section(ctx, kind, [
+          n(ctx, "grid", {}, {
+            style: { base: { columns: 1, gap: "12", align: "center" }, lg: { columns: 2 } },
+            children: [
+              body,
+              n(ctx, "grid", {}, {
+                style: { base: { columns: 1, gap: "4" }, md: { columns: 2 } },
+                children: c.highlights.map((hl, i) =>
+                  n(ctx, "stack", {}, {
+                    style: { base: { ...card.style, gap: "3" } },
+                    animation: stagger(i),
+                    children: [n(ctx, "icon", { name: "check" }), n(ctx, "text", { content: [{ text: hl }] }, { style: { base: { color: card.tone === "inverse" ? "onPrimary" : "text", fontWeight: "medium" } } })],
+                  }),
+                ),
+              }),
+            ],
+          }),
+        ], bg)
+      }
+      if (variant === "text-only" || variant === "highlights") return section(ctx, kind, [body], bg)
       const image = placeholderImage(ctx, c.imageDescription, "4:3")
       return section(ctx, kind, [
         n(ctx, "grid", {}, {
           style: { base: { columns: 1, gap: "12", align: "center" }, lg: { columns: 2 } },
-          children: layout.about === "image-right" ? [body, image] : [image, body],
+          children: variant === "image-right" ? [body, image] : [image, body],
         }),
       ], bg)
     }
     case "services":
     case "benefits": {
       const c = content as SectionContent<"services">
-      const bg = backgroundFor(ctx, kind, kind === "benefits" ? "surface" : "background")
-      return section(ctx, kind, [sectionIntro(ctx, kind, h(c.heading), c.intro || undefined), features(ctx, c.items, bg)], bg)
+      const bg = bgFor(kind === "benefits" ? "surface" : "background")
+      const tone = toneOn(bg)
+      const intro = variant === "centered"
+        ? centeredIntro(ctx, kind, c.heading, c.intro || undefined, level1, tone)
+        : sectionIntro(ctx, kind, h(c.heading, "left", tone), c.intro || undefined, tone)
+      return section(ctx, kind, [intro, features(ctx, c.items, bg, variant)], bg)
     }
     case "gallery": {
       const c = content as SectionContent<"gallery">
+      const bg = bgFor("background")
+      const tone = toneOn(bg)
+      const intro = sectionIntro(ctx, kind, h(c.heading, "left", tone), undefined, tone)
+      if (variant === "uniform" || variant === "wide") {
+        const wide = variant === "wide"
+        return section(ctx, kind, [
+          intro,
+          n(ctx, "grid", {}, {
+            style: { base: { columns: 1, gap: "4" }, md: { columns: 2 }, ...(wide ? {} : { lg: { columns: 3 } }) },
+            children: c.images.map((img, i) => {
+              const node = placeholderImage(ctx, img.description, wide ? "16:9" : "4:3")
+              return { ...node, animation: stagger(i) } as SiteNode
+            }),
+          }),
+        ], bg)
+      }
       return section(ctx, kind, [
-        sectionIntro(ctx, kind, h(c.heading), undefined),
+        intro,
         n(ctx, "gallery", { images: c.images.map((img) => ({ source: sourceFor(ctx, img.description), alt: img.description })) }, {
           animation: { kind: "fade", delayMs: 100 },
         }),
-      ], backgroundFor(ctx, kind, "background"))
+      ], bg)
     }
     case "faq": {
       const c = content as SectionContent<"faq">
+      const bg = bgFor("surface")
+      const tone = toneOn(bg)
+      const qa = (item: { question: string; answer: string }) => [heading(ctx, 3, item.question, "left", tone), paragraph(ctx, item.answer, true, "left", tone)]
+      if (variant === "cards") {
+        const card = cardStyle(ctx, bg)
+        return section(ctx, kind, [
+          sectionIntro(ctx, kind, h(c.heading, "left", tone), undefined, tone),
+          n(ctx, "grid", {}, {
+            style: { base: { columns: 1, gap: "4" }, md: { columns: 2 } },
+            children: c.items.map((item, i) =>
+              n(ctx, "stack", {}, {
+                style: { base: { ...card.style, gap: "2" } },
+                animation: stagger(i),
+                children: [heading(ctx, 3, item.question, "left", card.tone), paragraph(ctx, item.answer, true, "left", card.tone)],
+              }),
+            ),
+          }),
+        ], bg)
+      }
+      const list = n(ctx, "stack", {}, {
+        style: { base: { direction: "column", gap: "6", ...(variant === "stacked" ? { maxWidth: "lg" as const } : {}) } },
+        children: c.items.flatMap((item, i) => [
+          ...(i > 0 ? [n(ctx, "divider", {})] : []),
+          n(ctx, "stack", {}, { style: { base: { direction: "column", gap: "2" } }, animation: stagger(i), children: qa(item) }),
+        ]),
+      })
+      if (variant === "stacked") return section(ctx, kind, [centeredIntro(ctx, kind, c.heading, undefined, level1, tone), list], bg)
       return section(ctx, kind, [
         n(ctx, "grid", {}, {
           style: { base: { columns: 1, gap: "8" }, lg: { columns: 2 } },
-          children: [
-            sectionIntro(ctx, kind, h(c.heading), undefined),
-            n(ctx, "stack", {}, {
-              style: { base: { direction: "column", gap: "6" } },
-              children: c.items.flatMap((item, i) => [
-                ...(i > 0 ? [n(ctx, "divider", {})] : []),
-                n(ctx, "stack", {}, {
-                  style: { base: { direction: "column", gap: "2" } },
-                  animation: stagger(i),
-                  children: [heading(ctx, 3, item.question), paragraph(ctx, item.answer)],
-                }),
-              ]),
-            }),
-          ],
+          children: [sectionIntro(ctx, kind, h(c.heading, "left", tone), undefined, tone), list],
         }),
-      ], backgroundFor(ctx, kind, "surface"))
+      ], bg)
     }
     case "cta": {
       const c = content as SectionContent<"cta">
       const photo = ctx.media?.ctaImage
-      return section(ctx, kind, [
-        n(ctx, "grid", {}, {
-          style: { base: { columns: 1, gap: "6", align: "center" }, lg: { columns: 2 } },
-          animation: { kind: "scale", delayMs: 0 },
-          children: [
-            n(ctx, "stack", {}, {
-              style: { base: { direction: "column", gap: "3" } },
-              children: [h(c.headline, "left", "inverse"), n(ctx, "text", { content: [{ text: c.text }], variant: "lead" }, { style: { base: { color: "onPrimary" } } })],
-            }),
-            n(ctx, "stack", {}, {
-              style: { base: { direction: "row", justify: "start", wrap: true, gap: "3" }, lg: { justify: "end" } },
-              children: [n(ctx, "button", { label: c.cta.label, href: resolveCta(c.cta.target, ctx), variant: "secondary" })],
-            }),
-          ],
-        }),
-      ], "primary", photo ? { image: photo, overlay: "brand" } : undefined)
+      const button = n(ctx, "button", { label: c.cta.label, href: resolveCta(c.cta.target, ctx), variant: "secondary" })
+      if (variant === "centered") {
+        return section(ctx, kind, [
+          n(ctx, "stack", {}, {
+            style: { base: { direction: "column", gap: "6", align: "center", maxWidth: "lg", textAlign: "center" } },
+            animation: { kind: "scale", delayMs: 0 },
+            children: [
+              h(c.headline, "center", "inverse"),
+              n(ctx, "text", { content: [{ text: c.text }], variant: "lead" }, { style: { base: { color: "onPrimary", textAlign: "center" } } }),
+              button,
+            ],
+          }),
+        ], "primary", photo ? { image: photo, overlay: "brand" } : undefined)
+      }
+      const inner = n(ctx, "grid", {}, {
+        style: { base: { columns: 1, gap: "6", align: "center" }, lg: { columns: 2 } },
+        animation: { kind: "scale", delayMs: 0 },
+        children: [
+          n(ctx, "stack", {}, {
+            style: { base: { direction: "column", gap: "3" } },
+            children: [h(c.headline, "left", "inverse"), n(ctx, "text", { content: [{ text: c.text }], variant: "lead" }, { style: { base: { color: "onPrimary" } } })],
+          }),
+          n(ctx, "stack", {}, {
+            style: { base: { direction: "row", justify: "start", wrap: true, gap: "3" }, lg: { justify: "end" } },
+            children: [button],
+          }),
+        ],
+      })
+      if (variant === "card") {
+        const outer = options.background ?? "background"
+        return section(ctx, kind, [
+          n(ctx, "stack", {}, {
+            style: { base: { direction: "column", background: "primary", radius: "lg", paddingX: "8", paddingY: "12", ...(ctx.shadows && ctx.shadows !== "none" ? { shadow: ctx.shadows } : {}) } },
+            children: [inner],
+          }),
+        ], outer === "primary" ? "background" : outer)
+      }
+      return section(ctx, kind, [inner], "primary", photo ? { image: photo, overlay: "brand" } : undefined)
     }
     case "contact": {
       const c = content as SectionContent<"contact">
       const b = ctx.business
       const phone = digits(b.phone)
-      const bg = backgroundFor(ctx, kind, "background")
+      const bg = bgFor("background")
+      const tone = toneOn(bg)
       const rows: { icon: IconName; label: string; value: string; href?: string }[] = [
         ...(b.phone && phone ? [{ icon: "phone" as const, label: "Telefone", value: b.phone, href: `tel:+${phone}` }] : []),
         ...(b.phone && phone ? [{ icon: "whatsapp" as const, label: "WhatsApp", value: "Enviar mensagem", href: `https://wa.me/${phone}` }] : []),
         ...(b.email ? [{ icon: "mail" as const, label: "E-mail", value: b.email, href: `mailto:${b.email}` }] : []),
         ...(b.address ? [{ icon: "map-pin" as const, label: "Endereço", value: [b.address, b.city && !b.address.includes(b.city) ? b.city : undefined].filter(Boolean).join(" · ").slice(0, 280) }] : []),
       ]
+      const cardBg: Bg = bg === "surface" ? "background" : "surface"
+      const row = (r: (typeof rows)[number]) =>
+        n(ctx, "stack", {}, {
+          style: { base: { direction: "row", gap: "4", align: "start" } },
+          children: [
+            n(ctx, "icon", { name: r.icon }),
+            n(ctx, "stack", {}, {
+              style: { base: { direction: "column", gap: "1" } },
+              children: [
+                n(ctx, "text", { content: [{ text: r.label }], variant: "label" }, { style: { base: { color: variant === "minimal" && tone === "inverse" ? "onPrimary" : "mutedText" } } }),
+                n(ctx, "text", { content: [{ text: r.value, ...(r.href ? { href: r.href } : {}) }] }, { style: { base: { color: variant === "minimal" && tone === "inverse" ? "onPrimary" : "text", fontWeight: "medium" } } }),
+              ],
+            }),
+          ],
+        })
       const card = n(ctx, "stack", {}, {
-        style: { base: { direction: "column", gap: "6", paddingX: "8", paddingY: "8", radius: "lg", background: bg === "surface" ? "background" : "surface", border: true } },
+        style: { base: { direction: "column", gap: "6", paddingX: "8", paddingY: "8", radius: "lg", background: cardBg, border: true } },
         animation: { kind: "slide-up", delayMs: 120 },
-        children: rows.flatMap((r, i) => [
-          ...(i > 0 ? [n(ctx, "divider", {})] : []),
+        children: rows.flatMap((r, i) => [...(i > 0 ? [n(ctx, "divider", {})] : []), row(r)]),
+      })
+      const form = n(ctx, "form", { kind: "contact", fields: ["name", "email", "phone", "message"], submitLabel: "Enviar mensagem",
+        successMessage: "Mensagem enviada! Retornaremos em breve." }, {
+        style: { base: { background: cardBg, paddingX: "8", paddingY: "8", radius: "lg" } },
+      })
+      const buttons = (justify?: "center") =>
+        phone
+          ? [n(ctx, "stack", {}, {
+              style: { base: { direction: "row", gap: "3", wrap: true, ...(justify ? { justify } : {}) } },
+              children: [
+                n(ctx, "button", { label: "Falar no WhatsApp", href: `https://wa.me/${phone}`, variant: tone === "inverse" ? "secondary" : "primary" }),
+                n(ctx, "button", { label: "Ligar agora", href: `tel:+${phone}`, variant: "outline" }, tone === "inverse" ? { style: { base: { color: "onPrimary" } } } : {}),
+              ],
+            })]
+          : []
+      if (variant === "centered") {
+        return section(ctx, kind, [
           n(ctx, "stack", {}, {
-            style: { base: { direction: "row", gap: "4", align: "start" } },
+            style: { base: { direction: "column", gap: "6", align: "center", maxWidth: "lg", textAlign: "center" } },
+            animation: { kind: "slide-up", delayMs: 0 },
             children: [
-              n(ctx, "icon", { name: r.icon }),
-              n(ctx, "stack", {}, {
-                style: { base: { direction: "column", gap: "1" } },
-                children: [
-                  n(ctx, "text", { content: [{ text: r.label }], variant: "label" }, { style: { base: { color: "mutedText" } } }),
-                  n(ctx, "text", { content: [{ text: r.value, ...(r.href ? { href: r.href } : {}) }] }, { style: { base: { color: "text", fontWeight: "medium" } } }),
-                ],
-              }),
+              eyebrow(ctx, SECTION_EYEBROW.contact ?? "Contato", "center", tone),
+              h(c.heading, "center", tone),
+              n(ctx, "text", { content: [{ text: c.text }], variant: "lead" }, { style: { base: { color: tone === "inverse" ? "onPrimary" : "mutedText", textAlign: "center" } } }),
+              ...buttons("center"),
             ],
           }),
-        ]),
-      })
-      const side: SiteNode[] = c.showForm
-        ? [n(ctx, "form", { kind: "contact", fields: ["name", "email", "phone", "message"], submitLabel: "Enviar mensagem",
-            successMessage: "Mensagem enviada! Retornaremos em breve." }, {
-            style: { base: { background: bg === "surface" ? "background" : "surface", paddingX: "8", paddingY: "8", radius: "lg" } },
-          })]
-        : rows.length > 0 ? [card] : []
+          ...(c.showForm || rows.length > 0
+            ? [n(ctx, "stack", {}, { style: { base: { direction: "column", gap: "6", maxWidth: "md" } }, children: [...(rows.length > 0 ? [card] : []), ...(c.showForm ? [form] : [])] })]
+            : []),
+        ], bg)
+      }
+      if (variant === "minimal") {
+        return section(ctx, kind, [
+          sectionIntro(ctx, kind, h(c.heading, "left", tone), c.text, tone),
+          ...(rows.length > 0
+            ? [n(ctx, "grid", {}, {
+                style: { base: { columns: 1, gap: "6" }, md: { columns: 2 }, lg: { columns: Math.min(4, rows.length) } },
+                animation: { kind: "slide-up", delayMs: 120 },
+                children: rows.map(row),
+              })]
+            : []),
+          ...buttons(),
+          ...(c.showForm ? [n(ctx, "stack", {}, { style: { base: { direction: "column", maxWidth: "md" } }, children: [form] })] : []),
+        ], bg)
+      }
+      const side: SiteNode[] = c.showForm ? [form] : rows.length > 0 ? [card] : []
       return section(ctx, kind, [
         n(ctx, "grid", {}, {
           style: { base: { columns: 1, gap: "12", align: "center" }, lg: { columns: 2 } },
@@ -471,17 +670,9 @@ export function composeSection<K extends SectionKind>(kind: K, raw: SectionConte
               style: { base: { direction: "column", gap: "6" } },
               animation: { kind: "slide-up", delayMs: 0 },
               children: [
-                n(ctx, "stack", {}, { style: { base: { direction: "column", gap: "3" } }, children: [eyebrow(ctx, SECTION_EYEBROW.contact ?? "Contato"), h(c.heading)] }),
-                n(ctx, "text", { content: [{ text: c.text }], variant: "lead" }, { style: { base: { color: "mutedText" } } }),
-                ...(phone
-                  ? [n(ctx, "stack", {}, {
-                      style: { base: { direction: "row", gap: "3", wrap: true } },
-                      children: [
-                        n(ctx, "button", { label: "Falar no WhatsApp", href: `https://wa.me/${phone}`, variant: "primary" }),
-                        n(ctx, "button", { label: "Ligar agora", href: `tel:+${phone}`, variant: "outline" }),
-                      ],
-                    })]
-                  : []),
+                n(ctx, "stack", {}, { style: { base: { direction: "column", gap: "3" } }, children: [eyebrow(ctx, SECTION_EYEBROW.contact ?? "Contato", "left", tone), h(c.heading, "left", tone)] }),
+                n(ctx, "text", { content: [{ text: c.text }], variant: "lead" }, { style: { base: { color: tone === "inverse" ? "onPrimary" : "mutedText" } } }),
+                ...buttons(),
                 ...(c.showForm && rows.length > 0 ? [card] : []),
               ],
             }),
@@ -491,7 +682,40 @@ export function composeSection<K extends SectionKind>(kind: K, raw: SectionConte
       ], bg)
     }
   }
-  throw new Error(`Seção desconhecida: ${String(kind)}`)
+}
+
+/** Origem guardada na seção (editor), quando houver. */
+export function sectionSource(node: SiteNode): SectionSource | null {
+  if (node.type !== "section") return null
+  return node.props.source ?? null
+}
+
+/** Dados do documento necessários para remontar seções. */
+export function composeContextFor(doc: Pick<SiteDocument, "business" | "theme" | "pages">, newId: () => string = defaultIdFactory()): ComposeContext {
+  return {
+    business: doc.business,
+    paths: new Set(doc.pages.map((p) => p.path)),
+    newId,
+    layout: doc.theme.layout,
+    spacing: doc.theme.spacing,
+    shadows: doc.theme.shadows,
+  }
+}
+
+/**
+ * Remonta uma seção a partir da origem (mantém o id da seção). Seções sem
+ * origem voltam inalteradas, exceto o nível do título principal.
+ */
+export function recomposeSection(node: SiteNode, ctx: ComposeContext, level1: boolean, patch: Partial<Pick<SectionSource, "variant" | "content" | "media" | "options">> = {}): SiteNode {
+  const src = sectionSource(node)
+  if (!src) return node
+  const next = { ...src, ...patch }
+  const rebuilt = composeSection(next.kind, next.content as SectionContent<SectionKind>, {
+    ...ctx,
+    media: next.media,
+    rating: next.rating,
+  }, level1, { variant: next.variant, options: next.options })
+  return { ...rebuilt, id: node.id }
 }
 
 export interface NavLink {
@@ -513,18 +737,28 @@ const HEADER_STYLE: Record<Layout["header"], Style> = {
   brand: { background: "primary", color: "onPrimary", paddingX: "4", paddingY: "4" },
 }
 
+/** Estilo do cabeçalho para a opção de layout escolhida. */
+export function headerStyle(option: Layout["header"]): Style {
+  return { ...HEADER_STYLE[option] }
+}
+
+/** Contatos do rodapé a partir dos dados reais do negócio. */
+export function footerContact(b: SiteDocument["business"]): Extract<SiteNode, { type: "footer" }>["props"]["contact"] {
+  const phone = digits(b.phone)
+  return [
+    ...(b.phone && phone ? [{ icon: "phone" as const, label: b.phone.slice(0, 120), href: `tel:+${phone}` }] : []),
+    ...(b.email ? [{ icon: "mail" as const, label: b.email.slice(0, 120), href: `mailto:${b.email}` }] : []),
+    ...(b.address ? [{ icon: "map-pin" as const, label: b.address.slice(0, 120) }] : []),
+  ]
+}
+
 export function composeFooter(ctx: ComposeContext, links: NavLink[], tagline: string): SiteNode {
   const b = ctx.business
-  const phone = digits(b.phone)
   return n(ctx, "footer", {
     brand: b.name,
     tagline,
     links: links.slice(0, 10),
-    contact: [
-      ...(b.phone && phone ? [{ icon: "phone" as const, label: b.phone, href: `tel:+${phone}` }] : []),
-      ...(b.email ? [{ icon: "mail" as const, label: b.email, href: `mailto:${b.email}` }] : []),
-      ...(b.address ? [{ icon: "map-pin" as const, label: b.address.slice(0, 120) }] : []),
-    ],
+    contact: footerContact(b),
     legal: `© ${new Date().getFullYear()} ${b.name}. Todos os direitos reservados.`,
   }, { style: { base: { background: "text", color: "background", paddingX: "4", paddingY: "16" } } })
 }
