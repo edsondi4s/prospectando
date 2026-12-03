@@ -196,3 +196,11 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 - Agora a página de erro é classificada (`busy`, `rate_limited` ou `invalid_response`) e a busca segue para a próxima instância. Só uma consulta inválida (HTTP 400) encerra a busca de imediato.
 - Se todas as instâncias falharem, a mensagem pede para tentar de novo em alguns instantes.
 - Verificado: 47 testes em `core`, 2 novos (página de erro com status 200 e classificação).
+
+## Prospecção: busca e resultados lado a lado (2026-12-03)
+- Em telas largas, o formulário de busca fica à esquerda, fixo ao rolar, e os resultados à direita. No celular, os resultados ficam abaixo da busca.
+- Sem resultados, a área da direita mostra um espaço vazio com "Sem resultados":
+  - antes da primeira busca, com a orientação de como buscar;
+  - depois de uma busca sem empresas, com sugestões de outro nicho ou de uma região maior.
+- Durante a busca aparece "Buscando empresas…".
+- Verificado no navegador, em tela larga e no celular, sem rolagem horizontal. O e2e confere o estado vazio.

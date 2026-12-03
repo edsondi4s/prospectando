@@ -8,9 +8,10 @@ import { EmptyState } from "@leadstudio/ui/empty-state"
 import { Field } from "@leadstudio/ui/field"
 import { Input } from "@leadstudio/ui/input"
 import { NativeSelect } from "@leadstudio/ui/select"
+import { Spinner } from "@leadstudio/ui/spinner"
 import { Switch } from "@leadstudio/ui/switch"
 import { toast } from "@leadstudio/ui/toaster"
-import { Download, ExternalLink, Globe, Mail, MapPin, Phone, Search, Sparkles } from "lucide-react"
+import { Download, ExternalLink, Globe, Mail, MapPin, Phone, Search, SearchX, Sparkles } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 import { FormError } from "@/components/form-error"
@@ -177,8 +178,8 @@ export function ProspectingClient({
   const changeRegionText = (text: string) => setForm((f) => ({ ...f, region: text, place: null, center: null }))
 
   return (
-    <div className="grid gap-6">
-      <Card>
+    <div className="grid gap-6 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
+      <Card className="lg:sticky lg:top-6 lg:self-start">
         <CardHeader>
           <CardTitle>Nova busca</CardTitle>
           <CardDescription>
@@ -189,7 +190,7 @@ export function ProspectingClient({
           <form onSubmit={onSubmit} noValidate className="grid gap-5">
             <FormError message={formError} />
             {quotaLeft === 0 ? <Alert tone="warning">A quota mensal da organização foi atingida.</Alert> : null}
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4">
               <Field id="p-keyword" label="Nicho ou palavra-chave" description={nicheHint(form.keyword)} error={errors.keyword}>
                 {(p) => (
                   <>
@@ -235,7 +236,7 @@ export function ProspectingClient({
                   />
                 )}
               </Field>
-              <div className="grid gap-2 sm:col-span-2">
+              <div className="grid gap-2">
                 <span id="p-popular-label" className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                   <Sparkles aria-hidden className="size-3.5" /> Nichos populares
                 </span>
@@ -274,8 +275,8 @@ export function ProspectingClient({
                 )}
               </Field>
             </div>
-            <div className="flex justify-end">
-              <Button type="submit" loading={searching} disabled={quotaLeft === 0}>
+            <div className="flex">
+              <Button type="submit" className="w-full" loading={searching} disabled={quotaLeft === 0}>
                 <Search aria-hidden /> Buscar empresas
               </Button>
             </div>
@@ -283,8 +284,30 @@ export function ProspectingClient({
         </CardContent>
       </Card>
 
-      {lastQuery ? (
-        <section aria-labelledby="results-title" className="grid gap-4">
+      <section aria-labelledby="results-title" aria-busy={searching} className="flex min-w-0 flex-col gap-4">
+      {!lastQuery || results.length === 0 ? (
+        <div className="flex min-h-80 flex-col items-center justify-center rounded-lg border border-dashed border-border bg-surface lg:flex-1">
+          <h2 id="results-title" className="sr-only">
+            Resultados
+          </h2>
+          {searching ? (
+            <EmptyState icon={<Spinner />} title="Buscando empresas…" description="Isso pode levar alguns segundos, principalmente em cidades grandes." />
+          ) : lastQuery ? (
+            <EmptyState
+              icon={<SearchX />}
+              title="Sem resultados"
+              description={`Nenhuma empresa encontrada para “${lastQuery.keyword}”${summary?.regionLabel ? ` em ${summary.regionLabel}` : ""}. Tente outro nicho, uma região maior ou um nicho da lista.`}
+            />
+          ) : (
+            <EmptyState
+              icon={<Search />}
+              title="Sem resultados"
+              description="Escolha o nicho e a região e clique em Buscar empresas. Os resultados aparecem aqui."
+            />
+          )}
+        </div>
+      ) : (
+        <>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 id="results-title" className="text-base font-semibold">
@@ -424,9 +447,9 @@ export function ProspectingClient({
               })}
             </ul>
           )}
-
-        </section>
-      ) : null}
+        </>
+      )}
+      </section>
     </div>
   )
 }
