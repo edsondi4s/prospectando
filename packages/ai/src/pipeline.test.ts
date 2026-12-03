@@ -253,7 +253,7 @@ describe("pipeline de geração", () => {
     expect(doc.business.phone).toBe("(11) 99999-0001")
     const json = JSON.stringify(doc)
     expect(json).toContain("https://wa.me/5511999990001")
-    expect(json).toContain("4,7 no Google (120 avaliações)")
+    expect(json).toContain("120 avaliações no Google")
   })
 
   it("dados do lead vão delimitados e não fecham a tag (injeção de prompt)", async () => {
