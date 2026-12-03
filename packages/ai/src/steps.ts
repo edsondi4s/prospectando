@@ -1,4 +1,5 @@
 import { z } from "zod"
+import type { JobGuideline } from "./guidelines"
 import {
   ctaTargetSchema,
   FONT_IDS,
@@ -222,6 +223,8 @@ export interface PipelineState {
   lead: LeadContext
   organizationName: string
   input: GenerationInput
+  /** Diretrizes da agência copiadas no job (todas as ativas; o filtro por segmento é feito no prompt). */
+  guidelines?: JobGuideline[]
   analyze_lead?: StepOutput<"analyze_lead">
   segment?: StepOutput<"segment">
   positioning?: StepOutput<"positioning">

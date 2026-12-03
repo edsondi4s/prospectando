@@ -69,6 +69,7 @@ export async function processGeneration(opts: ProcessOptions): Promise<ProcessOu
         organizationName: ctx.organization.name,
         lead: ctx.lead,
         input: ctx.job.input,
+        guidelines: ctx.job.guidelines,
         steps: ctx.job.steps,
       },
       {

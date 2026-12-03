@@ -3,7 +3,7 @@
 import { can, type OrgRole } from "@leadstudio/security"
 import { Button } from "@leadstudio/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@leadstudio/ui/dialog"
-import { Columns3, LayoutDashboard, LayoutTemplate, Menu, Radar, ScrollText, Settings, Users, UsersRound } from "lucide-react"
+import { BookOpenText, Columns3, LayoutDashboard, LayoutTemplate, Menu, Radar, ScrollText, Settings, Users, UsersRound } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 import { LogoMark } from "../logo"
@@ -55,6 +55,9 @@ function SidebarContent({ current, organizations, user, onNavigate }: Omit<Shell
             </NavLink>
             <NavLink href={`${base}/settings/members`} icon={<Users />} onNavigate={onNavigate}>
               Membros
+            </NavLink>
+            <NavLink href={`${base}/settings/guidelines`} icon={<BookOpenText />} onNavigate={onNavigate}>
+              Diretrizes de IA
             </NavLink>
             {can(role, "audit.read") ? (
               <NavLink href={`${base}/settings/audit`} icon={<ScrollText />} onNavigate={onNavigate}>

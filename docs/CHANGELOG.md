@@ -222,3 +222,18 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
   - migration aplicada no leadstudio-dev.
 - O e2e completo (criar link, abrir sem login, revogar) roda no CI.
 - Limitação: as fontes do tema ainda não são carregadas. O texto usa a fonte padrão até a etapa de publicação.
+
+## Diretrizes de IA: orientações e skills .md (2026-12-03)
+- Nova página **Diretrizes de IA** (menu Organização). Admin e gestor criam diretrizes escrevendo o texto ou importando um arquivo de skill (`.md`, `.markdown`, `.txt`). Os demais papéis só leem.
+- Ao importar, o cabeçalho da skill (`name`, `description`) preenche título e descrição, e o corpo vira o texto. Tudo aparece para revisão antes de salvar e continua editável. Só o texto é usado; scripts e anexos não são importados.
+- Cada diretriz vale para todos os segmentos ou para segmentos escolhidos, e pode ser ativada ou desativada. A página mostra o total de caracteres ativos (limite de 60 mil).
+- Geração por IA: as etapas de posicionamento, plano do site, estrutura, textos e identidade visual recebem as diretrizes que valem para o segmento do lead (novas versões de prompt: positioning v2, site_plan v2, page_structure v3, copywriting v3, visual_identity v3). As regras fixas continuam valendo acima delas. O site por modelo pronto não usa diretrizes.
+- O pedido de geração copia as diretrizes ativas para o job. O protótipo mostra o cartão **Diretrizes aplicadas**, e o diálogo de geração informa quantas estão ativas.
+- Banco: tabela `generation_guidelines`, RPCs de escrita com auditoria e limites, coluna `generation_jobs.guidelines`. `request_site_generation` e `worker_generation_context` atualizadas.
+- Verificado:
+  - pgTAP: 196 testes, 18 novos (papéis, limites, isolamento, cópia no job);
+  - unitários do pacote de IA: 30 (parser de skill, filtro por segmento, injeção nas etapas certas, tag não fecha);
+  - typecheck e lint;
+  - tela conferida no navegador, incluindo importação de `.md`;
+  - migration aplicada no leadstudio-dev.
+- O e2e completo (importar skill, desativar, excluir, axe) roda no CI.

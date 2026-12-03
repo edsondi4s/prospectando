@@ -24,6 +24,7 @@ const contextSchema = z.object({
     status: z.string(),
     steps: z.record(z.string(), z.object({ output: z.unknown().optional() }).loose()).default({}),
     input: z.unknown(),
+    guidelines: z.unknown().optional(),
     attempts: z.number().int(),
     prototype_id: z.uuid().nullable(),
   }),

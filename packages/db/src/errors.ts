@@ -28,6 +28,8 @@ export const DB_ERROR_MESSAGES = {
   generation_not_active: "Esta geração não está mais em andamento.",
   generation_not_retryable: "Só é possível tentar novamente gerações que falharam ou foram canceladas.",
   share_link_limit: "Este protótipo já tem 20 links ativos. Revogue algum antes de criar outro.",
+  guidelines_limit: "A organização já tem 30 diretrizes. Exclua alguma antes de criar outra.",
+  guidelines_size_limit: "As diretrizes ativas passariam de 60 mil caracteres no total. Desative ou encurte alguma antes.",
   unknown: "Não foi possível concluir a operação. Tente novamente.",
 } as const
 

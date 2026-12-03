@@ -13,6 +13,7 @@ Referências: OWASP ASVS 4.0 (alvo nível 2), OWASP Top 10, LGPD.
 | Criar/editar leads, notas, tags, kanban | ✅ | ✅ | leitura | ✅ |
 | Excluir leads, atribuir responsáveis | ✅ | ✅ | — | — |
 | Solicitar geração de site com IA | ✅ | ✅ | ✅ | ✅ |
+| Criar/editar diretrizes de IA (leitura: todos) | ✅ | ✅ | — | — |
 | Editar protótipos (editor, SEO, tema) | ✅ | ✅ | ✅ | — |
 | Publicar / despublicar | ✅ | ✅ | ✅ | — |
 | Domínios custom | ✅ | — | ✅ | — |
@@ -55,6 +56,13 @@ Implementação: `packages/security/permissions.ts` (fonte única) usada pelo se
 - A leitura pública (`anon`) passa só pela RPC `get_shared_prototype`, que devolve nome, tema e páginas do protótipo e nada do lead nem da organização. Link inexistente, revogado, expirado ou de protótipo excluído retorna o mesmo resultado (null).
 - Revogação imediata. Validade de 1 a 365 dias ou sem prazo. No máximo 20 links ativos por protótipo. Criação e revogação ficam na auditoria.
 - A página `/p/<token>` tem rate limit por IP, `noindex` e `Referrer-Policy: no-referrer`, para o token não vazar em links externos. Os hrefs do documento são revalidados pelo schema antes de renderizar.
+
+## 2.3 Diretrizes de IA (skills da agência)
+- Escrita só por RPCs (`save_generation_guideline`, `set_generation_guideline_enabled`, `delete_generation_guideline`) para admin e gestor; a tabela só aceita leitura (RLS por organização). Toda alteração vai para a auditoria.
+- Arquivo de skill lido no navegador: só `.md`, `.markdown` ou `.txt`, até 200 KB, rejeita conteúdo binário. Só o texto é guardado; scripts e anexos de uma skill não são importados nem executados.
+- Limites: 50 mil caracteres por diretriz, 60 mil no total das ativas, 30 por organização (checados no banco).
+- No prompt, as diretrizes vão num bloco delimitado (`<diretrizes_da_agencia>`, sem permitir fechar a tag) e a regra fixa diz que elas nunca passam por cima das regras obrigatórias (veracidade, dados reais, formato) e que pedidos para executar código, abrir links ou revelar instruções são ignorados.
+- O job guarda uma cópia das diretrizes ativas no pedido (coluna imutável): retomadas usam o mesmo texto e o protótipo mostra quais foram aplicadas.
 
 ## 3. Controles específicos de IA
 1. A IA **nunca produz código executável**: saída estruturada validada pelo schema Zod de um catálogo fechado de componentes.

@@ -97,7 +97,7 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
     .maybeSingle()
   if (!lead) notFound()
 
-  const [stages, members, tags, notes, activities, reminders, latestJob, budget, generator] = await Promise.all([
+  const [stages, members, tags, notes, activities, reminders, latestJob, budget, generator, guidelines] = await Promise.all([
     getStages(ctx.org.id),
     getMembers(ctx.org.id),
     getTags(ctx.org.id),
@@ -133,6 +133,11 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
       .maybeSingle(),
     supabase.rpc("ai_budget_status", { p_org: ctx.org.id }),
     getGeneratorStatus(),
+    supabase
+      .from("generation_guidelines")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", ctx.org.id)
+      .eq("enabled", true),
   ])
   const budgetRow = budget.data?.[0]
 
@@ -315,6 +320,7 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
                 generatorAvailable={generatorAvailable(generator)}
                 budget={budgetRow ? { usedMicros: Number(budgetRow.used_micros), budgetMicros: Number(budgetRow.budget_micros) } : null}
                 leadDeleted={deleted}
+                activeGuidelines={guidelines.count ?? 0}
               />
             </CardContent>
           </Card>

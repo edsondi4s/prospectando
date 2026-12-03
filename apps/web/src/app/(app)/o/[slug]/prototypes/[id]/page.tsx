@@ -1,3 +1,4 @@
+import { guidelinesForSegment, jobGuidelinesSchema, type JobGuideline } from "@leadstudio/ai/guidelines"
 import { nodeTreeSchema, themeSchema, type SiteNode } from "@leadstudio/site-schema"
 import { can } from "@leadstudio/security"
 import { Alert } from "@leadstudio/ui/alert"
@@ -18,6 +19,15 @@ import { uuidSchema } from "@/lib/validation"
 export const metadata: Metadata = { title: "Protótipo" }
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" })
+/** Diretrizes copiadas no job que valiam para o segmento identificado (só geração por IA). */
+function guidelinesUsed(job: { engine: string; guidelines: unknown; steps: unknown } | null): JobGuideline[] | null {
+  if (!job || job.engine !== "ai") return null
+  const list = jobGuidelinesSchema.safeParse(job.guidelines)
+  if (!list.success) return null
+  const segment = z.object({ segment: z.object({ output: z.object({ segment: z.string() }) }) }).safeParse(job.steps)
+  return guidelinesForSegment(list.data, segment.success ? segment.data.segment.output.segment : undefined)
+}
+
 const REASONS: Record<string, string> = {
   generation: "Gerada por IA",
   template: "Criada a partir de modelo pronto",
@@ -65,7 +75,7 @@ export default async function PrototypePage({
   const [pages, versions, job, shareLinks] = await Promise.all([
     supabase.from("prototype_pages").select("id, path, title, position, content, seo").eq("prototype_id", id).order("position"),
     supabase.from("prototype_versions").select("id, number, reason, created_at").eq("prototype_id", id).order("number", { ascending: false }),
-    supabase.from("generation_jobs").select("cost_micros, steps, finished_at").eq("prototype_id", id).maybeSingle(),
+    supabase.from("generation_jobs").select("cost_micros, steps, finished_at, engine, guidelines").eq("prototype_id", id).maybeSingle(),
     supabase
       .from("prototype_share_links")
       .select("id, created_at, expires_at, revoked_at, view_count, last_viewed_at")
@@ -76,6 +86,7 @@ export default async function PrototypePage({
   ])
 
   const theme = themeSchema.safeParse(proto.theme)
+  const appliedGuidelines = guidelinesUsed(job.data)
   const globals = z.object({ header: z.unknown(), footer: z.unknown() }).safeParse(proto.globals)
   const header = globals.success ? tree(globals.data.header, "header") : null
   const footer = globals.success ? tree(globals.data.footer, "footer") : null
@@ -151,6 +162,26 @@ export default async function PrototypePage({
               lastViewedAt: l.last_viewed_at,
             }))}
           />
+
+          {appliedGuidelines ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Diretrizes aplicadas</CardTitle>
+                <CardDescription>Orientações da agência que a IA recebeu nesta geração.</CardDescription>
+              </CardHeader>
+              <CardContent className="pt-5 text-sm">
+                {appliedGuidelines.length > 0 ? (
+                  <ul className="grid list-disc gap-1 pl-4">
+                    {appliedGuidelines.map((g) => (
+                      <li key={g.id}>{g.title}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted-foreground">Nenhuma diretriz se aplicava a este lead.</p>
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
 
           {seo?.success ? (
             <Card>

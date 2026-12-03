@@ -18,6 +18,7 @@ export const PERMISSIONS = {
   "leads.delete": ["admin", "manager"],
   "leads.assign": ["admin", "manager"],
   "generation.request": ["admin", "manager", "developer", "sales"],
+  "guidelines.manage": ["admin", "manager"],
   "prototypes.edit": ["admin", "manager", "developer"],
   "prototypes.publish": ["admin", "manager", "developer"],
   "domains.manage": ["admin", "developer"],

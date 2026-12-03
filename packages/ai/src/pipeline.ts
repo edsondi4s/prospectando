@@ -2,6 +2,7 @@ import type { AuditResult, SiteDocument } from "@leadstudio/site-schema"
 import type { z } from "zod"
 import { composeDocument, validateDocument } from "./compose"
 import { GenerationError } from "./errors"
+import { jobGuidelinesSchema } from "./guidelines"
 import { costMicros } from "./pricing"
 import { ACTIVE_PROMPTS, promptHash, promptId, renderPrompt, type PromptDefinition } from "./prompts"
 import { LLMError, type LLMProvider, type StructuredResponse } from "./provider"
@@ -55,6 +56,8 @@ export interface PipelineContext {
   organizationName: string
   lead: unknown
   input: unknown
+  /** Cópia das diretrizes da agência (generation_jobs.guidelines). */
+  guidelines?: unknown
   /** Checkpoints já salvos: { etapa: { output } }. */
   steps: Record<string, { output?: unknown } | undefined>
 }
@@ -177,6 +180,9 @@ export async function runGeneration(ctx: PipelineContext, deps: PipelineDeps): P
     organizationName: ctx.organizationName,
     input: input.success ? input.data : {},
   }
+  const guidelines = jobGuidelinesSchema.safeParse(ctx.guidelines ?? [])
+  if (!guidelines.success) throw new GenerationError("internal", "Diretrizes copiadas no job são inválidas.")
+  if (guidelines.data.length > 0) state.guidelines = guidelines.data
 
   for (const step of LLM_STEPS) {
     const def = ACTIVE_PROMPTS[step] as PromptDefinition<LlmStep>

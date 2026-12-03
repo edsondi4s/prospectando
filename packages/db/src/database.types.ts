@@ -391,6 +391,7 @@ export interface Database {
           prototype_id: string | null
           kind: "site"
           engine: "ai" | "template"
+          guidelines: Json
           status: GenerationStatusEnum
           current_step: string | null
           steps: Json
@@ -435,6 +436,26 @@ export interface Database {
         Update: never
         Relationships: [Rel<"prototypes_organization_id_lead_id_fkey", "lead_id", "leads">]
       }
+      generation_guidelines: {
+        Row: {
+          id: string
+          organization_id: string
+          title: string
+          description: string | null
+          content: string
+          segments: string[]
+          enabled: boolean
+          source: "text" | "file"
+          source_filename: string | null
+          created_by: string | null
+          updated_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       prototype_share_links: {
         Row: {
           id: string
@@ -477,7 +498,7 @@ export interface Database {
           number: number
           snapshot: Json
           schema_version: number
-          reason: "generation" | "manual" | "autosave" | "publish" | "restore"
+          reason: "generation" | "template" | "manual" | "autosave" | "publish" | "restore"
           created_by: string | null
           created_at: string
         }
@@ -600,6 +621,22 @@ export interface Database {
       }
       revoke_prototype_share_link: { Args: { p_link: string }; Returns: undefined }
       get_shared_prototype: { Args: { p_token: string }; Returns: Json }
+      save_generation_guideline: {
+        Args: {
+          p_org: string
+          p_id: string | null
+          p_title: string
+          p_description: string | null
+          p_content: string
+          p_segments: string[]
+          p_enabled: boolean | null
+          p_source: "text" | "file"
+          p_source_filename: string | null
+        }
+        Returns: string
+      }
+      set_generation_guideline_enabled: { Args: { p_id: string; p_enabled: boolean }; Returns: undefined }
+      delete_generation_guideline: { Args: { p_id: string }; Returns: undefined }
       create_template_prototype: {
         Args: { p_org: string; p_lead: string; p_document: Json; p_audit: Json; p_idempotency_key: string }
         Returns: { job_id: string; prototype_id: string; created: boolean }[]

@@ -2,25 +2,26 @@ import { createHash } from "node:crypto"
 import { z } from "zod"
 import type { LlmStep, PipelineState } from "../steps"
 import { analyzeLeadV1 } from "./analyze_lead/v1"
-import { copywritingV2 } from "./copywriting/v2"
-import { pageStructureV2 } from "./page_structure/v2"
-import { positioningV1 } from "./positioning/v1"
+import { copywritingV3 } from "./copywriting/v3"
+import { pageStructureV3 } from "./page_structure/v3"
+import { positioningV2 } from "./positioning/v2"
 import { segmentV1 } from "./segment/v1"
 import { renderTemplate, type PromptDefinition } from "./shared"
-import { sitePlanV1 } from "./site_plan/v1"
-import { visualIdentityV2 } from "./visual_identity/v2"
+import { sitePlanV2 } from "./site_plan/v2"
+import { visualIdentityV3 } from "./visual_identity/v3"
 
 export { BASE_RULES, dataBlock, renderTemplate, type PromptDefinition } from "./shared"
+export { GUIDELINES_RULES, guidelinesBlock } from "./guidelines"
 
 /** Versão ATIVA de cada etapa. Para trocar, crie `v<N+1>.ts` e aponte aqui. */
 export const ACTIVE_PROMPTS: { [S in LlmStep]: PromptDefinition<S> } = {
   analyze_lead: analyzeLeadV1,
   segment: segmentV1,
-  positioning: positioningV1,
-  site_plan: sitePlanV1,
-  page_structure: pageStructureV2,
-  copywriting: copywritingV2,
-  visual_identity: visualIdentityV2,
+  positioning: positioningV2,
+  site_plan: sitePlanV2,
+  page_structure: pageStructureV3,
+  copywriting: copywritingV3,
+  visual_identity: visualIdentityV3,
 }
 
 const hashCache = new WeakMap<object, string>()

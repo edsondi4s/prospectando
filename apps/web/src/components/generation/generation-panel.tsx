@@ -10,7 +10,7 @@ import { Field } from "@leadstudio/ui/field"
 import { Textarea } from "@leadstudio/ui/input"
 import { Spinner } from "@leadstudio/ui/spinner"
 import { toast } from "@leadstudio/ui/toaster"
-import { Check, Circle, ExternalLink, LayoutTemplate, RotateCcw, Sparkles, X } from "lucide-react"
+import { BookOpenText, Check, Circle, ExternalLink, LayoutTemplate, RotateCcw, Sparkles, X } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import * as React from "react"
@@ -28,6 +28,8 @@ interface Props {
   generatorAvailable: boolean
   budget: { usedMicros: number; budgetMicros: number } | null
   leadDeleted: boolean
+  /** Diretrizes de IA ativas na organização. */
+  activeGuidelines: number
 }
 
 /** Acompanha o job em tempo real (Supabase Realtime, sujeito a RLS) com polling de reserva. */
@@ -110,7 +112,21 @@ function StarterButton({ orgId, slug, leadId, primary }: { orgId: string; slug: 
   )
 }
 
-function RequestDialog({ orgId, leadId, disabled, label }: { orgId: string; leadId: string; disabled: boolean; label: string }) {
+function RequestDialog({
+  orgId,
+  slug,
+  activeGuidelines,
+  leadId,
+  disabled,
+  label,
+}: {
+  orgId: string
+  slug: string
+  activeGuidelines: number
+  leadId: string
+  disabled: boolean
+  label: string
+}) {
   const [open, setOpen] = React.useState(false)
   const [instructions, setInstructions] = React.useState("")
   const [error, setError] = React.useState<string | undefined>()
@@ -162,6 +178,17 @@ function RequestDialog({ orgId, leadId, disabled, label }: { orgId: string; lead
               <Textarea {...field} maxLength={1000} rows={4} value={instructions} onChange={(e) => setInstructions(e.target.value)} />
             )}
           </Field>
+          <p className="flex items-start gap-2 text-xs text-muted-foreground">
+            <BookOpenText aria-hidden className="mt-px size-3.5 shrink-0" />
+            <span>
+              {activeGuidelines === 0
+                ? "Nenhuma diretriz de IA ativa. "
+                : `${activeGuidelines} ${activeGuidelines === 1 ? "diretriz ativa será considerada" : "diretrizes ativas serão consideradas"} (as que valem para o segmento do lead). `}
+              <Link href={`/o/${slug}/settings/guidelines`} className="font-medium text-primary-text underline-offset-4 hover:underline">
+                Ver diretrizes
+              </Link>
+            </span>
+          </p>
           <DialogFooter>
             <Button type="submit" disabled={pending}>
               {pending ? <Spinner aria-hidden /> : <Sparkles aria-hidden />} Gerar
@@ -173,7 +200,7 @@ function RequestDialog({ orgId, leadId, disabled, label }: { orgId: string; lead
   )
 }
 
-export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canRequest, generatorAvailable, budget, leadDeleted }: Props) {
+export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canRequest, generatorAvailable, budget, leadDeleted, activeGuidelines }: Props) {
   const job = useLiveJob(initialJob)
   const [pending, startTransition] = React.useTransition()
   const router = useRouter()
@@ -235,7 +262,7 @@ export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canReque
           <div className="flex flex-wrap gap-2">
             {generatorAvailable && !overBudget ? (
               <>
-                <RequestDialog orgId={orgId} leadId={leadId} disabled={false} label={job?.status === "succeeded" ? "Gerar novamente com IA" : "Gerar site com IA"} />
+                <RequestDialog orgId={orgId} slug={slug} activeGuidelines={activeGuidelines} leadId={leadId} disabled={false} label={job?.status === "succeeded" ? "Gerar novamente com IA" : "Gerar site com IA"} />
                 <StarterButton orgId={orgId} slug={slug} leadId={leadId} primary={false} />
               </>
             ) : (

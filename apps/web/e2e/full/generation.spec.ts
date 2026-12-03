@@ -77,4 +77,33 @@ test("sem worker, a IA não é oferecida e o site por modelo pronto é criado", 
   const after = page.getByRole("complementary", { name: "Resumo do lead" })
   await expect(after.getByText("Modelo pronto", { exact: true })).toBeVisible()
   await expect(after.getByRole("link", { name: "Ver protótipo" })).toBeVisible()
+
+  // Diretrizes de IA: importar uma skill .md, desativar e excluir.
+  await page.getByRole("link", { name: "Diretrizes de IA" }).first().click()
+  await expect(page).toHaveURL(new RegExp(`/o/${slug}/settings/guidelines$`))
+  await expect(page.getByText("Nenhuma diretriz ainda")).toBeVisible()
+  await page.getByRole("button", { name: "Nova diretriz" }).click()
+  await page.getByLabel("Arquivo de skill").setInputFiles({
+    name: "oficinas.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from("---\nname: oficinas-mecanicas\ndescription: Sites de oficinas\n---\n# Oficinas\nMostre os serviços sem inventar preços.\n"),
+  })
+  await expect(page.getByLabel("Título")).toHaveValue("Oficinas mecanicas")
+  await expect(page.getByLabel("Diretriz", { exact: true })).toHaveValue("# Oficinas\nMostre os serviços sem inventar preços.")
+  await page.getByText("Automotivo", { exact: true }).click()
+  await page.getByRole("button", { name: "Salvar diretriz" }).click()
+  const guidelines = page.getByRole("list", { name: "Diretrizes" })
+  await expect(guidelines.getByRole("heading", { name: "Oficinas mecanicas" })).toBeVisible()
+  await expect(guidelines.getByText("oficinas.md")).toBeVisible()
+  await expect(guidelines.getByText("Automotivo", { exact: true })).toBeVisible()
+  const guidelinesA11y = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()
+  expect(guidelinesA11y.violations).toEqual([])
+
+  await guidelines.getByRole("switch").click()
+  await expect(guidelines.getByText("Desativada", { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole("list", { name: "Diretrizes" }).getByText("Desativada", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Excluir Oficinas mecanicas" }).click()
+  await page.getByRole("dialog", { name: "Excluir diretriz?" }).getByRole("button", { name: "Excluir" }).click()
+  await expect(page.getByText("Nenhuma diretriz ainda")).toBeVisible()
 })
