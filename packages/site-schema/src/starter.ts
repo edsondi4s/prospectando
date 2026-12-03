@@ -13,7 +13,7 @@ import {
   type SectionContent,
   type SectionKind,
 } from "./sections"
-import type { FontId, Palette, Theme } from "./tokens"
+import type { FontId, Layout, Palette, Theme } from "./tokens"
 
 /**
  * Site por modelo pronto (sem IA). Monta um SiteDocument a partir dos dados
@@ -518,6 +518,15 @@ function fill(template: string, name: string, city: string | undefined, max: num
   return fit(template.replaceAll("{nome}", name).replaceAll("{cidade}", ""), max)
 }
 
+/** Layout do modelo pronto: duas composições distintas, ajustadas à fonte e às sombras do tema. */
+function starterLayout(seed: ThemeSeed, variant: number): Layout {
+  const headings: Layout["headings"] = seed.heading === "oswald" ? "uppercase" : "normal"
+  if (variant === 0) {
+    return { hero: "split", about: "image-left", features: "cards", cards: seed.shadows === "none" ? "bordered" : "elevated", header: "light", headings, rhythm: "alternate" }
+  }
+  return { hero: "centered", about: "image-right", features: "list", cards: "flat", header: "brand", headings, rhythm: "contrast" }
+}
+
 /** Monta o site do lead a partir do modelo do segmento. Determinístico (exceto ids). */
 export function buildStarterSite(lead: StarterLead, newId: () => string = defaultIdFactory()): SiteDocument {
   const business = businessOf(lead)
@@ -530,11 +539,15 @@ export function buildStarterSite(lead: StarterLead, newId: () => string = defaul
   const target = (t: CtaTarget): CtaTarget => ((t === "whatsapp" || t === "phone") && !hasPhone ? "contact" : t)
   const contactLabel = (label: string, t: CtaTarget) => (target(t) === "contact" && /whatsapp/i.test(label) ? "Ver contato" : label)
 
+  const layout = starterLayout(seed, v)
   const ctx: ComposeContext = {
     business,
     rating: lead.rating != null && lead.ratings_count != null && lead.ratings_count > 0 ? { value: lead.rating, count: lead.ratings_count } : undefined,
     paths: new Set(["/"]),
     newId,
+    layout,
+    spacing: seed.spacing ?? "normal",
+    shadows: seed.shadows,
   }
 
   const sections: { kind: SectionKind; content: SectionContent<SectionKind> }[] = [
@@ -598,6 +611,7 @@ export function buildStarterSite(lead: StarterLead, newId: () => string = defaul
       radius: seed.radius,
       spacing: seed.spacing ?? "normal",
       shadows: seed.shadows,
+      layout,
     },
     globals: {
       header: composeHeader(ctx, nav, headerCta),

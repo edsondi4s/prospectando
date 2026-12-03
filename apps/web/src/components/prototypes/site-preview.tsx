@@ -1,4 +1,4 @@
-import { FONT_CATALOG, type IconName, type Palette, type SiteNode, type Style, type Theme } from "@leadstudio/site-schema"
+import { FONT_CATALOG, LAYOUT_DEFAULTS, type FontId, type IconName, type Layout, type Palette, type SiteNode, type Style, type Theme } from "@leadstudio/site-schema"
 import { cn } from "@leadstudio/ui/cn"
 import {
   Award, Briefcase, Calendar, Camera, Car, Check, Clock, Coffee, Dumbbell, GraduationCap, Heart, House, ImageIcon, Leaf, Mail,
@@ -6,6 +6,7 @@ import {
   Utensils, Wrench, type LucideIcon,
 } from "lucide-react"
 import type * as React from "react"
+import "./site-fonts"
 
 /**
  * Renderiza o SiteDocument (catálogo fechado de componentes com os tokens do
@@ -24,6 +25,34 @@ export interface RenderMode {
 }
 
 const PREVIEW: RenderMode = { interactive: false }
+
+/** O que todo nó precisa saber para renderizar: modo e escolhas do tema. */
+interface Ctx {
+  mode: RenderMode
+  scale: Theme["typography"]["scale"]
+  layout: Layout
+  radius: Theme["radius"]
+}
+
+const FALLBACK: Record<"sans" | "serif" | "display", string> = {
+  sans: "ui-sans-serif, system-ui, sans-serif",
+  serif: "ui-serif, Georgia, serif",
+  display: "ui-sans-serif, system-ui, sans-serif",
+}
+
+function fontStack(id: FontId): string {
+  const f = FONT_CATALOG[id]
+  return `"${f.label}", ${FALLBACK[f.category]}`
+}
+
+/** Raio dos cards/imagens e dos botões a partir do token do tema. */
+const CARD_RADIUS: Record<Theme["radius"], string> = { none: "0px", sm: "4px", md: "8px", lg: "16px", full: "24px" }
+const BUTTON_RADIUS: Record<Theme["radius"], string> = { none: "0px", sm: "4px", md: "8px", lg: "12px", full: "9999px" }
+const SHADOWS: Record<string, string | undefined> = {
+  none: undefined,
+  soft: "0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.06)",
+  strong: "0 2px 4px rgb(0 0 0 / 0.08), 0 12px 32px rgb(0 0 0 / 0.14)",
+}
 
 const ICONS: Record<IconName, LucideIcon> = {
   check: Check, star: Star, phone: Phone, mail: Mail, "map-pin": MapPin, clock: Clock, calendar: Calendar, heart: Heart,
@@ -61,15 +90,30 @@ const GAP: Record<string, string> = { "0": "gap-0", "1": "gap-1", "2": "gap-2", 
 const COLS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4", 5: "grid-cols-5", 6: "grid-cols-6" }
 const MD_COLS: Record<number, string> = { 1: "@md:grid-cols-1", 2: "@md:grid-cols-2", 3: "@md:grid-cols-3", 4: "@md:grid-cols-4", 5: "@md:grid-cols-5", 6: "@md:grid-cols-6" }
 const LG_COLS: Record<number, string> = { 1: "@3xl:grid-cols-1", 2: "@3xl:grid-cols-2", 3: "@3xl:grid-cols-3", 4: "@3xl:grid-cols-4", 5: "@3xl:grid-cols-5", 6: "@3xl:grid-cols-6" }
-const FONT_SIZE: Record<string, string> = { xs: "text-xs", sm: "text-sm", base: "text-base", lg: "text-lg", xl: "text-xl", "2xl": "text-2xl", "3xl": "text-3xl", "4xl": "text-3xl", "5xl": "text-4xl" }
+const MD_PAD_Y: Record<string, string> = { "0": "@md:py-0", "1": "@md:py-1", "2": "@md:py-2", "3": "@md:py-3", "4": "@md:py-4", "6": "@md:py-6", "8": "@md:py-8", "12": "@md:py-10", "16": "@md:py-12", "24": "@md:py-16" }
+const FONT_SIZE: Record<string, string> = { xs: "text-xs", sm: "text-sm", base: "text-base", lg: "text-lg", xl: "text-xl", "2xl": "text-2xl", "3xl": "text-3xl", "4xl": "text-3xl @md:text-4xl", "5xl": "text-4xl" }
+const LG_FONT_SIZE: Record<string, string> = { xs: "@3xl:text-xs", sm: "@3xl:text-sm", base: "@3xl:text-base", lg: "@3xl:text-lg", xl: "@3xl:text-xl", "2xl": "@3xl:text-2xl", "3xl": "@3xl:text-3xl", "4xl": "@3xl:text-4xl", "5xl": "@3xl:text-5xl" }
+/** Escala tipográfica: desloca os tamanhos grandes um passo para baixo ou para cima. */
+const SCALE_SHIFT: Record<Theme["typography"]["scale"], number> = { compact: -1, normal: 0, large: 1 }
+const SIZE_ORDER = ["xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl", "5xl"] as const
+function scaled(size: string, scale: Theme["typography"]["scale"]): string {
+  const i = SIZE_ORDER.indexOf(size as (typeof SIZE_ORDER)[number])
+  if (i < 0 || i < 4) return size
+  return SIZE_ORDER[Math.min(SIZE_ORDER.length - 1, Math.max(4, i + SCALE_SHIFT[scale]))] ?? size
+}
+/** Tamanho dos títulos por nível quando o nó não define fontSize. */
+const HEADING_SIZE: Record<Theme["typography"]["scale"], string[]> = {
+  compact: ["text-2xl @3xl:text-3xl font-bold", "text-xl @3xl:text-2xl font-semibold", "text-base font-semibold", "text-sm font-semibold"],
+  normal: ["text-3xl @3xl:text-4xl font-bold", "text-2xl @3xl:text-3xl font-semibold", "text-lg font-semibold", "text-base font-semibold"],
+  large: ["text-3xl @md:text-4xl @3xl:text-5xl font-bold", "text-2xl @md:text-3xl @3xl:text-4xl font-semibold", "text-xl font-semibold", "text-lg font-semibold"],
+}
 const MAX_W: Record<string, string> = { sm: "max-w-sm", md: "max-w-xl", lg: "max-w-3xl", xl: "max-w-5xl", full: "max-w-none" }
-const RADIUS: Record<string, string> = { none: "rounded-none", sm: "rounded-sm", md: "rounded-md", lg: "rounded-lg", full: "rounded-full" }
 const ALIGN: Record<string, string> = { start: "items-start", center: "items-center", end: "items-end", stretch: "items-stretch" }
 const JUSTIFY: Record<string, string> = { start: "justify-start", center: "justify-center", end: "justify-end", between: "justify-between" }
 const TEXT_ALIGN: Record<string, string> = { left: "text-left", center: "text-center", right: "text-right" }
 const WEIGHT: Record<string, string> = { regular: "font-normal", medium: "font-medium", semibold: "font-semibold", bold: "font-bold" }
 
-function styleClasses(node: SiteNode): { className: string; css: React.CSSProperties } {
+function styleClasses(node: SiteNode, ctx: Ctx): { className: string; css: React.CSSProperties } {
   const base: Style = node.style?.base ?? {}
   const md: Style = node.style?.md ?? {}
   const lg: Style = node.style?.lg ?? {}
@@ -80,10 +124,11 @@ function styleClasses(node: SiteNode): { className: string; css: React.CSSProper
     base.textAlign && TEXT_ALIGN[base.textAlign],
     base.align && ALIGN[base.align],
     base.justify && JUSTIFY[base.justify],
-    base.fontSize && FONT_SIZE[base.fontSize],
+    base.fontSize && FONT_SIZE[scaled(base.fontSize, ctx.scale)],
+    lg.fontSize && LG_FONT_SIZE[scaled(lg.fontSize, ctx.scale)],
+    md.paddingY && MD_PAD_Y[md.paddingY],
     base.fontWeight && WEIGHT[base.fontWeight],
     base.maxWidth && cn(MAX_W[base.maxWidth], "mx-auto w-full"),
-    base.radius && RADIUS[base.radius],
     base.border && "border",
     base.wrap && "flex-wrap",
     base.hidden && "hidden",
@@ -95,17 +140,24 @@ function styleClasses(node: SiteNode): { className: string; css: React.CSSProper
   if (base.background && base.background !== "transparent") css.background = `var(--site-${base.background})`
   if (base.color) css.color = `var(--site-${base.color})`
   if (base.border) css.borderColor = "var(--site-border)"
+  if (base.radius) css.borderRadius = base.radius === "none" ? 0 : base.radius === "full" ? 9999 : "var(--site-radius)"
+  const shadow = base.shadow ? SHADOWS[base.shadow] : undefined
+  if (shadow) css.boxShadow = shadow
   return { className: cn(classes), css }
 }
 
 /** Na pré-visualização os títulos ficam abaixo do H1 da página do painel; no modo público usam o nível real. */
-function Heading({ level, children, className, style, mode }: { level: number; children: React.ReactNode; className?: string; style?: React.CSSProperties; mode: RenderMode }) {
-  const tags = mode.interactive ? (["h1", "h2", "h3", "h4", "h5"] as const) : (["h2", "h3", "h4", "h5", "h5"] as const)
+function Heading({ level, sized, children, className, style, ctx }: { level: number; sized: boolean; children: React.ReactNode; className?: string; style?: React.CSSProperties; ctx: Ctx }) {
+  const tags = ctx.mode.interactive ? (["h1", "h2", "h3", "h4", "h5"] as const) : (["h2", "h3", "h4", "h5", "h5"] as const)
   const tag = tags[Math.min(level - 1, 4)] ?? "h5"
-  const size = ["text-3xl font-bold", "text-2xl font-semibold", "text-lg font-semibold", "text-base font-semibold"][level - 1] ?? "font-semibold"
+  const size = sized ? (level === 1 ? "font-bold" : "font-semibold") : (HEADING_SIZE[ctx.scale][level - 1] ?? "font-semibold")
+  const upper = ctx.layout.headings === "uppercase" && level <= 3
   const Tag = tag
   return (
-    <Tag className={cn(size, "leading-tight", className)} style={style}>
+    <Tag
+      className={cn(size, "leading-tight text-balance", upper && "tracking-wide uppercase", className)}
+      style={{ fontFamily: "var(--site-font-heading)", ...style }}
+    >
       {children}
     </Tag>
   )
@@ -115,8 +167,8 @@ function Placeholder({ description, ratio }: { description: string; ratio?: stri
   const aspect = { "1:1": "aspect-square", "4:3": "aspect-[4/3]", "3:2": "aspect-[3/2]", "16:9": "aspect-video", "3:4": "aspect-[3/4]" }[ratio ?? "4:3"]
   return (
     <div
-      className={cn("flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-center text-xs", aspect)}
-      style={{ borderColor: "var(--site-border)", color: "var(--site-mutedText)", background: "var(--site-surface)" }}
+      className={cn("flex flex-col items-center justify-center gap-2 border border-dashed p-4 text-center text-xs", aspect)}
+      style={{ borderColor: "var(--site-border)", color: "var(--site-mutedText)", background: "var(--site-surface)", borderRadius: "var(--site-radius)" }}
     >
       <ImageIcon aria-hidden className="size-5" />
       <span>Imagem ilustrativa: {description}</span>
@@ -124,10 +176,11 @@ function Placeholder({ description, ratio }: { description: string; ratio?: stri
   )
 }
 
-function Node({ node, mode }: { node: SiteNode; mode: RenderMode }): React.ReactNode {
+function Node({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode {
   if (node.meta?.hidden) return null
-  const { className, css } = styleClasses(node)
-  const children = node.children?.map((c) => <Node key={c.id} node={c} mode={mode} />)
+  const mode = ctx.mode
+  const { className, css } = styleClasses(node, ctx)
+  const children = node.children?.map((c) => <Node key={c.id} node={c} ctx={ctx} />)
   switch (node.type) {
     case "page":
     case "container":
@@ -151,7 +204,7 @@ function Node({ node, mode }: { node: SiteNode; mode: RenderMode }): React.React
       )
     case "heading":
       return (
-        <Heading level={node.props.level} className={className} style={css} mode={mode}>
+        <Heading level={node.props.level} sized={Boolean(node.style?.base.fontSize)} className={className} style={css} ctx={ctx}>
           {node.props.text}
         </Heading>
       )
@@ -177,11 +230,11 @@ function Node({ node, mode }: { node: SiteNode; mode: RenderMode }): React.React
             : { border: "1px solid var(--site-border)", color: "var(--site-text)" }
       return (
         mode.interactive ? (
-          <MaybeLink href={node.props.href} mode={mode} className="inline-flex w-fit items-center rounded-md px-4 py-2 text-sm font-medium" style={look}>
+          <MaybeLink href={node.props.href} mode={mode} className="inline-flex w-fit items-center px-5 py-2.5 text-sm font-semibold" style={{ ...look, borderRadius: "var(--site-btn-radius)" }}>
             {node.props.label}
           </MaybeLink>
         ) : (
-          <span className="inline-flex w-fit items-center rounded-md px-4 py-2 text-sm font-medium" style={look} title={`Link: ${node.props.href}`}>
+          <span className="inline-flex w-fit items-center px-5 py-2.5 text-sm font-semibold" style={{ ...look, borderRadius: "var(--site-btn-radius)" }} title={`Link: ${node.props.href}`}>
             {node.props.label}
           </span>
         )
@@ -190,7 +243,7 @@ function Node({ node, mode }: { node: SiteNode; mode: RenderMode }): React.React
     case "icon": {
       const Icon = ICONS[node.props.name] ?? Check
       return (
-        <span className="inline-flex size-9 items-center justify-center rounded-md" style={{ background: "var(--site-background)", color: "var(--site-accent)" }}>
+        <span className="inline-flex size-10 shrink-0 items-center justify-center" style={{ background: "var(--site-background)", color: "var(--site-accent)", borderRadius: "var(--site-btn-radius)" }}>
           <Icon aria-hidden className="size-5" />
         </span>
       )
@@ -205,10 +258,16 @@ function Node({ node, mode }: { node: SiteNode; mode: RenderMode }): React.React
         </Tag>
       )
     }
-    case "header":
+    case "header": {
+      const onBrand = node.style?.base.background === "primary"
+      const ctaLook: React.CSSProperties = onBrand
+        ? { background: "var(--site-onPrimary)", color: "var(--site-primary)" }
+        : { background: "var(--site-primary)", color: "var(--site-onPrimary)" }
       return (
         <div className={cn("flex flex-wrap items-center justify-between gap-3", className)} style={css}>
-          <span className="font-semibold">{node.props.brand}</span>
+          <span className={cn("text-lg font-bold", ctx.layout.headings === "uppercase" && "tracking-wide uppercase")} style={{ fontFamily: "var(--site-font-heading)" }}>
+            {node.props.brand}
+          </span>
           <span className="flex flex-wrap items-center gap-4 text-sm">
             {node.props.links.map((l) => (
               <MaybeLink key={`${l.href}-${l.label}`} href={l.href} mode={mode}>
@@ -216,17 +275,20 @@ function Node({ node, mode }: { node: SiteNode; mode: RenderMode }): React.React
               </MaybeLink>
             ))}
             {node.props.cta ? (
-              <MaybeLink href={node.props.cta.href} mode={mode} className="rounded-md px-3 py-1.5 font-medium" style={{ background: "var(--site-primary)", color: "var(--site-onPrimary)" }}>
+              <MaybeLink href={node.props.cta.href} mode={mode} className="px-4 py-2 font-semibold" style={{ ...ctaLook, borderRadius: "var(--site-btn-radius)" }}>
                 {node.props.cta.label}
               </MaybeLink>
             ) : null}
           </span>
         </div>
       )
+    }
     case "footer":
       return (
         <div className={cn("grid gap-3 text-sm", className)} style={css}>
-          <span className="font-semibold">{node.props.brand}</span>
+          <span className="text-base font-bold" style={{ fontFamily: "var(--site-font-heading)" }}>
+            {node.props.brand}
+          </span>
           {node.props.tagline ? <p style={{ color: "var(--site-mutedText)" }}>{node.props.tagline}</p> : null}
           <ul className="grid gap-1">
             {node.props.contact.map((c) => (
@@ -246,11 +308,11 @@ function Node({ node, mode }: { node: SiteNode; mode: RenderMode }): React.React
       return (
         <div className={cn("grid gap-3", className)} style={css} aria-label="Formulário de contato (pré-visualização)" role="group">
           {node.props.fields.map((f) => (
-            <div key={f} className="h-9 rounded-md border px-3 text-sm leading-9" style={{ borderColor: "var(--site-border)", color: "var(--site-mutedText)" }}>
+            <div key={f} className="h-10 border px-3 text-sm leading-10" style={{ borderColor: "var(--site-border)", color: "var(--site-mutedText)", background: "var(--site-background)", borderRadius: "var(--site-btn-radius)" }}>
               {{ name: "Nome", email: "E-mail", phone: "Telefone", message: "Mensagem", company: "Empresa" }[f]}
             </div>
           ))}
-          <span className="w-fit rounded-md px-4 py-2 text-sm font-medium" style={{ background: "var(--site-primary)", color: "var(--site-onPrimary)" }}>
+          <span className="w-fit px-5 py-2.5 text-sm font-semibold" style={{ background: "var(--site-primary)", color: "var(--site-onPrimary)", borderRadius: "var(--site-btn-radius)" }}>
             {node.props.submitLabel}
           </span>
           {mode.interactive ? (
@@ -269,7 +331,7 @@ function Node({ node, mode }: { node: SiteNode; mode: RenderMode }): React.React
         </div>
       )
     case "divider":
-      return <hr style={{ borderColor: "var(--site-border)" }} />
+      return <hr className="w-full" style={{ borderColor: "var(--site-border)" }} />
   }
 }
 
@@ -290,20 +352,28 @@ export function SitePreview({
   root: SiteNode
   mode?: RenderMode
 }) {
+  const ctx: Ctx = { mode, scale: theme.typography.scale, layout: theme.layout ?? LAYOUT_DEFAULTS, radius: theme.radius }
+  const vars = {
+    ...themeVars(theme.colors),
+    "--site-font-heading": fontStack(theme.typography.heading),
+    "--site-font-body": fontStack(theme.typography.body),
+    "--site-radius": CARD_RADIUS[theme.radius],
+    "--site-btn-radius": BUTTON_RADIUS[theme.radius],
+  } as React.CSSProperties
   return (
     <div
-      className={cn("@container overflow-hidden", mode.interactive ? "min-h-dvh" : "rounded-lg border border-border")}
-      style={{ ...themeVars(theme.colors), background: "var(--site-background)", color: "var(--site-text)" }}
+      className={cn("@container overflow-hidden antialiased", mode.interactive ? "min-h-dvh" : "rounded-lg border border-border")}
+      style={{ ...vars, background: "var(--site-background)", color: "var(--site-text)", fontFamily: "var(--site-font-body)" }}
     >
-      {header ? mode.interactive ? <header><Node node={header} mode={mode} /></header> : <Node node={header} mode={mode} /> : null}
+      {header ? mode.interactive ? <header><Node node={header} ctx={ctx} /></header> : <Node node={header} ctx={ctx} /> : null}
       {mode.interactive ? (
         <main>
-          <Node node={root} mode={mode} />
+          <Node node={root} ctx={ctx} />
         </main>
       ) : (
-        <Node node={root} mode={mode} />
+        <Node node={root} ctx={ctx} />
       )}
-      {footer ? mode.interactive ? <footer><Node node={footer} mode={mode} /></footer> : <Node node={footer} mode={mode} /> : null}
+      {footer ? mode.interactive ? <footer><Node node={footer} ctx={ctx} /></footer> : <Node node={footer} ctx={ctx} /> : null}
     </div>
   )
 }

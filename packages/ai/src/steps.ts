@@ -5,6 +5,7 @@ import {
   FONT_IDS,
   pagePathSchema,
   SECTION_CONTENT_SCHEMAS,
+  layoutSchema,
   SECTION_KINDS,
   sectionKindSchema,
   type SectionKind,
@@ -202,6 +203,8 @@ export const visualIdentityOutput = z
     radius: z.enum(["none", "sm", "md", "lg", "full"]),
     spacing: z.enum(["compact", "normal", "relaxed"]),
     shadows: z.enum(["none", "soft", "strong"]),
+    /** Opcional para aceitar saídas da v1–v3; a v4 exige (check). */
+    layout: layoutSchema.optional(),
     rationale: s(300),
   })
   .strict()

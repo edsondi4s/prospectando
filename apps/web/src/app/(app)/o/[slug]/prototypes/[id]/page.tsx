@@ -28,6 +28,16 @@ function guidelinesUsed(job: { engine: string; guidelines: unknown; steps: unkno
   return guidelinesForSegment(list.data, segment.success ? segment.data.segment.output.segment : undefined)
 }
 
+const LAYOUT_LABELS = {
+  hero: { split: "abertura com imagem ao lado", "split-reverse": "abertura com imagem à esquerda", centered: "abertura centralizada", banner: "abertura em faixa" },
+  features: { cards: "serviços em cards", list: "serviços em lista", rows: "serviços em linhas" },
+  header: { light: "cabeçalho claro", dark: "cabeçalho escuro", brand: "cabeçalho na cor da marca" },
+} as const
+
+function layoutSummary(layout: { hero: keyof typeof LAYOUT_LABELS.hero; features: keyof typeof LAYOUT_LABELS.features; header: keyof typeof LAYOUT_LABELS.header }): string {
+  return [LAYOUT_LABELS.hero[layout.hero], LAYOUT_LABELS.features[layout.features], LAYOUT_LABELS.header[layout.header]].join(", ")
+}
+
 const REASONS: Record<string, string> = {
   generation: "Gerada por IA",
   template: "Criada a partir de modelo pronto",
@@ -201,6 +211,7 @@ export default async function PrototypePage({
                 <CardTitle>Identidade visual</CardTitle>
                 <CardDescription>
                   {fontLabel(theme.data.typography.heading)} / {fontLabel(theme.data.typography.body)}
+                  {theme.data.layout ? ` · ${layoutSummary(theme.data.layout)}` : ""}
                 </CardDescription>
               </CardHeader>
               <CardContent className="pt-5">

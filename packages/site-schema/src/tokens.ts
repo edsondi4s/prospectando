@@ -93,6 +93,51 @@ export const maxWidthSchema = z.enum(MAX_WIDTH)
 export const BREAKPOINTS = ["base", "md", "lg"] as const
 export type Breakpoint = (typeof BREAKPOINTS)[number]
 
+/**
+ * Variações de layout escolhidas na identidade visual. Opcional: documentos
+ * antigos (sem `layout`) usam LAYOUT_DEFAULTS.
+ */
+export const LAYOUT_OPTIONS = {
+  /** split: texto + imagem lado a lado; split-reverse: imagem primeiro; centered: texto centralizado com imagem larga abaixo; banner: faixa na cor principal, sem imagem. */
+  hero: ["split", "split-reverse", "centered", "banner"],
+  /** Seção "sobre": imagem à esquerda, à direita ou só texto em coluna estreita. */
+  about: ["image-left", "image-right", "text-only"],
+  /** Serviços e diferenciais: cards em grade, lista em duas colunas ou linhas com ícone. */
+  features: ["cards", "list", "rows"],
+  /** Aparência dos cards: borda, sombra, sem borda (só fundo) ou preenchidos na cor principal. */
+  cards: ["bordered", "elevated", "flat", "filled"],
+  /** Cabeçalho: claro (fundo do site), escuro (cor do texto) ou na cor principal. */
+  header: ["light", "dark", "brand"],
+  /** Títulos em caixa normal ou em maiúsculas com espaçamento (CSS, o texto não muda). */
+  headings: ["normal", "uppercase"],
+  /** Fundos das seções: alternando fundo/superfície, todos iguais, ou com abertura e chamada na cor principal. */
+  rhythm: ["alternate", "uniform", "contrast"],
+} as const
+
+export type LayoutKey = keyof typeof LAYOUT_OPTIONS
+export const layoutSchema = z
+  .object({
+    hero: z.enum(LAYOUT_OPTIONS.hero),
+    about: z.enum(LAYOUT_OPTIONS.about),
+    features: z.enum(LAYOUT_OPTIONS.features),
+    cards: z.enum(LAYOUT_OPTIONS.cards),
+    header: z.enum(LAYOUT_OPTIONS.header),
+    headings: z.enum(LAYOUT_OPTIONS.headings),
+    rhythm: z.enum(LAYOUT_OPTIONS.rhythm),
+  })
+  .strict()
+export type Layout = z.infer<typeof layoutSchema>
+
+export const LAYOUT_DEFAULTS: Layout = {
+  hero: "split",
+  about: "image-left",
+  features: "cards",
+  cards: "bordered",
+  header: "light",
+  headings: "normal",
+  rhythm: "alternate",
+}
+
 export const themeSchema = z.object({
   colors: paletteSchema,
   typography: z.object({
@@ -103,5 +148,6 @@ export const themeSchema = z.object({
   radius: radiusSchema,
   spacing: z.enum(["compact", "normal", "relaxed"]),
   shadows: shadowSchema,
+  layout: layoutSchema.optional(),
 })
 export type Theme = z.infer<typeof themeSchema>

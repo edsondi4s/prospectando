@@ -63,6 +63,9 @@ export function composeDocument(state: PipelineState, newId: () => string = defa
     rating: l.rating != null && l.ratings_count != null && l.ratings_count > 0 ? { value: l.rating, count: l.ratings_count } : undefined,
     paths,
     newId,
+    layout: visual.layout,
+    spacing: visual.spacing,
+    shadows: visual.shadows,
   }
 
   /** Destino válido para um CTA exibido em `pageKinds` (seções da página atual). */
@@ -105,6 +108,7 @@ export function composeDocument(state: PipelineState, newId: () => string = defa
       radius: visual.radius,
       spacing: visual.spacing,
       shadows: visual.shadows,
+      ...(visual.layout ? { layout: visual.layout } : {}),
     },
     globals: {
       header: composeHeader(ctx, nav, headerCta),

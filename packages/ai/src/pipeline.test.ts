@@ -136,6 +136,7 @@ const FIXTURES: { [S in LlmStep]: StepOutput<S> } = {
     radius: "md",
     spacing: "normal",
     shadows: "soft",
+    layout: { hero: "centered", about: "image-right", features: "list", cards: "elevated", header: "brand", headings: "normal", rhythm: "contrast" },
     rationale: "Tons quentes de forno com boa leitura.",
   },
 }
@@ -283,6 +284,27 @@ describe("pipeline de geração", () => {
       expect(req?.user).not.toContain("Mostre antes e depois.")
       expect(req?.user.match(/<\/diretrizes_da_agencia>/g)).toHaveLength(1)
     }
+  })
+
+  it("layout escolhido na identidade visual vai para o tema e muda a composição", async () => {
+    const provider = new FakeProvider()
+    const result = await harness(provider).run()
+    expect(result.document.theme.layout).toMatchObject({ hero: "centered", header: "brand", rhythm: "contrast" })
+    const header = result.document.globals.header as { style?: { base?: { background?: string } } }
+    expect(header.style?.base?.background).toBe("primary")
+    const hero = result.document.pages[0]?.root.children?.[0] as { style?: { base?: { background?: string } } } | undefined
+    expect(hero?.style?.base?.background).toBe("primary")
+    const req = provider.requests.find((r) => r.step === "visual_identity")?.request
+    expect(req?.system).toContain("Layout (campo layout, obrigatório)")
+  })
+
+  it("identidade visual sem layout é reparada", async () => {
+    const { layout: _omit, ...withoutLayout } = FIXTURES.visual_identity
+    const provider = new FakeProvider((step, call) => (step === "visual_identity" && call === 1 ? { text: JSON.stringify(withoutLayout) } : undefined))
+    await harness(provider).run()
+    const repaired = provider.requests.filter((r) => r.step === "visual_identity")
+    expect(repaired).toHaveLength(2)
+    expect(repaired[1]?.request.repair?.issues.join(" ")).toContain("layout")
   })
 
   it("sem diretrizes, o bloco informa que não há nenhuma", async () => {

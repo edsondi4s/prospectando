@@ -245,3 +245,15 @@ Decisões da Etapa 1 aprovadas: editor próprio (ADR-006), Vercel + Railway + Su
 - Custo: usa o custo informado pelo OpenRouter; modelos `:free` e `openrouter/free` custam zero e não consomem o orçamento de IA.
 - `pnpm worker:diagnose` valida a chave e o modelo do OpenRouter e avisa sobre o limite diário de contas sem créditos.
 - Verificado: unitários do adaptador com fetch falso (só nos testes) e da escolha do provedor; typecheck e lint. A chamada real ao OpenRouter não foi feita aqui, porque o ambiente da sessão bloqueia o domínio; ela é conferida pelo `pnpm worker:diagnose --gerar-teste` na sua máquina.
+
+## Sites gerados seguem as escolhas visuais e as diretrizes (2026-12-03)
+- Problema: o protótipo saía sempre com a mesma cara. O renderizador ignorava fontes, escala tipográfica, cantos e sombras escolhidos pela IA, e cada seção tinha um único layout. As diretrizes chegavam à IA, mas não havia como elas mudarem a aparência.
+- Renderizador (`site-preview.tsx`):
+  - aplica as 15 fontes do catálogo, auto-hospedadas via `@fontsource` (só o subconjunto latino; nada vem do Google);
+  - escala tipográfica, raio de cantos em botões, cards, imagens e campos, sombras, e tamanhos responsivos dos títulos.
+- Layout no tema (`theme.layout`, opcional): abertura (lado a lado, invertida, centralizada ou faixa), seção sobre, serviços (cards, lista ou linhas), estilo dos cards, cabeçalho (claro, escuro ou na cor da marca), títulos em maiúsculas e ritmo dos fundos. Documentos antigos usam o padrão.
+- IA: identidade visual v4 escolhe o layout e traduz as diretrizes visuais da agência para tokens e layout, citando-as na justificativa. Saída sem layout é reparada.
+- Modelo pronto: duas composições diferentes por segmento.
+- A página do protótipo mostra o layout escolhido no cartão Identidade visual.
+- Verificado: unitários (site-schema 23, IA 41), typecheck, lint e build; layouts conferidos no navegador com as fontes carregadas.
+- Protótipos já gerados ganham fontes, cantos e sombras, mas o layout novo só aparece em uma nova geração.
