@@ -103,6 +103,8 @@ test("sem worker, a IA não é oferecida e o site por modelo pronto é criado", 
 
   await guidelines.getByRole("switch").click()
   await expect(guidelines.getByText("Desativada", { exact: true })).toBeVisible()
+  // O interruptor muda na hora; espera o servidor confirmar antes de recarregar.
+  await expect(page.getByText("Diretriz desativada.")).toBeVisible()
   await page.reload()
   await expect(page.getByRole("list", { name: "Diretrizes" }).getByText("Desativada", { exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Excluir Oficinas mecanicas" }).click()
