@@ -38,6 +38,15 @@ export function RegionCombobox({ orgId, fieldProps, value, onTextChange, onSelec
   const [options, setOptions] = React.useState<Option[]>([])
   const [open, setOpen] = React.useState(false)
   const [active, setActive] = React.useState(-1)
+  // Só movimento real do mouse muda a opção ativa: a lista que abre (ou muda)
+  // sob um ponteiro parado não pode roubar a seleção feita pelo teclado.
+  const pointer = React.useRef<{ x: number; y: number } | null>(null)
+  const onOptionMouseMove = (index: number) => (e: React.MouseEvent) => {
+    const last = pointer.current
+    pointer.current = { x: e.clientX, y: e.clientY }
+    if (!last || (last.x === e.clientX && last.y === e.clientY)) return
+    setActive(index)
+  }
   const [loading, setLoading] = React.useState(false)
   const [message, setMessage] = React.useState<string | null>(null)
   const requestRef = React.useRef(0)
@@ -176,7 +185,7 @@ export function RegionCombobox({ orgId, fieldProps, value, onTextChange, onSelec
               aria-selected={selected}
               className={`flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm ${selected ? "bg-muted" : "hover:bg-muted"}`}
               onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setActive(index)}
+              onMouseMove={onOptionMouseMove(index)}
               onClick={() => choose(option)}
             >
               {option.kind === "cep" ? (
