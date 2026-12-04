@@ -18,8 +18,42 @@ function redisUrl(): string | undefined {
 }
 
 function getRedis(url: string): Redis {
-  redis ??= new Redis(url, { maxRetriesPerRequest: 1, enableOfflineQueue: false, lazyConnect: false })
+  // Conexão encerrada (ex.: Redis reiniciado e desistência de reconectar): cria outra.
+  if (redis?.status === "end") redis = null
+  if (!redis) {
+    redis = new Redis(url, { maxRetriesPerRequest: 1, enableOfflineQueue: false, lazyConnect: false })
+    // Sem ouvinte, o ioredis imprime "Unhandled error event" a cada tentativa.
+    redis.on("error", (err: Error) => logger.debug({ err }, "redis (status do worker)"))
+  }
   return redis
+}
+
+interface Connectable {
+  status: string
+  once(event: "ready" | "error", listener: (arg?: unknown) => void): unknown
+  off(event: "ready" | "error", listener: (arg?: unknown) => void): unknown
+}
+
+/**
+ * Espera a conexão ficar pronta (até `ms`). Na primeira consulta depois que o
+ * servidor sobe, a conexão ainda está abrindo; sem esperar, a leitura falhava
+ * e a tela dizia "Redis indisponível" até a página ser atualizada.
+ */
+export function waitForReady(client: Connectable, ms = 2_000): Promise<void> {
+  if (client.status === "ready") return Promise.resolve()
+  return new Promise<void>((resolve, reject) => {
+    const done = (fn: () => void) => {
+      clearTimeout(timer)
+      client.off("ready", onReady)
+      client.off("error", onError)
+      fn()
+    }
+    const onReady = () => done(resolve)
+    const onError = (err?: unknown) => done(() => reject(err instanceof Error ? err : new Error("redis error")))
+    const timer = setTimeout(() => done(() => reject(new Error("redis connect timeout"))), ms)
+    client.once("ready", onReady)
+    client.once("error", onError)
+  })
 }
 
 export type GeneratorStatus = WorkerStatus | { online: false; reason: "no_redis" | "redis_error" }
@@ -29,7 +63,9 @@ export async function getGeneratorStatus(): Promise<GeneratorStatus> {
   const url = redisUrl()
   if (!url) return { online: false, reason: "no_redis" }
   try {
-    return await readWorkerStatus(getRedis(url))
+    const client = getRedis(url)
+    await waitForReady(client)
+    return await readWorkerStatus(client)
   } catch (err) {
     logger.warn({ err }, "não foi possível ler o heartbeat do worker")
     return { online: false, reason: "redis_error" }

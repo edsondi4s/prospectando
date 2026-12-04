@@ -465,3 +465,8 @@ Migration `20261214000100_stock_media` (bucket `stock-media` e política de escr
 Migration `20261215000100_share_link_ciphertext` (coluna `token_ciphertext` e RPC `set_share_link_ciphertext`), aplicada no projeto de desenvolvimento.
 - pgTAP `12_share_link_ciphertext`: 8 testes; total local de 265.
 - E2E `generation.spec.ts` confere o link depois de recarregar.
+
+## Correção — "Redis indisponível" ao abrir um lead (2026-12-04)
+
+- A primeira consulta ao estado do worker depois que o servidor sobe (ou recompila em desenvolvimento) acontecia antes de a conexão com o Redis abrir e falhava ("Stream isn't writeable"); a tela mostrava "Geração com IA indisponível" até a página ser atualizada.
+- Agora a consulta espera a conexão ficar pronta (até 2 s); com o Redis desligado de fato, o aviso continua aparecendo. Conexão encerrada é recriada.
