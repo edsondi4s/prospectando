@@ -487,3 +487,4 @@ Migration `20261215000100_share_link_ciphertext` (coluna `token_ciphertext` e RP
 - **Rodapé:** disposição em colunas, centralizada ou compacta, e cor (contraste, suave ou cor da marca).
 - **Tema escuro:** o rodapé passa a usar a superfície (escura) em vez de virar um bloco claro; vale para o modelo pronto e para a geração com IA.
 - Conferido no Chromium com a página hidratada: rolagem com posições intermediárias, parada a 80 px do topo, menu do celular fechando, sem rolagem horizontal em 390 px.
+- Contraste: a cor principal dos modelos Editorial e Noturno ficava abaixo de 4,5:1 nos rótulos pequenos (o e2e com axe acusou). Editorial usa um terracota mais escuro; Noturno usa violeta claro com texto escuro nos botões. Novo teste exige 4,5:1 da cor principal com fundo e superfície em todos os modelos; axe sem violações nos 7 modelos (1280 e 390 px).

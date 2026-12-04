@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { parseSiteDocument } from "./document"
 import { walk, type SiteNode } from "./node"
 import { auditSiteDocument } from "./seo"
-import { paletteContrastIssues } from "./color"
+import { contrastRatio, paletteContrastIssues } from "./color"
 import type { MediaLibrary, StockImage } from "./media"
 import { buildStarterSite, STARTER_PRESETS, starterMediaRequest, starterPresetFor, type StarterLead } from "./starter"
 import { STARTER_TEMPLATES } from "./starter-templates"
@@ -150,6 +150,15 @@ describe("modelos premium do site pronto", () => {
           expect(paletteContrastIssues(doc.theme.colors), label).toEqual([])
         }
       }
+    }
+  })
+
+  it("a cor principal tem contraste AA (4,5:1) com o fundo e a superfície: rótulos pequenos usam essa cor", () => {
+    for (const t of STARTER_TEMPLATES) {
+      if (!t.seed) continue
+      const c = buildStarterSite(FULL, undefined, undefined, t.id).theme.colors
+      expect(contrastRatio(c.primary, c.background), `${t.id} fundo`).toBeGreaterThanOrEqual(4.5)
+      expect(contrastRatio(c.primary, c.surface), `${t.id} superfície`).toBeGreaterThanOrEqual(4.5)
     }
   })
 
