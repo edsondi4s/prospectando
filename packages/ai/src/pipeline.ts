@@ -177,6 +177,9 @@ function assertRunning(status: string): void {
   if (status !== "running") throw new GenerationError("canceled", `Job não está mais em execução (${status}).`)
 }
 
+const TRUNCATED_ISSUE =
+  "A resposta foi cortada por passar do limite de tamanho. Responda só com o objeto JSON, sem raciocínio nem comentários, e com textos mais curtos (frases objetivas, sem repetir ideias)."
+
 async function runLlmStep<S extends LlmStep>(def: PromptDefinition<S>, state: PipelineState, deps: PipelineDeps): Promise<StepOutput<S>> {
   const { system, user } = renderPrompt(def, state)
   const hash = promptHash(def as PromptDefinition<LlmStep>)
@@ -230,7 +233,14 @@ async function runLlmStep<S extends LlmStep>(def: PromptDefinition<S>, state: Pi
     }
     if (response.stopReason === "max_tokens") {
       await record({ raw: response.text.slice(0, 20_000) }, ["Resposta interrompida (limite de tokens)."])
-      throw new GenerationError("llm_truncated", `Resposta truncada na etapa ${def.step}.`)
+      if (attempt === maxAttempts) throw new GenerationError("llm_truncated", `Resposta truncada na etapa ${def.step}.`)
+      // Nova tentativa pedindo uma resposta mais curta (sem reenviar o texto cortado).
+      repair = {
+        previousOutput: "(resposta anterior cortada por ser longa demais)",
+        issues: [TRUNCATED_ISSUE],
+      }
+      lastIssues = [TRUNCATED_ISSUE]
+      continue
     }
 
     const json = parseJson(response.text)
@@ -255,6 +265,45 @@ async function runLlmStep<S extends LlmStep>(def: PromptDefinition<S>, state: Pi
     "llm_invalid_output",
     `A etapa ${def.step} não produziu saída válida após ${maxAttempts} tentativas.${detail ? ` Problemas: ${detail}` : ""}`,
   )
+}
+
+/**
+ * Textos em partes: com mais de uma página, uma chamada por página. Cada
+ * resposta fica pequena o bastante para o limite de saída dos modelos
+ * gratuitos (escrever o site inteiro numa resposta só era a principal causa
+ * de "resposta truncada"). As partes são unidas e validadas como um todo.
+ */
+async function runCopywriting(def: PromptDefinition<"copywriting">, state: PipelineState, deps: PipelineDeps): Promise<StepOutput<"copywriting">> {
+  const structure = requireStructure(state)
+  if (structure.pages.length <= 1) return runLlmStep(def, state, deps)
+  const parts: StepOutput<"copywriting">[] = []
+  for (const [i, page] of structure.pages.entries()) {
+    const usedTitles = parts.map((p) => p.pages[0]?.seo.title).filter(Boolean)
+    const others = structure.pages.filter((p) => p.path !== page.path).map((p) => p.path)
+    const note = [
+      `Parte ${String(i + 1)} de ${String(structure.pages.length)}: escreva SOMENTE a página ${page.path} (pages com exatamente 1 item, seções: ${page.sections.join(", ")}).`,
+      `As outras páginas (${others.join(", ")}) são escritas em outras chamadas; mantenha o mesmo tom e não repita textos delas.`,
+      ...(usedTitles.length > 0 ? [`Títulos de SEO já usados (não repita): ${usedTitles.join(" | ")}.`] : []),
+      "headerCta e footerTagline valem para o site todo.",
+    ].join("\n")
+    const marker = "Escreva os textos de todas as páginas."
+    const template = def.template.includes(marker) ? def.template.replace(marker, note) : `${def.template}\n\n${note}`
+    const partDef: PromptDefinition<"copywriting"> = { ...def, template }
+    const partState: PipelineState = { ...state, page_structure: { ...structure, pages: [page] } }
+    parts.push(await runLlmStep(partDef, partState, deps))
+  }
+  const first = parts[0]
+  if (!first) throw new GenerationError("internal", "Nenhuma parte dos textos foi gerada.")
+  const merged = { pages: parts.flatMap((p) => p.pages.slice(0, 1)), headerCta: first.headerCta, footerTagline: first.footerTagline }
+  const result = validateOutput(def, merged, state)
+  if (result.ok) return result.output
+  if (result.soft) return result.soft
+  throw new GenerationError("llm_invalid_output", `Os textos das páginas não puderam ser unidos: ${result.issues.slice(0, 3).join(" | ").slice(0, 300)}`)
+}
+
+function requireStructure(state: PipelineState): StepOutput<"page_structure"> {
+  if (!state.page_structure) throw new GenerationError("internal", "Estrutura das páginas ausente.")
+  return state.page_structure
 }
 
 /**
@@ -290,7 +339,7 @@ export async function runGeneration(ctx: PipelineContext, deps: PipelineDeps): P
     }
     deps.onStep?.(step, "start")
     if (!(await deps.budgetOk())) throw new GenerationError("budget_exceeded", "Orçamento mensal de IA atingido.")
-    const output = await runLlmStep(def, state, deps)
+    const output = step === "copywriting" ? await runCopywriting(def as PromptDefinition<"copywriting">, state, deps) : await runLlmStep(def, state, deps)
     Object.assign(state, { [step]: output })
     assertRunning(await deps.checkpoint(step, output))
     deps.onStep?.(step, "done")

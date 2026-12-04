@@ -151,6 +151,13 @@ function stepOf(request: StructuredRequest): LlmStep {
 
 type Script = (step: LlmStep, call: number, request: StructuredRequest) => Partial<StructuredResponse> | Error | undefined
 
+/** Textos em partes: o pedido diz qual página escrever; responde só ela. */
+function fixtureFor(step: LlmStep, request: StructuredRequest): unknown {
+  const only = /escreva SOMENTE a página (\S+) \(/.exec(request.user)?.[1]
+  if (step !== "copywriting" || !only) return FIXTURES[step]
+  return { ...FIXTURES.copywriting, pages: FIXTURES.copywriting.pages.filter((p) => p.path === only) }
+}
+
 class FakeProvider implements LLMProvider {
   readonly id = "fake"
   readonly model = "claude-opus-5-5"
@@ -166,7 +173,7 @@ class FakeProvider implements LLMProvider {
     const override = this.script(step, call, request)
     if (override instanceof Error) return Promise.reject(override)
     return Promise.resolve({
-      text: JSON.stringify(FIXTURES[step]),
+      text: JSON.stringify(fixtureFor(step, request)),
       stopReason: "end_turn",
       model: this.model,
       usage: { inputTokens: 1000, outputTokens: 500, cacheReadTokens: 0, cacheWriteTokens: 0 },
@@ -241,7 +248,7 @@ describe("pipeline de geração", () => {
     const result = await h.run()
 
     expect(result.prototypeId).toBe("proto-1")
-    expect(h.calls).toHaveLength(7)
+    expect(h.calls).toHaveLength(8)
     expect(h.calls.every((c) => c.cost_micros === 14_000 && /^[0-9a-f]{64}$/.test(c.prompt_hash))).toBe(true)
     expect(h.checkpoints.map((c) => c.step)).toEqual([
       "analyze_lead", "segment", "positioning", "site_plan", "page_structure", "copywriting", "visual_identity", "composition", "validation",
@@ -380,13 +387,13 @@ describe("pipeline de geração", () => {
     steps.copywriting = { output: { inválido: true } }
     const h = harness(provider, { steps })
     await h.run()
-    expect(provider.requests.map((r) => r.step)).toEqual(["copywriting", "visual_identity"])
+    expect(provider.requests.map((r) => r.step)).toEqual(["copywriting", "copywriting", "visual_identity"])
   })
 
   it("repara saída inválida com os erros de validação", async () => {
-    const provider = new FakeProvider((step, call) => {
+    const provider = new FakeProvider((step, call, request) => {
       if (step !== "copywriting" || call > 1) return undefined
-      const bad = structuredClone(FIXTURES.copywriting)
+      const bad = structuredClone(fixtureFor(step, request) as typeof FIXTURES.copywriting)
       const page = bad.pages[0]
       if (page) page.seo.title = "Curto"
       return { text: JSON.stringify(bad) }
@@ -394,25 +401,25 @@ describe("pipeline de geração", () => {
     const h = harness(provider)
     await h.run()
     const copyCalls = h.calls.filter((c) => c.step === "copywriting")
-    expect(copyCalls.map((c) => c.attempt)).toEqual([1, 2])
+    expect(copyCalls.map((c) => c.attempt)).toEqual([1, 2, 1])
     expect(copyCalls[0]?.validation_errors?.join(" ")).toContain("seo.title")
     const repairReq = provider.requests.filter((r) => r.step === "copywriting")[1]?.request
     expect(repairReq?.repair?.issues.length).toBeGreaterThan(0)
   })
 
   it("aceita, na última tentativa, saída válida no formato que só falha nas regras da etapa", async () => {
-    const provider = new FakeProvider((step) => {
+    const provider = new FakeProvider((step, _call, request) => {
       if (step !== "copywriting") return undefined
-      const bad = structuredClone(FIXTURES.copywriting)
+      const bad = structuredClone(fixtureFor(step, request) as typeof FIXTURES.copywriting)
       const page = bad.pages[0]
-      if (page) page.seo.title = "Curto"
+      if (page?.path === "/") page.seo.title = "Curto"
       return { text: JSON.stringify(bad) }
     })
     const h = harness(provider)
     await h.run()
     expect(h.persisted).toHaveLength(1)
     const copyCalls = h.calls.filter((c) => c.step === "copywriting")
-    expect(copyCalls).toHaveLength(3)
+    expect(copyCalls).toHaveLength(4)
     expect(copyCalls[2]?.validation_errors?.[0]).toMatch(/^\(aceito\)/)
   })
 
@@ -466,9 +473,31 @@ describe("pipeline de geração", () => {
     await expectCode(harness(provider).run(), "llm_refusal")
   })
 
-  it("resposta truncada encerra a geração", async () => {
+  it("resposta truncada encerra a geração depois de tentar respostas mais curtas", async () => {
     const provider = new FakeProvider((step) => (step === "copywriting" ? { stopReason: "max_tokens", text: "{" } : undefined))
     await expectCode(harness(provider).run(), "llm_truncated")
+    expect(provider.requests.filter((r) => r.step === "copywriting")).toHaveLength(3)
+  })
+
+  it("resposta truncada é repetida pedindo texto mais curto", async () => {
+    const provider = new FakeProvider((step, call) => (step === "copywriting" && call === 1 ? { stopReason: "max_tokens", text: "{" } : undefined))
+    const h = harness(provider)
+    await h.run()
+    expect(h.persisted).toHaveLength(1)
+    const retry = provider.requests.filter((r) => r.step === "copywriting")[1]?.request
+    expect(retry?.repair?.issues.join(" ")).toMatch(/textos mais curtos/)
+  })
+
+  it("escreve os textos uma página por chamada e junta o site inteiro", async () => {
+    const provider = new FakeProvider()
+    const h = harness(provider)
+    await h.run()
+    const copyReqs = provider.requests.filter((r) => r.step === "copywriting").map((r) => r.request.user)
+    expect(copyReqs).toHaveLength(2)
+    expect(copyReqs[0]).toContain("escreva SOMENTE a página / (")
+    expect(copyReqs[1]).toContain("escreva SOMENTE a página /contato (")
+    const out = h.checkpoints.find((c) => c.step === "copywriting")?.output as { pages: { path: string }[] }
+    expect(out.pages.map((p) => p.path)).toEqual(["/", "/contato"])
   })
 
   it("detecta cancelamento no checkpoint", async () => {

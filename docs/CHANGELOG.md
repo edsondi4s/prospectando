@@ -488,3 +488,10 @@ Migration `20261215000100_share_link_ciphertext` (coluna `token_ciphertext` e RP
 - **Tema escuro:** o rodapé passa a usar a superfície (escura) em vez de virar um bloco claro; vale para o modelo pronto e para a geração com IA.
 - Conferido no Chromium com a página hidratada: rolagem com posições intermediárias, parada a 80 px do topo, menu do celular fechando, sem rolagem horizontal em 390 px.
 - Contraste: a cor principal dos modelos Editorial e Noturno ficava abaixo de 4,5:1 nos rótulos pequenos (o e2e com axe acusou). Editorial usa um terracota mais escuro; Noturno usa violeta claro com texto escuro nos botões. Novo teste exige 4,5:1 da cor principal com fundo e superfície em todos os modelos; axe sem violações nos 7 modelos (1280 e 390 px).
+
+## Geração com modelos gratuitos do OpenRouter (2026-12-04)
+
+- **Textos por página:** a etapa "Textos" passa a pedir uma página por chamada (com os títulos de SEO já usados e as demais páginas como contexto) e junta o resultado, validando o site inteiro no fim. Cada resposta fica bem menor e cabe no limite de saída dos modelos gratuitos.
+- **Resposta cortada:** em vez de falhar no primeiro corte, a etapa tenta de novo pedindo só o JSON e textos mais curtos; só falha (`llm_truncated`) se todas as tentativas forem cortadas.
+- **Raciocínio:** pedidos ao OpenRouter enviam raciocínio baixo e fora da resposta, para os modelos que pensam antes de responder não gastarem o limite de saída; modelos sem raciocínio ignoram o campo.
+- Testes: uma chamada por página com o site completo no checkpoint, repetição após corte com a instrução de resposta curta e falha só depois de esgotar as tentativas.

@@ -53,6 +53,7 @@ describe("OpenRouterProvider", () => {
     const body = JSON.parse(String(call?.init.body)) as Record<string, unknown>
     expect(body.model).toBe("openrouter/free")
     expect(body.max_tokens).toBe(16_000)
+    expect(body.reasoning).toEqual({ effort: "low", exclude: true })
     expect(JSON.stringify(body.response_format)).toContain("tagline")
     expect(JSON.stringify(body.messages)).toContain("JSON Schema")
   })

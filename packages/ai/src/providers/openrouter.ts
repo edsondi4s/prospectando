@@ -146,6 +146,9 @@ export class OpenRouterProvider implements LLMProvider {
       messages,
       max_tokens: Math.min(request.maxTokens, this.maxOutputTokens),
       temperature: 0.4,
+      // Modelos com raciocínio gastam o limite de saída pensando e cortam o
+      // JSON. Pouco raciocínio e fora da resposta; os demais ignoram o campo.
+      reasoning: { effort: "low", exclude: true },
       response_format: { type: "json_schema", json_schema: { name: "resposta", strict: false, schema } },
       usage: { include: true },
     }
