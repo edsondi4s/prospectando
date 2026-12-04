@@ -48,12 +48,19 @@ const CUSTOM = "__custom"
 const MODEL_ID = /^[a-z0-9][a-z0-9._-]{0,40}\/[a-z0-9][a-z0-9._:-]{0,80}$/i
 const usd = (n: number) => (n === 0 ? "grátis" : `US$ ${n < 1 ? n.toFixed(2) : n.toFixed(n < 10 ? 2 : 0)}`)
 
-function storedModel(orgId: string): string {
+function storedModel(orgId: string, choice: ModelChoice): string {
+  let stored = ""
   try {
-    return window.localStorage.getItem(`leadstudio:model:${orgId}`) ?? ""
+    stored = window.localStorage.getItem(`leadstudio:model:${orgId}`) ?? ""
   } catch {
     return ""
   }
+  // Modelo lembrado que saiu do catálogo (ex.: não gera texto) volta ao padrão.
+  if (stored && stored !== "openrouter/free" && choice.models.length > 0 && !choice.models.some((m) => m.id === stored)) {
+    rememberModel(orgId, "")
+    return ""
+  }
+  return stored
 }
 
 function rememberModel(orgId: string, model: string) {
@@ -250,7 +257,7 @@ function RequestDialog({
       setKey(crypto.randomUUID())
       setError(undefined)
       setModelError(undefined)
-      if (modelChoice) setModel(storedModel(orgId))
+      if (modelChoice) setModel(storedModel(orgId, modelChoice))
     }
   }
 
@@ -360,7 +367,7 @@ function RetryModelDialog({ orgId, jobId, current, modelChoice, disabled }: { or
         setOpen(next)
         if (next) {
           setModelError(undefined)
-          const stored = storedModel(orgId)
+          const stored = storedModel(orgId, modelChoice)
           setModel(stored && stored !== current ? stored : "")
         }
       }}

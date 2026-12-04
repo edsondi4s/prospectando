@@ -430,3 +430,10 @@ Cada tipo de seção ganhou layouts estruturalmente diferentes, escolhidos em mi
 Migration `20261213000100_bulk_delete` (`delete_leads` e `delete_prototypes`), aplicada no projeto de desenvolvimento.
 - pgTAP `10_bulk_delete`: 16 testes; total local de 247.
 - E2E `e2e/full/bulk-delete.spec.ts`.
+
+## Correção — modelos que não geram texto (2026-12-04)
+
+- A lista de modelos do OpenRouter só mostra modelos cuja única saída é texto. Modelos que também geram música, áudio ou imagem (ex.: `google/lyria-3-pro-preview`) saíam na lista e faziam a etapa `analyze_lead` falhar com "A resposta não é um JSON válido".
+- Famílias conhecidas de mídia (Lyria, Imagen, Veo, Whisper, TTS, áudio, imagem, embeddings, moderação) ficam de fora mesmo quando o catálogo não informa as saídas.
+- "Tentar novamente" sem trocar de modelo confere o modelo do job; se ele não serve mais, pede para usar "Tentar com outro modelo".
+- O formulário esquece o modelo lembrado que saiu do catálogo e volta ao padrão.

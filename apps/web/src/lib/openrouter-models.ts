@@ -45,6 +45,9 @@ const rawModel = z
 
 const ID = /^[a-z0-9][a-z0-9._-]{0,40}\/[a-z0-9][a-z0-9._:-]{0,80}$/i
 
+/** Famílias que não são de texto, mesmo quando o catálogo não informa as saídas. */
+const NOT_TEXT = /(^|[/-])(lyria|imagen|veo|whisper|tts|audio|music|image|embed(ding)?s?|guard|moderation)([-:.]|$)/i
+
 const price = (v: string | undefined) => {
   const n = Number(v ?? "NaN")
   return Number.isFinite(n) && n >= 0 ? n * 1_000_000 : Number.POSITIVE_INFINITY
@@ -59,8 +62,11 @@ export function parseModels(json: unknown): OpenRouterModel[] {
     if (!m.success || !ID.test(m.data.id)) continue
     const params = m.data.supported_parameters ?? []
     if (!params.includes("response_format") && !params.includes("structured_outputs")) continue
+    // Só texto: modelos que também geram imagem, áudio ou música (ex.: Lyria)
+    // anunciam "text" entre as saídas mas não devolvem o JSON do gerador.
     const outputs = m.data.architecture?.output_modalities
-    if (outputs && !outputs.includes("text")) continue
+    if (outputs && (outputs.length === 0 || !outputs.every((o) => o === "text"))) continue
+    if (NOT_TEXT.test(m.data.id)) continue
     const input = price(m.data.pricing?.prompt)
     const output = price(m.data.pricing?.completion)
     if (!Number.isFinite(input) || !Number.isFinite(output)) continue

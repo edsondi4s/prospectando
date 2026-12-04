@@ -30,6 +30,9 @@ const CATALOG = {
     model("qwen/qwen3-235b-a22b:free", { pricing: { prompt: "0", completion: "0" }, context_length: 131_000 }),
     model("mistral/sem-json", { supported_parameters: ["max_tokens"] }),
     model("x/imagem", { architecture: { output_modalities: ["image"] } }),
+    model("google/lyria-3-pro-preview", { architecture: { output_modalities: ["text", "audio"] } }),
+    model("google/lyria-3-sem-saidas", { architecture: {} }),
+    model("openai/gpt-4o-audio-preview", { architecture: {} }),
     model("x/preco-variavel", { pricing: { prompt: "-1", completion: "-1" } }),
     model("id inválido"),
   ],
@@ -43,6 +46,10 @@ describe("catálogo de modelos do OpenRouter", () => {
     expect(ids).toContain("google/gemini-2.5-flash")
     expect(ids).not.toContain("mistral/sem-json")
     expect(ids).not.toContain("x/imagem")
+    expect(ids).not.toContain("google/gemini-2.5-flash-image")
+    expect(ids).not.toContain("google/lyria-3-pro-preview")
+    expect(ids).not.toContain("google/lyria-3-sem-saidas")
+    expect(ids).not.toContain("openai/gpt-4o-audio-preview")
     expect(ids).not.toContain("x/preco-variavel")
     expect(ids).not.toContain("id inválido")
     const free = parseModels(CATALOG).find((m) => m.id.endsWith(":free"))

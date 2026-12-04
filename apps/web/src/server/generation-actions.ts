@@ -129,6 +129,26 @@ export async function retryGenerationAction(input: unknown): Promise<ActionResul
   if (!choice.ok) return choice.result
 
   const supabase = await createClient()
+  if (!parsed.data.model) {
+    // Sem modelo novo, a tentativa repete o do job: confere se ele ainda serve
+    // (ex.: um modelo de música escolhido antes do filtro do catálogo).
+    const { data: job } = await supabase
+      .from("generation_jobs")
+      .select("input")
+      .eq("id", parsed.data.jobId)
+      .eq("organization_id", ctx.org.id)
+      .maybeSingle()
+    const input = job?.input
+    const previous = input && typeof input === "object" && !Array.isArray(input) ? input.model : undefined
+    if (typeof previous === "string" && previous) {
+      const kept = await chooseModel(previous, status)
+      if (!kept.ok) {
+        return failure(`O modelo ${previous.slice(0, 100)} não gera texto estruturado. Use “Tentar com outro modelo” e escolha outro.`, {
+          code: "validation_failed",
+        })
+      }
+    }
+  }
   const { data, error } = await supabase.rpc("retry_generation", {
     p_job: parsed.data.jobId,
     ...(choice.model ? { p_model: choice.model } : {}),
