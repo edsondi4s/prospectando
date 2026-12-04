@@ -32,11 +32,11 @@ const serverSchema = z.object({
   /**
    * Chave (32 bytes em base64) que cifra os links de compartilhamento para a
    * organização copiar de novo. Sem ela, o link completo só aparece na criação.
-   * Gere com: openssl rand -base64 32
+   * Gere com: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
    */
   SHARE_LINK_KEY: z
     .string()
-    .refine((v) => Buffer.from(v, "base64").length === 32, "SHARE_LINK_KEY precisa ter 32 bytes em base64 (openssl rand -base64 32).")
+    .refine((v) => Buffer.from(v, "base64").length === 32, "SHARE_LINK_KEY precisa ter 32 bytes em base64 (gere com o comando indicado em apps/web/.env.example).")
     .optional()
     .or(z.literal("").transform(() => undefined)),
 })
