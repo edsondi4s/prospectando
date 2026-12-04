@@ -48,8 +48,9 @@ test("seleciona e exclui vários protótipos e vários leads", async ({ page }) 
   await protoDialog.getByRole("checkbox").check()
   await protoDialog.getByRole("button", { name: "Excluir definitivamente" }).click()
   await expect(page.getByText("2 protótipos excluídos.")).toBeVisible()
-  await expect(page.getByRole("link", { name: "Gama Flores" }).first()).toBeVisible()
-  await expect(page.getByRole("link", { name: "Alfa Pães" })).toHaveCount(0)
+  // Confere na lista de protótipos (o nome do lead também aparece em "Gerações recentes").
+  await expect(page.getByRole("checkbox", { name: /Selecionar .*Gama Flores/ })).toBeVisible()
+  await expect(page.getByRole("checkbox", { name: /Selecionar .*(Alfa Pães|Beta Motos)/ })).toHaveCount(0)
 
   // Leads: "selecionar todos" + desmarcar um; exclusão definitiva leva o site junto.
   await page.goto(`/o/${slug}/leads`)
