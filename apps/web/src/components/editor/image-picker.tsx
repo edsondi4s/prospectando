@@ -1,21 +1,20 @@
 "use client"
 
-import { stockImageUrl, type AssetImage, type Photo, type StockImage } from "@leadstudio/site-schema"
+import type { AssetImage, Photo } from "@leadstudio/site-schema"
 import { Alert } from "@leadstudio/ui/alert"
-import { Button } from "@leadstudio/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@leadstudio/ui/dialog"
-import { Input } from "@leadstudio/ui/input"
 import { Spinner } from "@leadstudio/ui/spinner"
 import { cn } from "@leadstudio/ui/cn"
-import { ImageUp, Search } from "lucide-react"
-import { useState, useTransition } from "react"
-import { assetUrl, SITE_ASSETS_BUCKET } from "@/lib/site-assets"
+import { ImageUp } from "lucide-react"
+import { useState } from "react"
+import { assetUrl, SITE_ASSETS_BUCKET, stockSrc } from "@/lib/site-assets"
 import { createClient } from "@/lib/supabase/client"
-import { registerAssetAction, searchStockPhotosAction } from "@/server/editor-actions"
+import { pickStockPhotoAction, registerAssetAction, searchStockPhotosAction } from "@/server/editor-actions"
+import { StockSearch } from "./stock-search"
 
 /** Miniatura de uma foto (enviada ou do banco licenciado). */
 export function photoThumbUrl(photo: Photo): string {
-  return photo.kind === "asset" ? assetUrl(photo.path) : stockImageUrl(photo.url, 400)
+  return photo.kind === "asset" ? assetUrl(photo.path) : stockSrc(photo.url, 400)
 }
 
 const MAX_SIDE = 2000
@@ -85,11 +84,8 @@ export function ImagePicker({
   title: string
 }) {
   const [tab, setTab] = useState<Tab>(assets.length > 0 ? "uploads" : "upload")
-  const [query, setQuery] = useState("")
-  const [results, setResults] = useState<StockImage[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
-  const [searching, startSearch] = useTransition()
 
   const pick = (photo: Photo) => {
     onPick(photo)
@@ -118,19 +114,6 @@ export function ImagePicker({
     }
   }
 
-  function search(e: React.FormEvent) {
-    e.preventDefault()
-    setError(null)
-    startSearch(async () => {
-      const res = await searchStockPhotosAction({ orgId, query })
-      if (res.ok) setResults(res.data.photos)
-      else {
-        setResults(null)
-        setError(res.error)
-      }
-    })
-  }
-
   const tabs: { id: Tab; label: string }[] = [
     { id: "uploads", label: `Enviadas (${String(assets.length)})` },
     { id: "upload", label: "Enviar imagem" },
@@ -142,7 +125,7 @@ export function ImagePicker({
       <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>Use fotos do próprio negócio ou do banco licenciado (Pexels, com crédito ao autor).</DialogDescription>
+          <DialogDescription>Use fotos do próprio negócio ou de um banco licenciado (com crédito ao autor).</DialogDescription>
         </DialogHeader>
         <div role="tablist" aria-label="Origem da imagem" className="flex gap-1 rounded-full bg-surface-2 p-1 text-sm">
           {tabs.map((t) => (
@@ -152,7 +135,7 @@ export function ImagePicker({
             </button>
           ))}
         </div>
-        {error ? <Alert tone="danger">{error}</Alert> : null}
+        {error && tab !== "stock" ? <Alert tone="danger">{error}</Alert> : null}
 
         {tab === "uploads" ? (
           assets.length === 0 ? (
@@ -194,27 +177,18 @@ export function ImagePicker({
         ) : null}
 
         {tab === "stock" ? (
-          <div className="grid gap-3">
-            <form onSubmit={search} className="flex gap-2">
-              <Input aria-label="Buscar fotos" placeholder="Ex.: padaria artesanal, salão de beleza" value={query} onChange={(e) => setQuery(e.target.value)} />
-              <Button type="submit" disabled={searching || query.trim().length < 2}>
-                {searching ? <Spinner /> : <Search />} Buscar
-              </Button>
-            </form>
-            {results && results.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma foto encontrada. Tente outras palavras (em inglês costuma render mais resultados).</p> : null}
-            {results && results.length > 0 ? (
-              <div className="grid max-h-[46vh] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
-                {results.map((p) => (
-                  <button key={p.url} type="button" onClick={() => pick(p)} className="group relative aspect-[4/3] overflow-hidden rounded-md border border-border focus-visible:outline-2 focus-visible:outline-primary"
-                    style={{ background: p.avgColor ?? "var(--color-surface-2)" }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- CDN do banco de imagens */}
-                    <img src={stockImageUrl(p.url, 400)} alt="" loading="lazy" className="size-full object-cover transition-transform group-hover:scale-105" />
-                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/50 px-2 py-1 text-left text-[11px] text-white">Foto: {p.credit.name}</span>
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
+          <StockSearch
+            orgId={orgId}
+            kind="photo"
+            placeholder="Ex.: padaria artesanal, salão de beleza"
+            search={searchStockPhotosAction}
+            onPick={async (hit) => {
+              const res = await pickStockPhotoAction({ orgId, provider: hit.provider, id: hit.id })
+              if (!res.ok) return res.error
+              pick(res.data.photo)
+              return null
+            }}
+          />
         ) : null}
       </DialogContent>
     </Dialog>

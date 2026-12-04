@@ -23,6 +23,12 @@ const schema = z.object({
   OPENROUTER_MAX_TOKENS: z.coerce.number().int().min(1000).max(64000).default(16000),
   /** Fotos e vídeos de banco licenciado (pexels.com/api, gratuito). Vazio = imagens como placeholder. */
   PEXELS_API_KEY: optional(z.string().min(20).max(200)),
+  /** Fotos do Unsplash (unsplash.com/developers → Access Key). */
+  UNSPLASH_ACCESS_KEY: optional(z.string().min(20).max(200)),
+  /** Nome do app cadastrado no Unsplash (vai no crédito das fotos). */
+  UNSPLASH_APP_NAME: z.string().regex(/^[a-z0-9_-]{1,40}$/i).default("leadstudio"),
+  /** Fotos e vídeos do Pixabay (pixabay.com/api/docs); copiados para o Storage. */
+  PIXABAY_API_KEY: optional(z.string().min(20).max(200)),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
   /** Segundos sem heartbeat para considerar um job órfão. */
   STALE_AFTER_SECONDS: z.coerce.number().int().min(60).max(3600).default(120),

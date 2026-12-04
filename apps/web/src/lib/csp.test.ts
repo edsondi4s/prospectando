@@ -12,8 +12,10 @@ describe("buildAdminCsp", () => {
   })
   it("só o banco de imagens licenciado é liberado para mídia; conexões continuam fechadas", () => {
     const csp = buildAdminCsp({ nonce: "n", dev: false })
-    expect(csp).toContain("img-src 'self' data: blob: https://images.pexels.com;")
-    expect(csp).toContain("media-src 'self' https://videos.pexels.com;")
+    expect(csp).toContain("img-src 'self' data: blob: https://images.pexels.com https://images.unsplash.com https://pixabay.com https://cdn.pixabay.com;")
+    expect(csp).toContain("media-src 'self' https://videos.pexels.com https://cdn.pixabay.com;")
+    // Cópias do Pixabay (vídeo) vêm do Storage do Supabase.
+    expect(buildAdminCsp({ nonce: "n", supabaseUrl: "https://x.supabase.co", dev: false })).toContain("media-src 'self' https://videos.pexels.com https://cdn.pixabay.com https://x.supabase.co;")
     expect(csp).toContain("connect-src 'self';")
     expect(csp).not.toContain("openstreetmap")
   })

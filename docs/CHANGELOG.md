@@ -437,3 +437,21 @@ Migration `20261213000100_bulk_delete` (`delete_leads` e `delete_prototypes`), a
 - Famílias conhecidas de mídia (Lyria, Imagen, Veo, Whisper, TTS, áudio, imagem, embeddings, moderação) ficam de fora mesmo quando o catálogo não informa as saídas.
 - "Tentar novamente" sem trocar de modelo confere o modelo do job; se ele não serve mais, pede para usar "Tentar com outro modelo".
 - O formulário esquece o modelo lembrado que saiu do catálogo e volta ao padrão.
+
+## Modelos adequados para sites e novos bancos de mídia (2026-12-04)
+
+**Modelos**
+- A lista do OpenRouter mostra só modelos adequados para criar sites: famílias que seguem o esquema JSON em respostas longas e escrevem bem em português (Claude, Gemini, GPT-4o/4.1/5, DeepSeek, Qwen grandes, Llama 3.3 70B/4, Mistral Large/Medium, Grok, Kimi K2, GLM 4.5+), com contexto de 64 mil tokens ou mais.
+- Ficam de fora modelos pequenos, de código, de busca, de visão, de raciocínio lento e versões de teste. Outro id continua aceito em "Outro (digitar o id)".
+- Recomendados: Claude Sonnet, Gemini Flash, Gemini Pro, GPT mini, DeepSeek e o gratuito com maior contexto entre os adequados. Os demais ficam em "Também adequados", do mais barato ao mais caro.
+
+**Bancos de fotos e vídeos**
+- Além do Pexels: **Unsplash** (só fotos) e **Pixabay** (fotos e vídeos). Um ou mais podem ser configurados; ordem de uso Pexels, Unsplash, Pixabay; chave inválida ou limite atingido passa para o próximo.
+- Unsplash: foto exibida da CDN deles com o `ixid`, aviso de download ao usar, crédito com UTM e sem fotos pagas (Unsplash+). Na geração, até 4 buscas por descrição (limite de 50/hora do modo demonstração).
+- Pixabay: a mídia escolhida é baixada e copiada para o bucket `stock-media` da organização (a API não permite usar os links dela de forma permanente); buscas em cache por 24 horas.
+- Editor: busca de fotos e de vídeo com escolha do banco; o servidor refaz a escolha pelo id.
+- Crédito no site com o nome do banco certo. `pnpm worker:diagnose` confere cada chave.
+
+Migration `20261214000100_stock_media` (bucket `stock-media` e política de escrita), aplicada no projeto de desenvolvimento.
+- pgTAP `11_stock_media`: 10 testes; total local de 257.
+- Testes unitários dos três bancos com `fetch` falso (só em teste).

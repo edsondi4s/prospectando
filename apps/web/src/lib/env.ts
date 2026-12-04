@@ -21,8 +21,14 @@ const serverSchema = z.object({
   /** Instâncias do OpenStreetMap usadas na prospecção (padrão: públicas). Somente https. */
   OVERPASS_URL: z.url({ protocol: /^https$/ }).optional().or(z.literal("").transform(() => undefined)),
   NOMINATIM_URL: z.url({ protocol: /^https$/ }).optional().or(z.literal("").transform(() => undefined)),
-  /** Fotos e vídeos de banco licenciado no site por modelo pronto (opcional; só no servidor). */
+  /**
+   * Bancos de fotos e vídeos licenciados (opcionais; só no servidor). Usados
+   * no site por modelo pronto e na busca do editor, nesta ordem de preferência.
+   */
   PEXELS_API_KEY: z.string().min(20).max(200).optional().or(z.literal("").transform(() => undefined)),
+  UNSPLASH_ACCESS_KEY: z.string().min(20).max(200).optional().or(z.literal("").transform(() => undefined)),
+  UNSPLASH_APP_NAME: z.string().regex(/^[a-z0-9_-]{1,40}$/i).default("leadstudio"),
+  PIXABAY_API_KEY: z.string().min(20).max(200).optional().or(z.literal("").transform(() => undefined)),
 })
 
 export type PublicEnv = z.infer<typeof publicSchema>

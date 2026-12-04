@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { stockImageSchema, stockImageUrl, stockVideoSchema, type MediaLibrary, type StockImage } from "./media"
+import { pixabayMirrorPath, stockImageSchema, stockImageUrl, stockMirrorUrl, stockVideoSchema, stockVideoUrl, type MediaLibrary, type StockImage } from "./media"
 import type { SiteNode } from "./node"
 import { composeSection, type ComposeContext } from "./sections"
 import { LAYOUT_DEFAULTS, type Layout } from "./tokens"
@@ -53,6 +53,47 @@ describe("mídia de banco licenciado", () => {
     expect(stockImageSchema.safeParse({ ...photo(10), credit: { name: "x", url: "javascript:alert(1)" } }).success).toBe(false)
     expect(stockVideoSchema.safeParse({ ...media.heroVideo, url: "https://player.vimeo.com/x.mp4" }).success).toBe(false)
     expect(stockImageUrl(photo(5).url, 800)).toBe("https://images.pexels.com/photos/5/pexels-photo-5.jpeg?auto=compress&cs=tinysrgb&w=800")
+  })
+
+  it("Unsplash: CDN do Unsplash com ixid, crédito com UTM; redimensiona com w/q", () => {
+    const unsplash: StockImage = {
+      kind: "stock",
+      provider: "unsplash",
+      url: "https://images.unsplash.com/photo-1509440159596-0249088772ff?ixid=M3wxMjA3fDB8MXxzZWFyY2h8MXx8YnJlYWR8ZW58MHx8fHwxNzAwMDAwMDAwfDA",
+      width: 5000,
+      height: 3333,
+      credit: { name: "Ana", url: "https://unsplash.com/@ana?utm_source=leadstudio&utm_medium=referral" },
+    }
+    expect(stockImageSchema.safeParse(unsplash).success).toBe(true)
+    // Crédito sem UTM, crédito de outro banco ou host errado: recusado.
+    expect(stockImageSchema.safeParse({ ...unsplash, credit: { name: "Ana", url: "https://unsplash.com/@ana" } }).success).toBe(false)
+    expect(stockImageSchema.safeParse({ ...unsplash, credit: { name: "Ana", url: "https://www.pexels.com/@ana" } }).success).toBe(false)
+    expect(stockImageSchema.safeParse({ ...unsplash, url: "https://plus.unsplash.com/premium_photo-1?ixid=x" }).success).toBe(false)
+    expect(stockImageSchema.safeParse({ ...photo(1), provider: "unsplash" }).success).toBe(false)
+    expect(stockImageUrl(unsplash.url, 800)).toBe(`${unsplash.url}&w=800&q=75&fit=max&auto=format`)
+  })
+
+  it("Pixabay: só a cópia no Storage da organização (nunca o link do Pixabay)", () => {
+    const org = "0b9c2c51-4a0e-4b7a-9d55-2f1b6c1e7a10"
+    const poster: StockImage = {
+      kind: "stock",
+      provider: "pixabay",
+      url: stockMirrorUrl(pixabayMirrorPath(org, "poster", 42, "jpg")),
+      width: 1280,
+      height: 720,
+      credit: { name: "Bia", url: "https://pixabay.com/users/bia-123/" },
+    }
+    expect(stockImageSchema.safeParse(poster).success).toBe(true)
+    expect(stockImageSchema.safeParse({ ...poster, url: "https://pixabay.com/get/abc.jpg" }).success).toBe(false)
+    expect(stockImageSchema.safeParse({ ...poster, url: "https://cdn.pixabay.com/photo/2020/01/01/x.jpg" }).success).toBe(false)
+    expect(stockImageSchema.safeParse({ ...poster, url: `/storage/v1/object/public/site-assets/org/${org}/pixabay/photo-1.jpg` }).success).toBe(false)
+    const video = { provider: "pixabay" as const, url: stockMirrorUrl(pixabayMirrorPath(org, "video", 42, "mp4")), width: 1280, height: 720, poster, credit: poster.credit }
+    expect(stockVideoSchema.safeParse(video).success).toBe(true)
+    expect(stockVideoSchema.safeParse({ ...video, url: "https://cdn.pixabay.com/video/2020/01/01/x.mp4" }).success).toBe(false)
+    // Pôster de outro banco não combina com o vídeo.
+    expect(stockVideoSchema.safeParse({ ...video, poster: photo(1) }).success).toBe(false)
+    expect(stockImageUrl(poster.url, 800, "https://abc.supabase.co/")).toBe(`https://abc.supabase.co${poster.url}`)
+    expect(stockVideoUrl(video.url, "https://abc.supabase.co")).toBe(`https://abc.supabase.co${video.url}`)
   })
 
   it("hero imersivo: foto e vídeo de fundo, texto nos tons base (o renderer clareia)", () => {

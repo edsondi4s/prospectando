@@ -49,7 +49,11 @@ Implementação: `packages/security/permissions.ts` (fonte única) usada pelo se
 - **Importação**: o cliente não é fonte confiável — Zod no servidor, score e URLs recalculados, constraints no banco, limite de 60 itens, auditoria `leads.imported`.
 - **XSS**: notas e dados externos renderizados como texto pelo React; links externos com `rel="noopener noreferrer nofollow"`.
 - **CSP**: na rota de prospecção libera apenas `img-src https://tile.openstreetmap.org` (nenhum script ou conexão de terceiros).
-- **Mídia dos sites gerados**: fotos e vídeos só do banco licenciado Pexels, pela API oficial com `PEXELS_API_KEY` no servidor e no worker (nunca no navegador). O schema do documento aceita apenas URLs de `images.pexels.com` e `videos.pexels.com`, e links de crédito de `www.pexels.com`. A CSP libera só esses hosts em `img-src` e `media-src`; `connect-src` continua fechado.
+- **Mídia dos sites gerados**: fotos e vídeos só de bancos licenciados (Pexels, Unsplash, Pixabay), pelas APIs oficiais, com as chaves (`PEXELS_API_KEY`, `UNSPLASH_ACCESS_KEY`, `PIXABAY_API_KEY`) só no servidor e no worker (nunca no navegador).
+  - O schema do documento aceita só: `images.pexels.com`/`videos.pexels.com`; `images.unsplash.com/photo-…` (com `ixid`); e, para o Pixabay, o caminho relativo da cópia no bucket `stock-media` da organização (`org/{org}/pixabay/…`). Links de crédito só de `www.pexels.com`, `unsplash.com` (com UTM) e `pixabay.com`. Imagem e crédito precisam ser do mesmo banco.
+  - Escolha no editor: o navegador só envia `{banco, id}`; o servidor refaz a busca pelo id e monta a mídia (nunca usa URL vinda do navegador).
+  - Pixabay: a API não permite usar os links dela de forma permanente; a mídia escolhida é baixada pelo servidor (tipo e tamanho conferidos: imagem até 10 MB, MP4 até 40 MB) e gravada no bucket público `stock-media`. Escrita só por quem cria sites na organização (política de Storage) ou pelo worker. A chave do Pixabay vai na URL (exigência da API), então essas URLs nunca são registradas em log.
+  - A CSP do painel libera em `img-src` os hosts das prévias (`images.pexels.com`, `images.unsplash.com`, `pixabay.com`, `cdn.pixabay.com`) e em `media-src` `videos.pexels.com`, `cdn.pixabay.com` e o Supabase; `connect-src` continua fechado.
 - **LGPD**: campo "Não contatar" no lead; exclusão lógica com restauração; procedência registrada em `lead_sources` (dados do Google antigos com expiração de 30 dias; dados do OSM, licença ODbL, sem expiração).
 
 ## 2.2 Links de compartilhamento de protótipos

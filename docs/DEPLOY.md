@@ -23,13 +23,13 @@
 - Root directory: `apps/web`; build: `pnpm turbo run build --filter=@leadstudio/web`.
 - Variáveis: ver `apps/web/.env.example`. Em produção **REDIS_URL é obrigatório** (o rate limiting recusa operar sem Redis).
 - **Prospecção (OpenStreetMap)**: não exige chave. Por padrão usa as instâncias públicas do Overpass e do Nominatim (uso justo). Para volume alto, aponte `OVERPASS_URL` e `NOMINATIM_URL` (https) para instâncias próprias ou contratadas. Ver ADR-011.
-- **Fotos e vídeos dos sites (Pexels)**: opcional e gratuito. `PEXELS_API_KEY` no app web (modelo pronto) e no worker (geração por IA). Sem a chave, as imagens ficam como placeholder.
+- **Fotos e vídeos dos sites**: opcionais e gratuitos; um ou mais bancos. `PIXABAY_API_KEY` (fotos e vídeos), `UNSPLASH_ACCESS_KEY` + `UNSPLASH_APP_NAME` (só fotos) e `PEXELS_API_KEY` (fotos e vídeos), no app web (modelo pronto e editor) e no worker (geração por IA). Ordem de uso: Pexels, Unsplash, Pixabay. Sem nenhuma chave, as imagens ficam como placeholder. O Pixabay exige a migration `20261214000100_stock_media` (bucket `stock-media`).
 - **Mapa**: não exige configuração. Usa tiles públicos do OpenStreetMap, sujeitos à política de uso justo (operations.osmfoundation.org/policies/tiles). Com volume alto, troque `TILE_URL` em `apps/web/src/components/prospecting/prospect-map.tsx` por um provedor de tiles e ajuste a CSP em `src/lib/csp.ts`. Exiba sempre a atribuição do OpenStreetMap (ODbL).
 - Domínio do painel separado do domínio dos sites publicados (ADR-007/008).
 
 ## 2.1 Worker de IA (Railway ou similar, processo Node contínuo)
 - Build: `pnpm install --frozen-lockfile && pnpm --filter @leadstudio/worker build`; start: `pnpm --filter @leadstudio/worker start` (Node 22).
-- Variáveis (ver `apps/worker/.env.example`): `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (chave secreta — **nunca** no app web), `REDIS_URL` (o mesmo do app web), `ANTHROPIC_API_KEY` ou `OPENROUTER_API_KEY`, opcionais `AI_PROVIDER`, `ANTHROPIC_MODEL`, `OPENROUTER_MODEL`, `OPENROUTER_MAX_TOKENS`, `PEXELS_API_KEY` (fotos e vídeos reais), `WORKER_CONCURRENCY`.
+- Variáveis (ver `apps/worker/.env.example`): `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (chave secreta — **nunca** no app web), `REDIS_URL` (o mesmo do app web), `ANTHROPIC_API_KEY` ou `OPENROUTER_API_KEY`, opcionais `AI_PROVIDER`, `ANTHROPIC_MODEL`, `OPENROUTER_MODEL`, `OPENROUTER_MAX_TOKENS`, `PIXABAY_API_KEY`, `UNSPLASH_ACCESS_KEY`, `UNSPLASH_APP_NAME`, `PEXELS_API_KEY` (fotos e vídeos reais), `WORKER_CONCURRENCY`.
 - `SIGTERM` aguarda os jobs ativos; jobs interrompidos são retomados pelo reconciliador a partir do último checkpoint.
 - Orçamento mensal de IA por organização: `organizations.ai_monthly_budget_micros` (padrão US$ 20; alterar via SQL/service role).
 

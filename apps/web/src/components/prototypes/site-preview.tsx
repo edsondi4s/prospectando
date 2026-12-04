@@ -1,7 +1,8 @@
 import {
   FONT_CATALOG,
+  isFixedSizeStock,
   LAYOUT_DEFAULTS,
-  stockImageUrl,
+  STOCK_PROVIDER_LABEL,
   walk,
   type Backdrop,
   type FontId,
@@ -21,7 +22,7 @@ import {
   Menu, Plus, Utensils, Wrench, type LucideIcon,
 } from "lucide-react"
 import type * as React from "react"
-import { assetUrl } from "@/lib/site-assets"
+import { assetUrl, stockSrc, stockVideoSrc } from "@/lib/site-assets"
 import "./site-fonts"
 import { BackdropVideo, SiteMotion } from "./site-motion"
 
@@ -212,13 +213,15 @@ const ASPECT: Record<string, string> = { "1:1": "aspect-square", "4:3": "aspect-
 const WIDTHS = [480, 800, 1200, 1600, 2000]
 
 function srcSet(photo: StockImage): string {
-  return WIDTHS.filter((w) => w <= photo.width).map((w) => `${stockImageUrl(photo.url, w)} ${String(w)}w`).join(", ")
+  return WIDTHS.filter((w) => w <= photo.width).map((w) => `${stockSrc(photo.url, w)} ${String(w)}w`).join(", ")
 }
 
 /** Atributos de <img> da foto: banco licenciado com tamanhos responsivos; enviada pelo usuário em tamanho único (já otimizada no envio). */
 function photoImgProps(photo: Photo, width: number): { src: string; srcSet?: string } {
   if (photo.kind === "asset") return { src: assetUrl(photo.path) }
-  return { src: stockImageUrl(photo.url, width), srcSet: srcSet(photo) }
+  // Cópia do Pixabay: tamanho único (até 1280 px), servida pelo Supabase.
+  if (isFixedSizeStock(photo.url)) return { src: stockSrc(photo.url, width) }
+  return { src: stockSrc(photo.url, width), srcSet: srcSet(photo) }
 }
 
 /** Foto real (banco licenciado ou enviada): cor média enquanto carrega, crédito discreto do banco. */
@@ -249,7 +252,7 @@ function StockPhoto({ photo, alt, ratio, priority, className, style, credit = tr
       />
       {credit && photo.kind === "stock" ? (
         <figcaption className="pointer-events-none absolute right-2 bottom-2 rounded bg-black/45 px-1.5 py-0.5 text-[10px] text-white opacity-0 transition-opacity group-hover:opacity-100">
-          Foto: {photo.credit.name} / Pexels
+          Foto: {photo.credit.name} / {STOCK_PROVIDER_LABEL[photo.provider]}
         </figcaption>
       ) : null}
     </figure>
@@ -281,7 +284,7 @@ function BackdropLayer({ backdrop, hero, video }: { backdrop: Backdrop; hero: bo
           className={cn("absolute inset-0 size-full object-cover", hero && "site-hero-media")}
         />
       ) : null}
-      {video && backdrop.video ? <BackdropVideo src={backdrop.video.url} poster={stockImageUrl(backdrop.video.poster.url, 1600)} /> : null}
+      {video && backdrop.video ? <BackdropVideo src={stockVideoSrc(backdrop.video.url)} poster={stockSrc(backdrop.video.poster.url, 1600)} /> : null}
       {OVERLAY[backdrop.overlay] ? <div className="absolute inset-0" style={{ background: OVERLAY[backdrop.overlay] }} /> : null}
     </div>
   )
@@ -387,9 +390,9 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
               {node.children?.map((c) => <Node key={c.id} node={c} ctx={inner} />)}
             </div>
             {showVideo && backdrop.video ? (
-              <span className="absolute right-3 bottom-2 text-[10px] text-white/70">Vídeo: {backdrop.video.credit.name} / Pexels</span>
+              <span className="absolute right-3 bottom-2 text-[10px] text-white/70">Vídeo: {backdrop.video.credit.name} / {STOCK_PROVIDER_LABEL[backdrop.video.provider]}</span>
             ) : backdrop.image?.kind === "stock" ? (
-              <span className="absolute right-3 bottom-2 text-[10px] text-white/70">Foto: {backdrop.image.credit.name} / Pexels</span>
+              <span className="absolute right-3 bottom-2 text-[10px] text-white/70">Foto: {backdrop.image.credit.name} / {STOCK_PROVIDER_LABEL[backdrop.image.provider]}</span>
             ) : null}
           </section>
         )

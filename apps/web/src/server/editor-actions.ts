@@ -1,12 +1,13 @@
 "use server"
 
-import { MediaError, PexelsClient } from "@leadstudio/ai/media"
+import { MediaError, type PhotoHit, type StockSource, type VideoHit } from "@leadstudio/ai/media"
 import { dbErrorMessage, toDbErrorCode } from "@leadstudio/db"
 import {
   ASSET_PATH,
   auditSiteDocument,
   customScriptInputSchema,
   INTEGRATION_PROVIDERS,
+  STOCK_PROVIDERS,
   parseSiteDocument,
   siteSettingsSchema,
   validIntegrationId,
@@ -17,9 +18,10 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
 import { authorizeOrgAction } from "@/lib/auth"
-import { serverEnv } from "@/lib/env"
 import { logger } from "@/lib/logger"
 import { checkRateLimit } from "@/lib/rate-limit"
+import { sourceFor, webStockSources } from "@/lib/stock-media"
+import type { StockChoice, StockHit } from "@/lib/stock-types"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
 
@@ -124,43 +126,105 @@ export async function createVersionAction(input: unknown): Promise<ActionResult<
 const searchSchema = z.object({
   orgId: uuidSchema,
   query: z.string().trim().min(2, "Digite ao menos 2 letras.").max(80),
+  /** Banco escolhido na tela (vazio = o primeiro configurado). */
+  provider: z.enum(STOCK_PROVIDERS).optional(),
 })
 
-/** Busca no banco de fotos licenciado (chave só no servidor). */
-export async function searchStockPhotosAction(input: unknown): Promise<ActionResult<{ photos: StockImage[] }>> {
+const pickSchema = z.object({
+  orgId: uuidSchema,
+  provider: z.enum(STOCK_PROVIDERS),
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
+})
+
+/** Só o que a tela de escolha precisa (a mídia final é montada no servidor ao escolher). */
+const toHit = (h: PhotoHit | VideoHit): StockHit => ({
+  provider: h.provider,
+  id: h.id,
+  preview: h.preview,
+  width: h.width,
+  height: h.height,
+  creditName: h.creditName,
+  ...("previewVideo" in h && h.previewVideo ? { previewVideo: h.previewVideo } : {}),
+})
+
+const choices = (sources: StockSource[], videos: boolean): StockChoice[] =>
+  sources.filter((s) => !videos || s.hasVideos).map((s) => ({ provider: s.provider, label: s.label }))
+
+function mediaFailure(err: unknown, what: "fotos" | "vídeos", label: string) {
+  logger.warn({ err, provider: label }, `banco de ${what}: falha`)
+  if (err instanceof MediaError && err.code === "rate_limited") return failure(`Limite do ${label} atingido. Tente em alguns minutos ou escolha outro banco.`)
+  if (err instanceof MediaError && err.code === "auth") return failure(`O ${label} recusou a chave configurada no servidor. Escolha outro banco.`)
+  if (err instanceof MediaError && err.code === "not_found") return failure("Mídia não encontrada. Busque de novo.")
+  return failure(`${label} indisponível no momento. Tente novamente ou escolha outro banco.`)
+}
+
+/** Busca no banco de fotos licenciado (chaves só no servidor). */
+export async function searchStockPhotosAction(input: unknown): Promise<ActionResult<{ provider: string; providers: StockChoice[]; hits: StockHit[] }>> {
   const parsed = parseInput(searchSchema, input)
   if (!parsed.ok) return parsed.result
   const g = await guard(parsed.data.orgId, "prototypes.edit")
   if (!g.ok) return g.result
-  const key = serverEnv().PEXELS_API_KEY
-  if (!key) {
-    return failure("Banco de fotos não configurado (PEXELS_API_KEY). Envie suas próprias imagens.", { code: "not_configured" })
+  const sources = webStockSources(g.supabase)
+  const source = sourceFor(sources, parsed.data.provider)
+  if (!source) {
+    return failure("Nenhum banco de fotos configurado no servidor (PEXELS_API_KEY, UNSPLASH_ACCESS_KEY ou PIXABAY_API_KEY). Envie suas próprias imagens.", { code: "not_configured" })
   }
   try {
-    const photos = await new PexelsClient({ apiKey: key, timeoutMs: 8_000 }).searchPhotos(parsed.data.query, { perPage: 15, locale: "pt-BR" })
-    return success({ photos })
+    const photos = await source.searchPhotos(parsed.data.query, { perPage: 15, locale: "pt-BR" })
+    return success({ provider: source.provider, providers: choices(sources, false), hits: photos.map(toHit) })
   } catch (err) {
-    logger.warn({ err }, "busca de fotos falhou")
-    if (err instanceof MediaError && err.code === "rate_limited") return failure("Limite do banco de fotos atingido. Tente em alguns minutos.")
-    return failure("Banco de fotos indisponível no momento. Tente novamente ou envie uma imagem.")
+    return mediaFailure(err, "fotos", source.label)
   }
 }
 
-/** Busca vídeos de fundo no banco licenciado (chave só no servidor). */
-export async function searchStockVideosAction(input: unknown): Promise<ActionResult<{ videos: StockVideo[] }>> {
+/**
+ * Foto escolhida: refeita no servidor pelo id (nunca se confia em URL vinda
+ * do navegador). Unsplash recebe o aviso de download; Pixabay é copiado para
+ * o Storage da organização.
+ */
+export async function pickStockPhotoAction(input: unknown): Promise<ActionResult<{ photo: StockImage }>> {
+  const parsed = parseInput(pickSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "prototypes.edit")
+  if (!g.ok) return g.result
+  const source = webStockSources(g.supabase, 30_000).find((s) => s.provider === parsed.data.provider)
+  if (!source) return failure("Este banco de fotos não está configurado no servidor.", { code: "not_configured" })
+  try {
+    return success({ photo: await source.pickPhoto(parsed.data.id, { orgId: parsed.data.orgId }) })
+  } catch (err) {
+    return mediaFailure(err, "fotos", source.label)
+  }
+}
+
+/** Busca vídeos de fundo no banco licenciado (chaves só no servidor). */
+export async function searchStockVideosAction(input: unknown): Promise<ActionResult<{ provider: string; providers: StockChoice[]; hits: StockHit[] }>> {
   const parsed = parseInput(searchSchema, input)
   if (!parsed.ok) return parsed.result
   const g = await guard(parsed.data.orgId, "prototypes.edit")
   if (!g.ok) return g.result
-  const key = serverEnv().PEXELS_API_KEY
-  if (!key) return failure("Banco de vídeos não configurado (PEXELS_API_KEY).", { code: "not_configured" })
+  const sources = webStockSources(g.supabase)
+  const source = sourceFor(sources, parsed.data.provider, true)
+  if (!source?.hasVideos) return failure("Nenhum banco de vídeos configurado no servidor (PEXELS_API_KEY ou PIXABAY_API_KEY).", { code: "not_configured" })
   try {
-    const videos = await new PexelsClient({ apiKey: key, timeoutMs: 8_000 }).searchVideos(parsed.data.query, { perPage: 12 })
-    return success({ videos })
+    const videos = await source.searchVideos(parsed.data.query, { perPage: 12, locale: "pt-BR" })
+    return success({ provider: source.provider, providers: choices(sources, true), hits: videos.map(toHit) })
   } catch (err) {
-    logger.warn({ err }, "busca de vídeos falhou")
-    if (err instanceof MediaError && err.code === "rate_limited") return failure("Limite do banco de vídeos atingido. Tente em alguns minutos.")
-    return failure("Banco de vídeos indisponível no momento. Tente novamente.")
+    return mediaFailure(err, "vídeos", source.label)
+  }
+}
+
+/** Vídeo escolhido (no Pixabay, a cópia pode levar alguns segundos). */
+export async function pickStockVideoAction(input: unknown): Promise<ActionResult<{ video: StockVideo }>> {
+  const parsed = parseInput(pickSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "prototypes.edit")
+  if (!g.ok) return g.result
+  const source = webStockSources(g.supabase, 120_000).find((s) => s.provider === parsed.data.provider && s.hasVideos)
+  if (!source) return failure("Este banco de vídeos não está configurado no servidor.", { code: "not_configured" })
+  try {
+    return success({ video: await source.pickVideo(parsed.data.id, { orgId: parsed.data.orgId }) })
+  } catch (err) {
+    return mediaFailure(err, "vídeos", source.label)
   }
 }
 

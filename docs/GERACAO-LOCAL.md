@@ -24,7 +24,9 @@ Cada chave vai **só** nos arquivos `.env.local`. Esses arquivos ficam fora do G
 | `GEMINI_API_KEY` (grátis, recomendado) | aistudio.google.com → entrar com a conta Google → **Get API key** → Create API key. Não precisa de cartão. |
 | `OPENROUTER_API_KEY` (grátis) | openrouter.ai → entrar → Keys → Create Key. Não precisa de cartão para os modelos gratuitos. |
 | `ANTHROPIC_API_KEY` (pago) | console.anthropic.com → API Keys |
-| `PEXELS_API_KEY` (grátis, opcional) | pexels.com → criar conta → pexels.com/api → Your API Key. Liga fotos e vídeos reais nos sites; sem ela, as imagens ficam como placeholder. |
+| `PIXABAY_API_KEY` (grátis, opcional) | pixabay.com → criar conta → pixabay.com/api/docs → a chave aparece na seção "Parameters" (logado). Fotos e vídeos; a mídia escolhida é copiada para o Storage. |
+| `UNSPLASH_ACCESS_KEY` (grátis, opcional) | unsplash.com/developers → Your apps → New Application → Access Key. Só fotos; no modo demonstração, 50 buscas por hora. Preencha `UNSPLASH_APP_NAME` com o nome do app. |
+| `PEXELS_API_KEY` (grátis, opcional) | pexels.com → criar conta → pexels.com/api → Your API Key. Fotos e vídeos. |
 
 Basta **uma** das chaves de IA. `apps/worker/.env.local` (copie de `apps/worker/.env.example`) para testar de graça:
 
@@ -34,10 +36,11 @@ SUPABASE_SECRET_KEY=sb_secret_...
 REDIS_URL=redis://127.0.0.1:6379
 GEMINI_API_KEY=AIza...
 GEMINI_MODEL=gemini-flash-latest
-PEXELS_API_KEY=...
+PIXABAY_API_KEY=...
+UNSPLASH_ACCESS_KEY=...
 ```
 
-Para o **modelo pronto** (sem IA) também ter fotos, coloque a mesma `PEXELS_API_KEY` em `apps/web/.env.local`.
+Configure um ou mais bancos (ordem de uso: Pexels, Unsplash, Pixabay; se um falhar, o próximo assume). Sem nenhum, as imagens ficam como placeholder. Para o **modelo pronto** (sem IA) e a busca de fotos/vídeos do **editor**, coloque as mesmas chaves em `apps/web/.env.local`. `pnpm worker:diagnose` confere cada chave.
 
 Com várias chaves, o provedor padrão é o primeiro desta ordem: Anthropic, Gemini, OpenRouter (para forçar outro, use `AI_PROVIDER=gemini` ou `openrouter`). Com Gemini **e** OpenRouter preenchidos, os dois aparecem na escolha de modelo.
 

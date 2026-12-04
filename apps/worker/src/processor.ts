@@ -23,8 +23,8 @@ export interface ProcessOptions {
   /** Provedor para o modelo escolhido no pedido (Gemini ou OpenRouter); sem ele, usa `provider`. */
   providerFor?: ((model: string) => LLMProvider | undefined) | undefined
   logger: Logger
-  /** Busca de fotos/vídeo de banco licenciado (opcional). */
-  media?: PipelineDeps["media"]
+  /** Busca de fotos/vídeo de banco licenciado para a organização do job (opcional). */
+  media?: ((orgId: string) => PipelineDeps["media"]) | undefined
   staleAfterSeconds: number
   heartbeatMs?: number | undefined
 }
@@ -111,7 +111,7 @@ export async function processGeneration(opts: ProcessOptions): Promise<ProcessOu
         newId: defaultIdFactory(),
         signal: abort.signal,
         onStep: (step, phase) => log.debug({ step, phase }, "etapa"),
-        media: opts.media,
+        media: opts.media?.(ctx.job.organization_id),
       },
     )
     log.info({ prototypeId: result.prototypeId, score: result.audit.score, ms: Date.now() - started }, "geração concluída")

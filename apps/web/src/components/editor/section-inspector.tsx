@@ -9,7 +9,7 @@ import {
   sectionSource,
   setSectionMediaExtra,
   setSectionPhoto,
-  stockImageUrl,
+  STOCK_PROVIDER_LABEL,
   updateLegacySectionStyle,
   updateNodeProps,
   updateSection,
@@ -31,6 +31,7 @@ import { NativeSelect } from "@leadstudio/ui/select"
 import { Switch } from "@leadstudio/ui/switch"
 import { Check, ImageIcon, Monitor, Smartphone, Video, X } from "lucide-react"
 import { useMemo, useState } from "react"
+import { stockSrc } from "@/lib/site-assets"
 import { ContentForm } from "./content-form"
 import { ImagePicker, photoThumbUrl } from "./image-picker"
 import { VideoPicker } from "./video-picker"
@@ -157,7 +158,7 @@ function PhotoSlot({ photo, label, onChange, onRemove }: { photo: Photo | undefi
       </div>
       <div className="grid min-w-0 flex-1 gap-1">
         <span className="truncate text-sm font-medium">{label}</span>
-        <span className="text-xs text-muted-foreground">{photo ? (photo.kind === "asset" ? "Imagem enviada" : `Banco de fotos · ${photo.credit.name}`) : "Espaço reservado"}</span>
+        <span className="text-xs text-muted-foreground">{photo ? (photo.kind === "asset" ? "Imagem enviada" : `${STOCK_PROVIDER_LABEL[photo.provider]} · ${photo.credit.name}`) : "Espaço reservado"}</span>
         <span className="flex gap-1">
           <Button size="sm" variant="secondary" onClick={onChange}>{photo ? "Trocar" : "Escolher foto"}</Button>
           {photo && onRemove ? <Button size="sm" variant="ghost" onClick={onRemove}>Remover</Button> : null}
@@ -199,7 +200,7 @@ function ImagesGroup({ editor, pageId, section, src, orgId, prototypeId, assets,
           <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-surface-2">
             {heroVideo ? (
               // eslint-disable-next-line @next/next/no-img-element -- capa do vídeo servida pela CDN do banco
-              <img src={stockImageUrl(heroVideo.poster.url, 200)} alt="" className="size-full object-cover" />
+              <img src={stockSrc(heroVideo.poster.url, 200)} alt="" className="size-full object-cover" />
             ) : (
               <Video aria-hidden className="size-5 text-muted-foreground" />
             )}
@@ -207,7 +208,7 @@ function ImagesGroup({ editor, pageId, section, src, orgId, prototypeId, assets,
           <div className="grid min-w-0 flex-1 gap-1">
             <span className="truncate text-sm font-medium">Vídeo de fundo</span>
             <span className="text-xs text-muted-foreground">
-              {heroVideo ? `Banco de vídeos · ${heroVideo.credit.name}${showsVideo ? "" : " · não exibido neste modelo"}` : "Sem vídeo: aparece a foto (ou as cores da marca)"}
+              {heroVideo ? `${STOCK_PROVIDER_LABEL[heroVideo.provider]} · ${heroVideo.credit.name}${showsVideo ? "" : " · não exibido neste modelo"}` : "Sem vídeo: aparece a foto (ou as cores da marca)"}
             </span>
             <span className="flex gap-1">
               {showsVideo ? <Button size="sm" variant="secondary" onClick={() => setPickingVideo(true)}>{heroVideo ? "Trocar" : "Escolher vídeo"}</Button> : null}

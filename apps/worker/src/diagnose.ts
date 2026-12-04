@@ -15,13 +15,13 @@ import { writeFileSync } from "node:fs"
 import { randomUUID } from "node:crypto"
 import Anthropic from "@anthropic-ai/sdk"
 import { LLMError, runGeneration, type AiCallRecord } from "@leadstudio/ai"
-import { MediaError, PexelsClient } from "@leadstudio/ai/media"
+import { MediaError, createStockSources, resolveMedia } from "@leadstudio/ai/media"
 import { GeminiProvider } from "@leadstudio/ai/gemini"
 import { OPENROUTER_BASE_URL } from "@leadstudio/ai/openrouter"
 import { Redis } from "ioredis"
 import { createAiProvider, selectedProvider } from "./ai-provider"
 import { readWorkerEnv, type WorkerEnv } from "./env"
-import { createMediaResolver } from "./media"
+import { stockSources } from "./media"
 import { createWorkerRpc } from "./rpc"
 
 /** CLI: saída direta no terminal (o logger estruturado é para o processo do worker). */
@@ -193,22 +193,25 @@ async function checkAi(env: WorkerEnv): Promise<boolean> {
   return false
 }
 
-async function checkPexels(env: WorkerEnv) {
-  if (!env.PEXELS_API_KEY) {
+async function checkMedia(env: WorkerEnv) {
+  const sources = stockSources(env)
+  if (sources.length === 0) {
     report(
       "warn",
-      "PEXELS_API_KEY ausente: os sites saem com placeholders no lugar das fotos",
-      "Para fotos e vídeos reais (gratuito): crie uma conta em pexels.com, gere a chave em pexels.com/api e preencha PEXELS_API_KEY em apps/worker/.env.local.",
+      "Nenhum banco de fotos configurado: os sites saem com placeholders no lugar das fotos",
+      "Gratuito, escolha um ou mais (em apps/worker/.env.local):\n- PIXABAY_API_KEY (pixabay.com/api/docs, fotos e vídeos);\n- UNSPLASH_ACCESS_KEY (unsplash.com/developers, só fotos);\n- PEXELS_API_KEY (pexels.com/api, fotos e vídeos).",
     )
     return
   }
-  try {
-    await new PexelsClient({ apiKey: env.PEXELS_API_KEY }).check(AbortSignal.timeout(15_000))
-    report("ok", "Pexels: chave válida (fotos e vídeos de banco licenciado)")
-  } catch (error) {
-    const auth = error instanceof MediaError && error.code === "auth"
-    report("warn", auth ? "Pexels recusou a chave" : "Pexels inacessível", `${message(error)}
-Sem fotos, os sites saem com placeholders.`)
+  for (const source of sources) {
+    try {
+      await source.check(AbortSignal.timeout(15_000))
+      report("ok", `${source.label}: chave válida (${source.hasVideos ? "fotos e vídeos" : "só fotos"})`)
+    } catch (error) {
+      const auth = error instanceof MediaError && error.code === "auth"
+      report("warn", auth ? `${source.label} recusou a chave` : `${source.label} inacessível`, `${message(error)}
+O próximo banco configurado assume; sem nenhum, os sites saem com placeholders.`)
+    }
   }
 }
 
@@ -262,7 +265,9 @@ async function testGeneration(env: WorkerEnv) {
           if (phase === "start") print(`  [${elapsed()}] ${step}: aguardando o modelo…`)
         },
         persist: async () => randomUUID(),
-        media: createMediaResolver(env, (m, err) => print(`  ! ${m} ${message(err)}`)),
+        // Teste sem gravar nada: o Pixabay (que copia para o Storage) fica de fora.
+        media: (request, signal) =>
+          resolveMedia(createStockSources(env), request, { orgId: "", signal, onWarning: (m, err) => print(`  ! ${m} ${message(err)}`) }),
       },
     )
     const file = "generation-test.json"
@@ -291,7 +296,7 @@ async function main() {
   await checkRedis(env)
   await checkSupabase(env)
   const aiOk = await checkAi(env)
-  await checkPexels(env)
+  await checkMedia(env)
   if (process.argv.includes("--gerar-teste")) {
     if (aiOk) await testGeneration(env)
     else report("fail", "Geração de teste não executada: corrija o provedor de IA primeiro")
