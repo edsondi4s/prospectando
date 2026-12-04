@@ -495,3 +495,4 @@ Migration `20261215000100_share_link_ciphertext` (coluna `token_ciphertext` e RP
 - **Resposta cortada:** em vez de falhar no primeiro corte, a etapa tenta de novo pedindo só o JSON e textos mais curtos; só falha (`llm_truncated`) se todas as tentativas forem cortadas.
 - **Raciocínio:** pedidos ao OpenRouter enviam raciocínio baixo e fora da resposta, para os modelos que pensam antes de responder não gastarem o limite de saída; modelos sem raciocínio ignoram o campo.
 - Testes: uma chamada por página com o site completo no checkpoint, repetição após corte com a instrução de resposta curta e falha só depois de esgotar as tentativas.
+- **Resposta vazia por raciocínio:** quando o modelo gasta todo o limite pensando e não devolve texto (visto com um modelo gratuito na etapa "Identidade visual"), o registro da chamada diz isso e a nova tentativa dobra o limite de saída (até o teto do provedor). Com `openrouter/free`, cada tentativa pode cair em outro modelo.

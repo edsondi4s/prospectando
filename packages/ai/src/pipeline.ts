@@ -177,6 +177,9 @@ function assertRunning(status: string): void {
   if (status !== "running") throw new GenerationError("canceled", `Job não está mais em execução (${status}).`)
 }
 
+/** Teto do limite de saída ao repetir uma resposta cortada. */
+const MAX_RETRY_TOKENS = 32_000
+
 const TRUNCATED_ISSUE =
   "A resposta foi cortada por passar do limite de tamanho. Responda só com o objeto JSON, sem raciocínio nem comentários, e com textos mais curtos (frases objetivas, sem repetir ideias)."
 
@@ -186,6 +189,7 @@ async function runLlmStep<S extends LlmStep>(def: PromptDefinition<S>, state: Pi
   const maxAttempts = 1 + (deps.maxRepairs ?? 2)
   let repair: { previousOutput: string; issues: string[] } | undefined
   let lastIssues: string[] = []
+  let maxTokens = def.maxTokens
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     let response: StructuredResponse
@@ -195,7 +199,7 @@ async function runLlmStep<S extends LlmStep>(def: PromptDefinition<S>, state: Pi
         user,
         schema: def.schema,
         effort: def.effort,
-        maxTokens: def.maxTokens,
+        maxTokens,
         repair,
         signal: deps.signal,
       })
@@ -232,8 +236,12 @@ async function runLlmStep<S extends LlmStep>(def: PromptDefinition<S>, state: Pi
       throw new GenerationError("llm_refusal", `O modelo recusou a etapa ${def.step}.`)
     }
     if (response.stopReason === "max_tokens") {
-      await record({ raw: response.text.slice(0, 20_000) }, ["Resposta interrompida (limite de tokens)."])
+      // Sem texto nenhum: o modelo gastou todo o limite raciocinando.
+      const why = response.text.trim() ? "Resposta interrompida (limite de tokens)." : "Resposta vazia: o limite de tokens acabou no raciocínio do modelo."
+      await record({ raw: response.text.slice(0, 20_000) }, [why])
       if (attempt === maxAttempts) throw new GenerationError("llm_truncated", `Resposta truncada na etapa ${def.step}.`)
+      // Mais espaço na próxima tentativa (o provedor ainda aplica o teto dele).
+      maxTokens = Math.min(maxTokens * 2, MAX_RETRY_TOKENS)
       // Nova tentativa pedindo uma resposta mais curta (sem reenviar o texto cortado).
       repair = {
         previousOutput: "(resposta anterior cortada por ser longa demais)",

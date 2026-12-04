@@ -486,6 +486,8 @@ describe("pipeline de geração", () => {
     expect(h.persisted).toHaveLength(1)
     const retry = provider.requests.filter((r) => r.step === "copywriting")[1]?.request
     expect(retry?.repair?.issues.join(" ")).toMatch(/textos mais curtos/)
+    const first = provider.requests.filter((r) => r.step === "copywriting")[0]?.request
+    expect(retry?.maxTokens).toBe(Math.min((first?.maxTokens ?? 0) * 2, 32_000))
   })
 
   it("escreve os textos uma página por chamada e junta o site inteiro", async () => {
