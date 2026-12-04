@@ -132,11 +132,11 @@ export function ShareCard({
         ) : null}
 
         {links.length > 0 ? (
-          <ul className="grid gap-3 text-sm" aria-label="Links criados">
+          <ul className="grid min-w-0 gap-3 text-sm" aria-label="Links criados">
             {links.map((link) => {
               const s = status(link)
               return (
-                <li key={link.id} className="grid gap-1 border-t border-border pt-3 first:border-t-0 first:pt-0">
+                <li key={link.id} className="grid min-w-0 gap-1 border-t border-border pt-3 first:border-t-0 first:pt-0">
                   <div className="flex items-center justify-between gap-2">
                     <Badge tone={s.tone}>{s.label}</Badge>
                     {canShare && s.label === "Ativo" ? (
@@ -149,17 +149,14 @@ export function ShareCard({
                     Criado em {date.format(new Date(link.createdAt))}. {link.expiresAt ? `Expira em ${date.format(new Date(link.expiresAt))}.` : "Sem prazo."}
                   </p>
                   {link.url ? (
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <code className="min-w-0 flex-1 truncate rounded bg-surface-2 px-2 py-1 text-xs" title={link.url}>
-                        {link.url.replace(/^https?:\/\//, "")}
-                      </code>
-                      <Button size="sm" variant="secondary" onClick={() => void copy(link.url)} aria-label="Copiar este link">
-                        <Copy aria-hidden /> Copiar
-                      </Button>
-                      <Button size="sm" variant="ghost" asChild>
-                        <a href={link.url} target="_blank" rel="noopener noreferrer" aria-label="Abrir este link">
-                          <ExternalLink aria-hidden />
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Button size="sm" variant="secondary" asChild>
+                        <a href={link.url} target="_blank" rel="noopener noreferrer">
+                          <ExternalLink aria-hidden /> Ver site
                         </a>
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => void copy(link.url)}>
+                        <Copy aria-hidden /> Copiar link
                       </Button>
                     </div>
                   ) : canShare && s.label === "Ativo" ? (

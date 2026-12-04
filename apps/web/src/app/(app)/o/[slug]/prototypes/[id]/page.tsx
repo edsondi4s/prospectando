@@ -178,7 +178,7 @@ export default async function PrototypePage({
           )}
         </div>
 
-        <aside className="grid content-start gap-6" aria-label="Detalhes do protótipo">
+        <aside className="grid min-w-0 content-start gap-6" aria-label="Detalhes do protótipo">
           <ShareCard
             orgId={ctx.org.id}
             prototypeId={id}
