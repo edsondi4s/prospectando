@@ -14,13 +14,17 @@ import {
   addPage,
   removePage,
   updateLegacySectionStyle,
+  setFooterTone,
+  setLogo,
+  updateFooter,
+  updateHeader,
 } from "./editor"
 import type { Photo } from "./media"
-import { walk, type SiteNode } from "./node"
+import { walk, type PropsOf, type SiteNode } from "./node"
 import { optimizePerformance, analyzePerformance } from "./performance"
 import { auditSiteDocument } from "./seo"
 import { autoFixSeo, clampWords, jsonLdScriptContent, localBusinessJsonLd } from "./seo-fix"
-import { SECTION_KINDS, SECTION_VARIANTS, sectionSource, type SectionContent } from "./sections"
+import { footerToneOf, SECTION_KINDS, SECTION_VARIANTS, sectionSource, type SectionContent } from "./sections"
 import {
   customScriptInputSchema,
   INTEGRATION_PROVIDERS,
@@ -348,5 +352,59 @@ describe("configurações, pixels e scripts", () => {
   it("configurações inválidas viram vazio", () => {
     expect(parseSiteSettings({ seo: { ogImage: "http://inseguro.com/x.png" } })).toEqual({})
     expect(parseSiteSettings({ seo: { siteName: " Padaria " } })).toEqual({ seo: { siteName: "Padaria" } })
+  })
+})
+
+describe("cabeçalho e rodapé", () => {
+  const logo = {
+    kind: "asset" as const,
+    assetId: "11111111-1111-4111-8111-111111111111",
+    path: "org/22222222-2222-4222-8222-222222222222/prototypes/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444.webp",
+    width: 600,
+    height: 200,
+  }
+  const valid = (doc: SiteDocument) => {
+    const r = parseSiteDocument(JSON.parse(JSON.stringify(doc)))
+    expect(r.ok, JSON.stringify(r.ok ? null : r.issues)).toBe(true)
+  }
+  const headerOf = (doc: SiteDocument): PropsOf<"header"> => {
+    if (doc.globals.header.type !== "header") throw new Error("sem cabeçalho")
+    return doc.globals.header.props
+  }
+  const footerOf = (doc: SiteDocument): PropsOf<"footer"> => {
+    if (doc.globals.footer.type !== "footer") throw new Error("sem rodapé")
+    return doc.globals.footer.props
+  }
+
+  it("logotipo entra no cabeçalho e no rodapé, pode ficar só no cabeçalho e ser removido", () => {
+    const both = setLogo(fresh(), logo)
+    valid(both)
+    expect(headerOf(both).logo).toEqual(logo)
+    expect(footerOf(both).logo).toEqual(logo)
+    expect(footerOf(setLogo(both, logo, false)).logo).toBeUndefined()
+    const none = setLogo(both, null)
+    expect(JSON.stringify(none.globals)).not.toContain(logo.path)
+    valid(none)
+  })
+
+  it("logotipo só aceita imagem enviada para um protótipo (nada de URL externa)", () => {
+    const doc = fresh()
+    expect(() => updateHeader(doc, { ...headerOf(doc), logo: { ...logo, path: "https://evil.example/logo.png" } })).toThrow()
+  })
+
+  it("disposições e cor do rodapé são validadas e salvas", () => {
+    let doc = fresh()
+    doc = updateHeader(doc, { ...headerOf(doc), variant: "centered", logoSize: "lg", showBrand: false })
+    doc = updateFooter(doc, { ...footerOf(doc), variant: "compact" })
+    doc = setFooterTone(doc, "brand")
+    valid(doc)
+    expect(footerToneOf(doc.globals.footer.style?.base)).toBe("brand")
+    expect(doc.globals.footer.style?.base.background).toBe("primary")
+    expect(() => updateHeader(doc, { ...headerOf(doc), variant: "gigante" as never })).toThrow()
+  })
+
+  it("em tema escuro o rodapé usa a superfície (não fica claro)", () => {
+    expect(footerToneOf(buildStarterSite(LEAD, undefined, undefined, "noturno").globals.footer.style?.base)).toBe("soft")
+    expect(footerToneOf(fresh().globals.footer.style?.base)).toBe("contrast")
   })
 })

@@ -13,7 +13,8 @@ import {
   type SectionOptions,
   type SectionSource,
 } from "./section-content"
-import { LAYOUT_DEFAULTS, type Layout, type Theme } from "./tokens"
+import { relativeLuminance } from "./color"
+import { LAYOUT_DEFAULTS, type Layout, type Palette, type Theme } from "./tokens"
 
 export * from "./section-content"
 
@@ -1037,7 +1038,32 @@ export function footerContact(b: SiteDocument["business"]): Extract<SiteNode, { 
   ]
 }
 
-export function composeFooter(ctx: ComposeContext, links: NavLink[], tagline: string): SiteNode {
+/** Cor do rodapé: contraste (cor do texto), suave (superfície) ou cor da marca. */
+export const FOOTER_TONES = ["contrast", "soft", "brand"] as const
+export type FooterTone = (typeof FOOTER_TONES)[number]
+const FOOTER_STYLE: Record<FooterTone, Style> = {
+  contrast: { background: "text", color: "background", paddingX: "4", paddingY: "16" },
+  soft: { background: "surface", color: "text", paddingX: "4", paddingY: "16" },
+  brand: { background: "primary", color: "onPrimary", paddingX: "4", paddingY: "16" },
+}
+
+export function footerStyle(tone: FooterTone): Style {
+  return { ...FOOTER_STYLE[tone] }
+}
+
+export function footerToneOf(style: Style | undefined): FooterTone {
+  return style?.background === "surface" ? "soft" : style?.background === "primary" ? "brand" : "contrast"
+}
+
+/**
+ * Tom padrão do rodapé: em tema escuro, "contraste" (cor do texto, clara)
+ * viraria um rodapé claro destoando do site; usa a superfície.
+ */
+export function defaultFooterTone(colors: Pick<Palette, "background">): FooterTone {
+  return relativeLuminance(colors.background) < 0.18 ? "soft" : "contrast"
+}
+
+export function composeFooter(ctx: ComposeContext, links: NavLink[], tagline: string, tone: FooterTone = "contrast"): SiteNode {
   const b = ctx.business
   return n(ctx, "footer", {
     brand: b.name,
@@ -1045,7 +1071,7 @@ export function composeFooter(ctx: ComposeContext, links: NavLink[], tagline: st
     links: links.slice(0, 10),
     contact: footerContact(b),
     legal: `© ${new Date().getFullYear()} ${b.name}. Todos os direitos reservados.`,
-  }, { style: { base: { background: "text", color: "background", paddingX: "4", paddingY: "16" } } })
+  }, { style: { base: footerStyle(tone) } })
 }
 
 export function composePage(ctx: ComposeContext, sections: SiteNode[]): SiteNode {

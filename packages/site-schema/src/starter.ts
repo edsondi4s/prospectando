@@ -8,6 +8,7 @@ import {
   composeHeader,
   composePage,
   composeSection,
+  defaultFooterTone,
   defaultIdFactory,
   type ComposeContext,
   type CtaTarget,
@@ -727,7 +728,7 @@ export function buildStarterSite(
     },
     globals: {
       header: composeHeader(ctx, nav, headerCta),
-      footer: composeFooter(ctx, nav, preset.tagline),
+      footer: composeFooter(ctx, nav, preset.tagline, defaultFooterTone(colors)),
     },
     pages: [
       {

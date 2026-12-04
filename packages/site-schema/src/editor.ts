@@ -1,12 +1,14 @@
 import type { SiteDocument, SitePage } from "./document"
-import type { MediaLibrary, Photo, StockVideo } from "./media"
+import type { AssetImage, MediaLibrary, Photo, StockVideo } from "./media"
 import { PROPS_SCHEMAS, walk, type PropsOf, type SiteNode } from "./node"
 import {
+  type FooterTone,
   composeContextFor,
   composeSection,
   defaultIdFactory,
   defaultVariant,
   footerContact,
+  footerStyle,
   headerStyle,
   recomposeSection,
   resolveCta,
@@ -336,6 +338,33 @@ export function updateHeader(doc: Doc, props: PropsOf<"header">): Doc {
 export function updateFooter(doc: Doc, props: PropsOf<"footer">): Doc {
   const parsed = PROPS_SCHEMAS.footer.parse(props)
   return { ...doc, globals: { ...doc.globals, footer: { ...doc.globals.footer, props: parsed } as SiteNode } }
+}
+
+/** Logotipo no cabeçalho e no rodapé (`inFooter: false` mantém só no cabeçalho). null remove. */
+export function setLogo(doc: Doc, logo: AssetImage | null, inFooter = true): Doc {
+  let next = doc
+  const header = next.globals.header
+  if (header.type === "header") {
+    const props = { ...header.props }
+    if (logo) props.logo = logo
+    else Reflect.deleteProperty(props, "logo")
+    next = updateHeader(next, props)
+  }
+  const footer = next.globals.footer
+  if (footer.type === "footer") {
+    const props = { ...footer.props }
+    if (logo && inFooter) props.logo = logo
+    else Reflect.deleteProperty(props, "logo")
+    next = updateFooter(next, props)
+  }
+  return next
+}
+
+/** Cor do rodapé (contraste, suave ou cor da marca). */
+export function setFooterTone(doc: Doc, tone: FooterTone): Doc {
+  const footer = doc.globals.footer
+  if (footer.type !== "footer") return doc
+  return { ...doc, globals: { ...doc.globals, footer: { ...footer, style: { ...footer.style, base: footerStyle(tone) } } as SiteNode } }
 }
 
 /**

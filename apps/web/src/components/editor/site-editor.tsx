@@ -202,7 +202,7 @@ export function SiteEditor(props: SiteEditorProps) {
           <div role="tabpanel" className="min-h-0 overflow-y-auto">
             {page && tab === "sections" ? <SectionsPanel editor={editor} pageId={page.id} selectedId={selectedId} onSelect={select} /> : null}
             {tab === "theme" ? <ThemePanel editor={editor} /> : null}
-            {tab === "site" ? <SitePanel editor={editor} /> : null}
+            {tab === "site" ? <SitePanel editor={editor} orgId={props.orgId} prototypeId={props.prototypeId} assets={assets} onAssetAdded={(a) => setAssets((list) => [a, ...list])} /> : null}
             {page && tab === "seo" ? <SeoPanel editor={editor} pageId={page.id} onPage={(id) => { setPageId(id); setSelectedId(null) }} /> : null}
             {tab === "speed" ? <PerformancePanel editor={editor} /> : null}
             {tab === "tracking" ? (

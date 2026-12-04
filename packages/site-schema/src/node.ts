@@ -71,6 +71,12 @@ export type ImageSource = z.infer<typeof imageSourceSchema>
 
 export { ICONS, iconSchema, type IconName } from "./icons"
 
+/** Disposições do cabeçalho e do rodapé (editáveis no painel Site). */
+export const HEADER_VARIANTS = ["classic", "centered", "compact"] as const
+export type HeaderVariant = (typeof HEADER_VARIANTS)[number]
+export const FOOTER_VARIANTS = ["columns", "centered", "compact"] as const
+export type FooterVariant = (typeof FOOTER_VARIANTS)[number]
+
 // ---------------------------------------------------------------------------
 // Estilo (por breakpoint) e animação
 // ---------------------------------------------------------------------------
@@ -161,7 +167,18 @@ export const PROPS_SCHEMAS = {
   icon: z.object({ name: iconSchema, label: plain(60).optional() }).strict(),
   list: z.object({ items: z.array(plain(300).pipe(z.string().min(1))).min(1).max(20), ordered: z.boolean(), icon: iconSchema.optional() }).strict(),
   header: z
-    .object({ brand: plain(80).pipe(z.string().min(1)), links: z.array(linkSchema).max(7), cta: linkSchema.optional() })
+    .object({
+      brand: plain(80).pipe(z.string().min(1)),
+      links: z.array(linkSchema).max(7),
+      cta: linkSchema.optional(),
+      /** Logotipo enviado pelo usuário (o nome continua no `alt` e no SEO). */
+      logo: assetImageSchema.optional(),
+      logoSize: z.enum(["sm", "md", "lg"]).optional(),
+      /** Com logotipo: mostrar também o nome ao lado (padrão: sim). */
+      showBrand: z.boolean().optional(),
+      /** Disposição: clássico (padrão), centralizado ou compacto (menu sempre recolhido). */
+      variant: z.enum(HEADER_VARIANTS).optional(),
+    })
     .strict(),
   footer: z
     .object({
@@ -170,6 +187,9 @@ export const PROPS_SCHEMAS = {
       links: z.array(linkSchema).max(10),
       contact: z.array(z.object({ icon: iconSchema, label: plain(120).pipe(z.string().min(1)), href: hrefSchema.optional() }).strict()).max(6),
       legal: plain(200),
+      logo: assetImageSchema.optional(),
+      /** Disposição: colunas (padrão), centralizado ou compacto (uma linha). */
+      variant: z.enum(FOOTER_VARIANTS).optional(),
     })
     .strict(),
   form: z

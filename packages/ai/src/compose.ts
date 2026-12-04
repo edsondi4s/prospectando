@@ -2,6 +2,7 @@ import { z } from "zod"
 import {
   auditSiteDocument,
   composeFooter,
+  defaultFooterTone,
   composeHeader,
   composePage,
   composeSection,
@@ -128,12 +129,13 @@ export function composeDocument(state: PipelineState, newId: () => string = defa
   const nav: NavLink[] = plan.navigation.filter((n) => paths.has(n.path)).map((n) => ({ label: n.label, href: n.path }))
   const headerCta = { label: copy.headerCta.label, target: safeTarget(copy.headerCta.target, null) }
 
+  const colors = enforcePaletteContrast(visual.colors)
   return {
     schemaVersion: SCHEMA_VERSION,
     language: plan.language,
     business,
     theme: {
-      colors: enforcePaletteContrast(visual.colors),
+      colors,
       typography: visual.typography,
       radius: visual.radius,
       spacing: visual.spacing,
@@ -142,7 +144,7 @@ export function composeDocument(state: PipelineState, newId: () => string = defa
     },
     globals: {
       header: composeHeader(ctx, nav, headerCta),
-      footer: composeFooter(ctx, nav, copy.footerTagline),
+      footer: composeFooter(ctx, nav, copy.footerTagline, defaultFooterTone(colors)),
     },
     pages,
   }

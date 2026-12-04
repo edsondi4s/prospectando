@@ -478,3 +478,12 @@ Migration `20261215000100_share_link_ciphertext` (coluna `token_ciphertext` e RP
 - Modelos premium têm 8 seções: abertura, sobre, serviços, como funciona, galeria (só quando o banco de imagens encontra todas as fotos), perguntas frequentes, chamada e contato. As respostas das perguntas usam só dados reais do lead (telefone, e-mail, endereço).
 - Sem foto, as seções que dependem de imagem trocam para um modelo tipográfico (nada de espaço vazio). Noturno e Minimal usam vídeo de fundo quando o banco encontra um.
 - Testes: todos os modelos, com e sem mídia, geram documento válido, sem erros de auditoria de SEO e com contraste AA; sem telefone, nenhum cita WhatsApp. Conferido visualmente em 1280 px e 390 px (sem rolagem horizontal).
+
+## Cabeçalho, rodapé e rolagem do menu (2026-12-04)
+
+- **Rolagem suave:** os links do menu (e "Voltar ao topo") rolam suavemente até a seção, param logo abaixo do cabeçalho fixo, atualizam o endereço (#secao) e levam o foco do teclado para a seção. Quem prefere menos movimento rola direto. No celular, o menu fecha ao escolher um link (e com Esc ou clique fora).
+- **Logotipo:** o cabeçalho aceita logotipo enviado (JPG, PNG ou WebP, otimizado no navegador, até 800 px), com tamanho (pequeno, médio, grande), opção de mostrar ou não o nome ao lado e de repetir no rodapé. Só imagens enviadas ao próprio protótipo são aceitas.
+- **Disposição do cabeçalho:** clássico, centralizado (logo no centro e menu abaixo) ou compacto (menu sempre recolhido); a cor do cabeçalho também fica no painel Site.
+- **Rodapé:** disposição em colunas, centralizada ou compacta, e cor (contraste, suave ou cor da marca).
+- **Tema escuro:** o rodapé passa a usar a superfície (escura) em vez de virar um bloco claro; vale para o modelo pronto e para a geração com IA.
+- Conferido no Chromium com a página hidratada: rolagem com posições intermediárias, parada a 80 px do topo, menu do celular fechando, sem rolagem horizontal em 390 px.

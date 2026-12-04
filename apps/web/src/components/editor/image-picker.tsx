@@ -27,11 +27,11 @@ const ACCEPT = ["image/jpeg", "image/png", "image/webp"]
  * converte para WebP (o arquivo original não sai do computador). Também
  * calcula a cor média, exibida enquanto a foto carrega.
  */
-async function prepareImage(file: File): Promise<{ blob: Blob; ext: "webp" | "jpg"; width: number; height: number; avgColor: string }> {
+async function prepareImage(file: File, maxSide = MAX_SIDE): Promise<{ blob: Blob; ext: "webp" | "jpg"; width: number; height: number; avgColor: string }> {
   if (!ACCEPT.includes(file.type)) throw new Error("Formato não suportado. Use JPG, PNG ou WebP.")
   if (file.size > MAX_INPUT_BYTES) throw new Error("Imagem acima de 20 MB.")
   const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
   const width = Math.max(1, Math.round(bitmap.width * scale))
   const height = Math.max(1, Math.round(bitmap.height * scale))
   const canvas = document.createElement("canvas")
@@ -73,6 +73,9 @@ export function ImagePicker({
   onAssetAdded,
   onPick,
   title,
+  description = "Use fotos do próprio negócio ou de um banco licenciado (com crédito ao autor).",
+  allowStock = true,
+  maxSide = MAX_SIDE,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -82,6 +85,11 @@ export function ImagePicker({
   onAssetAdded: (asset: AssetImage) => void
   onPick: (photo: Photo) => void
   title: string
+  description?: string
+  /** Logotipo: só imagem enviada (banco de fotos não faz sentido). */
+  allowStock?: boolean
+  /** Maior lado após a otimização no navegador. */
+  maxSide?: number
 }) {
   const [tab, setTab] = useState<Tab>(assets.length > 0 ? "uploads" : "upload")
   const [error, setError] = useState<string | null>(null)
@@ -96,7 +104,7 @@ export function ImagePicker({
     setError(null)
     setUploading(true)
     try {
-      const img = await prepareImage(file)
+      const img = await prepareImage(file, maxSide)
       const path = `org/${orgId}/prototypes/${prototypeId}/${crypto.randomUUID()}.${img.ext}`
       const { error: upErr } = await createClient()
         .storage.from(SITE_ASSETS_BUCKET)
@@ -117,7 +125,7 @@ export function ImagePicker({
   const tabs: { id: Tab; label: string }[] = [
     { id: "uploads", label: `Enviadas (${String(assets.length)})` },
     { id: "upload", label: "Enviar imagem" },
-    { id: "stock", label: "Banco de fotos" },
+    ...(allowStock ? [{ id: "stock" as const, label: "Banco de fotos" }] : []),
   ]
 
   return (
@@ -125,7 +133,7 @@ export function ImagePicker({
       <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>Use fotos do próprio negócio ou de um banco licenciado (com crédito ao autor).</DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <div role="tablist" aria-label="Origem da imagem" className="flex gap-1 rounded-full bg-surface-2 p-1 text-sm">
           {tabs.map((t) => (

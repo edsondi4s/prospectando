@@ -24,7 +24,7 @@ import {
 import type * as React from "react"
 import { assetUrl, stockSrc, stockVideoSrc } from "@/lib/site-assets"
 import "./site-fonts"
-import { BackdropVideo, SiteMotion } from "./site-motion"
+import { BackdropVideo, SiteAnchors, SiteMotion } from "./site-motion"
 
 /**
  * Renderiza o SiteDocument (catálogo fechado de componentes com os tokens do
@@ -343,6 +343,215 @@ const TEXT_VARIANT: Record<string, string> = {
   label: "text-xs font-medium tracking-[0.12em] uppercase",
 }
 
+type HeaderNode = Extract<SiteNode, { type: "header" }>
+type FooterNode = Extract<SiteNode, { type: "footer" }>
+type AssetLogo = NonNullable<HeaderNode["props"]["logo"]>
+
+const LOGO_HEIGHT = { sm: 32, md: 40, lg: 52 } as const
+
+/** Logotipo enviado: altura fixa (sem salto de layout), largura proporcional, sem corte. */
+function Logo({ logo, alt, size }: { logo: AssetLogo; alt: string; size: keyof typeof LOGO_HEIGHT }) {
+  const height = LOGO_HEIGHT[size]
+  const width = Math.max(1, Math.round((logo.width * height) / logo.height))
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- imagem já otimizada no envio, servida pelo Storage
+    <img src={assetUrl(logo.path)} alt={alt} width={width} height={height} decoding="async" className="block w-auto max-w-[200px] shrink-0 object-contain" style={{ height }} />
+  )
+}
+
+/** Marca do cabeçalho: logotipo (com ou sem o nome) ou a inicial em destaque. */
+function Brand({ node, ctx, onBrand, centered = false }: { node: HeaderNode; ctx: Ctx; onBrand: boolean; centered?: boolean }) {
+  const { logo, brand } = node.props
+  const showName = !logo || node.props.showBrand !== false
+  const content = (
+    <span className={cn("flex min-w-0 items-center gap-3", centered && "justify-center")}>
+      {logo ? (
+        <Logo logo={logo} alt={showName ? "" : brand} size={node.props.logoSize ?? "md"} />
+      ) : (
+        <span aria-hidden className="grid size-9 shrink-0 place-items-center text-sm font-bold" style={{ background: onBrand ? "var(--site-onPrimary)" : "var(--site-primary)", color: onBrand ? "var(--site-primary)" : "var(--site-onPrimary)", borderRadius: "var(--site-btn-radius)", fontFamily: "var(--site-font-heading)" }}>
+          {brand.trim().charAt(0).toUpperCase()}
+        </span>
+      )}
+      {showName ? (
+        <span className={cn("truncate text-lg font-bold", ctx.layout.headings === "uppercase" && "tracking-wide uppercase")} style={{ fontFamily: "var(--site-font-heading)" }}>
+          {brand}
+        </span>
+      ) : null}
+    </span>
+  )
+  // A marca leva ao início da página (no site publicado).
+  return ctx.mode.interactive ? <a href="#inicio" aria-label={showName ? undefined : brand} className="min-w-0">{content}</a> : content
+}
+
+function SiteHeader({ node, ctx, className, css }: { node: HeaderNode; ctx: Ctx; className: string; css: React.CSSProperties }) {
+  const mode = ctx.mode
+  const variant = node.props.variant ?? "classic"
+  const onBrand = node.style?.base.background === "primary"
+  const ctaLook: React.CSSProperties = onBrand
+    ? { background: "var(--site-onPrimary)", color: "var(--site-primary)" }
+    : node.style?.base.background === "text"
+      ? { background: "var(--site-background)", color: "var(--site-text)" }
+      : { background: "var(--site-primary)", color: "var(--site-onPrimary)" }
+  const glass: React.CSSProperties = mode.interactive && css.background
+    ? { background: `color-mix(in srgb, ${String(css.background)} 82%, transparent)` }
+    : {}
+  const links = node.props.links.map((l) => (
+    <MaybeLink key={`${l.href}-${l.label}`} href={l.href} mode={mode} className="relative py-1 opacity-85 transition-opacity after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform hover:opacity-100 hover:after:scale-x-100">
+      {l.label}
+    </MaybeLink>
+  ))
+  const cta = node.props.cta ? (
+    <MaybeLink href={node.props.cta.href} mode={mode} className="hidden px-5 py-2.5 font-semibold whitespace-nowrap transition hover:-translate-y-0.5 hover:brightness-110 @md:inline-flex" style={{ ...ctaLook, borderRadius: "var(--site-btn-radius)" }}>
+      {node.props.cta.label}
+    </MaybeLink>
+  ) : null
+  // Compacto: menu recolhido em qualquer tela; nos demais, só no celular.
+  const menu = node.props.links.length > 0 ? (
+    <details className={cn("site-menu relative", variant !== "compact" && "@3xl:hidden")}>
+      <summary className="grid size-10 cursor-pointer list-none place-items-center [&::-webkit-details-marker]:hidden" style={{ borderRadius: "var(--site-btn-radius)", boxShadow: "inset 0 0 0 1px color-mix(in srgb, currentColor 25%, transparent)" }}>
+        <Menu aria-hidden className="size-5" />
+        <span className="sr-only">Abrir menu</span>
+      </summary>
+      <span className="absolute top-12 right-0 z-50 grid min-w-52 gap-1 p-3 text-base shadow-2xl" style={{ background: "var(--site-background)", color: "var(--site-text)", borderRadius: "var(--site-radius)" }}>
+        {node.props.links.map((l) => (
+          <MaybeLink key={`m-${l.href}-${l.label}`} href={l.href} mode={mode} className="px-3 py-2">
+            {l.label}
+          </MaybeLink>
+        ))}
+        {node.props.cta ? (
+          <MaybeLink href={node.props.cta.href} mode={mode} className="mt-1 px-3 py-2.5 text-center font-semibold" style={{ background: "var(--site-primary)", color: "var(--site-onPrimary)", borderRadius: "var(--site-btn-radius)" }}>
+            {node.props.cta.label}
+          </MaybeLink>
+        ) : null}
+      </span>
+    </details>
+  ) : null
+  const shell = cn(className, "border-x-0 border-t-0 py-0", mode.interactive && "backdrop-blur-xl backdrop-saturate-150")
+  const shellStyle = { ...css, ...glass, borderColor: "color-mix(in srgb, currentColor 12%, transparent)" }
+
+  if (variant === "centered") {
+    return (
+      <div className={shell} style={shellStyle}>
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 @3xl:hidden">
+          <Brand node={node} ctx={ctx} onBrand={onBrand} />
+          <span className="flex items-center gap-4 text-sm font-medium">{cta}{menu}</span>
+        </div>
+        <div className="mx-auto hidden w-full max-w-6xl justify-items-center gap-3 pt-5 pb-4 @3xl:grid">
+          <Brand node={node} ctx={ctx} onBrand={onBrand} centered />
+          <nav aria-label="Principal" className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-sm font-medium">
+            {links}
+            {node.props.cta ? <span className="ml-2">{cta}</span> : null}
+          </nav>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className={shell} style={shellStyle}>
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 @3xl:h-20">
+        <Brand node={node} ctx={ctx} onBrand={onBrand} />
+        <span className="flex items-center gap-7 text-sm font-medium">
+          {variant === "classic" ? <nav aria-label="Principal" className="hidden items-center gap-7 @3xl:flex">{links}</nav> : null}
+          {cta}
+          {menu}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+function SiteFooter({ node, ctx, className, css }: { node: FooterNode; ctx: Ctx; className: string; css: React.CSSProperties }) {
+  const mode = ctx.mode
+  const variant = node.props.variant ?? "columns"
+  const soft = { color: "color-mix(in srgb, currentColor 68%, transparent)" }
+  const brand = (
+    <span className="flex items-center gap-3">
+      {node.props.logo ? <Logo logo={node.props.logo} alt="" size="md" /> : null}
+      <span className="text-2xl font-semibold tracking-tight" style={{ fontFamily: "var(--site-font-heading)" }}>{node.props.brand}</span>
+    </span>
+  )
+  const linkList = (className?: string) => node.props.links.map((l) => (
+    <MaybeLink key={`${l.href}-${l.label}`} href={l.href} mode={mode} className={cn("w-fit hover:underline", className)}>
+      {l.label}
+    </MaybeLink>
+  ))
+  const contactItem = (c: FooterNode["props"]["contact"][number]) => {
+    const Icon = ICONS[c.icon] ?? Check
+    return (
+      <span key={`${c.icon}-${c.label}`} className="flex items-start gap-2.5">
+        <Icon aria-hidden className="mt-0.5 size-4 shrink-0" style={soft} />
+        <MaybeLink href={c.href} mode={mode} className="hover:underline">{c.label}</MaybeLink>
+      </span>
+    )
+  }
+  const toTop = mode.interactive ? (
+    <a href="#inicio" className="inline-flex items-center gap-1 hover:underline">
+      Voltar ao topo <ArrowUpRight aria-hidden className="size-3.5 -rotate-45" />
+    </a>
+  ) : null
+  const bottom = (
+    <div className={cn("mx-auto flex w-full max-w-6xl flex-wrap items-center gap-3 border-t pt-6 text-xs", variant === "centered" ? "mt-10 justify-center text-center" : "mt-14 justify-between")} style={{ ...soft, borderColor: "color-mix(in srgb, currentColor 18%, transparent)" }}>
+      <p>{node.props.legal}</p>
+      {toTop}
+    </div>
+  )
+
+  if (variant === "compact") {
+    return (
+      <div className={cn("text-sm", className)} style={{ ...css, paddingTop: "2.5rem", paddingBottom: "2.5rem" }}>
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 @3xl:flex-row @3xl:items-center @3xl:justify-between">
+          {brand}
+          {node.props.links.length > 0 ? <nav aria-label="Rodapé" className="flex flex-wrap gap-x-6 gap-y-2">{linkList()}</nav> : null}
+        </div>
+        <div className="mx-auto mt-8 flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t pt-5 text-xs" style={{ ...soft, borderColor: "color-mix(in srgb, currentColor 18%, transparent)" }}>
+          <p>{node.props.legal}</p>
+          <span className="flex flex-wrap gap-x-5 gap-y-1">
+            {node.props.contact.filter((c) => c.icon !== "map-pin").map((c) => (
+              <MaybeLink key={`${c.icon}-${c.label}`} href={c.href} mode={mode} className="hover:underline">{c.label}</MaybeLink>
+            ))}
+          </span>
+        </div>
+      </div>
+    )
+  }
+  if (variant === "centered") {
+    return (
+      <div className={cn("text-sm", className)} style={css}>
+        <div className="mx-auto grid w-full max-w-3xl justify-items-center gap-6 text-center">
+          {brand}
+          {node.props.tagline ? <p className="max-w-md text-base leading-relaxed" style={soft}>{node.props.tagline}</p> : null}
+          {node.props.links.length > 0 ? <nav aria-label="Rodapé" className="flex flex-wrap justify-center gap-x-7 gap-y-2 font-medium">{linkList()}</nav> : null}
+          {node.props.contact.length > 0 ? <div className="flex flex-wrap justify-center gap-x-7 gap-y-3">{node.props.contact.map(contactItem)}</div> : null}
+        </div>
+        {bottom}
+      </div>
+    )
+  }
+  return (
+    <div className={cn("text-sm", className)} style={css}>
+      <div className="mx-auto grid w-full max-w-6xl gap-12 @3xl:grid-cols-[1.4fr_1fr_1fr]">
+        <div className="grid content-start gap-4">
+          {brand}
+          {node.props.tagline ? <p className="max-w-sm text-base leading-relaxed" style={soft}>{node.props.tagline}</p> : null}
+        </div>
+        {node.props.links.length > 0 ? (
+          <nav aria-label="Rodapé" className="grid content-start gap-3">
+            <span className="text-xs font-semibold tracking-[0.16em] uppercase" style={soft}>Navegação</span>
+            {linkList()}
+          </nav>
+        ) : null}
+        {node.props.contact.length > 0 ? (
+          <div className="grid content-start gap-3">
+            <span className="text-xs font-semibold tracking-[0.16em] uppercase" style={soft}>Contato</span>
+            {node.props.contact.map(contactItem)}
+          </div>
+        ) : null}
+      </div>
+      {bottom}
+    </div>
+  )
+}
+
 function Node({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode {
   if (node.meta?.hidden) return null
   const visibility = visibilityClass(node, Boolean(ctx.mode.editor))
@@ -497,114 +706,10 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
         </Tag>
       )
     }
-    case "header": {
-      const onBrand = node.style?.base.background === "primary"
-      const ctaLook: React.CSSProperties = onBrand
-        ? { background: "var(--site-onPrimary)", color: "var(--site-primary)" }
-        : node.style?.base.background === "text"
-          ? { background: "var(--site-background)", color: "var(--site-text)" }
-          : { background: "var(--site-primary)", color: "var(--site-onPrimary)" }
-      const glass: React.CSSProperties = mode.interactive && css.background
-        ? { background: `color-mix(in srgb, ${String(css.background)} 82%, transparent)` }
-        : {}
-      const links = node.props.links.map((l) => (
-        <MaybeLink key={`${l.href}-${l.label}`} href={l.href} mode={mode} className="relative py-1 opacity-85 transition-opacity after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform hover:opacity-100 hover:after:scale-x-100">
-          {l.label}
-        </MaybeLink>
-      ))
-      const initial = node.props.brand.trim().charAt(0).toUpperCase()
-      return (
-        <div className={cn(className, "border-x-0 border-t-0 py-0", mode.interactive && "backdrop-blur-xl backdrop-saturate-150")} style={{ ...css, ...glass, borderColor: "color-mix(in srgb, currentColor 12%, transparent)" }}>
-          <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 @3xl:h-20">
-            <span className="flex min-w-0 items-center gap-3">
-              <span aria-hidden className="grid size-9 shrink-0 place-items-center text-sm font-bold" style={{ background: onBrand ? "var(--site-onPrimary)" : "var(--site-primary)", color: onBrand ? "var(--site-primary)" : "var(--site-onPrimary)", borderRadius: "var(--site-btn-radius)", fontFamily: "var(--site-font-heading)" }}>
-                {initial}
-              </span>
-              <span className={cn("truncate text-lg font-bold", ctx.layout.headings === "uppercase" && "tracking-wide uppercase")} style={{ fontFamily: "var(--site-font-heading)" }}>
-                {node.props.brand}
-              </span>
-            </span>
-            <span className="flex items-center gap-7 text-sm font-medium">
-              <span className="hidden items-center gap-7 @3xl:flex">{links}</span>
-              {node.props.cta ? (
-                <MaybeLink href={node.props.cta.href} mode={mode} className="hidden px-5 py-2.5 font-semibold transition hover:-translate-y-0.5 hover:brightness-110 @md:inline-flex" style={{ ...ctaLook, borderRadius: "var(--site-btn-radius)" }}>
-                  {node.props.cta.label}
-                </MaybeLink>
-              ) : null}
-              {node.props.links.length > 0 ? (
-                <details className="relative @3xl:hidden">
-                  <summary className="grid size-10 cursor-pointer list-none place-items-center [&::-webkit-details-marker]:hidden" style={{ borderRadius: "var(--site-btn-radius)", boxShadow: "inset 0 0 0 1px color-mix(in srgb, currentColor 25%, transparent)" }}>
-                    <Menu aria-hidden className="size-5" />
-                    <span className="sr-only">Abrir menu</span>
-                  </summary>
-                  <span className="absolute top-12 right-0 z-50 grid min-w-52 gap-1 p-3 text-base shadow-2xl" style={{ background: "var(--site-background)", color: "var(--site-text)", borderRadius: "var(--site-radius)" }}>
-                    {node.props.links.map((l) => (
-                      <MaybeLink key={`m-${l.href}-${l.label}`} href={l.href} mode={mode} className="px-3 py-2">
-                        {l.label}
-                      </MaybeLink>
-                    ))}
-                    {node.props.cta ? (
-                      <MaybeLink href={node.props.cta.href} mode={mode} className="mt-1 px-3 py-2.5 text-center font-semibold" style={{ background: "var(--site-primary)", color: "var(--site-onPrimary)", borderRadius: "var(--site-btn-radius)" }}>
-                        {node.props.cta.label}
-                      </MaybeLink>
-                    ) : null}
-                  </span>
-                </details>
-              ) : null}
-            </span>
-          </div>
-        </div>
-      )
-    }
-    case "footer": {
-      const soft = { color: "color-mix(in srgb, currentColor 68%, transparent)" }
-      return (
-        <div className={cn("text-sm", className)} style={css}>
-          <div className="mx-auto grid w-full max-w-6xl gap-12 @3xl:grid-cols-[1.4fr_1fr_1fr]">
-            <div className="grid content-start gap-4">
-              <span className="text-2xl font-semibold tracking-tight" style={{ fontFamily: "var(--site-font-heading)" }}>
-                {node.props.brand}
-              </span>
-              {node.props.tagline ? <p className="max-w-sm text-base leading-relaxed" style={soft}>{node.props.tagline}</p> : null}
-            </div>
-            {node.props.links.length > 0 ? (
-              <nav aria-label="Rodapé" className="grid content-start gap-3">
-                <span className="text-xs font-semibold tracking-[0.16em] uppercase" style={soft}>Navegação</span>
-                {node.props.links.map((l) => (
-                  <MaybeLink key={`${l.href}-${l.label}`} href={l.href} mode={mode} className="w-fit hover:underline">
-                    {l.label}
-                  </MaybeLink>
-                ))}
-              </nav>
-            ) : null}
-            {node.props.contact.length > 0 ? (
-              <div className="grid content-start gap-3">
-                <span className="text-xs font-semibold tracking-[0.16em] uppercase" style={soft}>Contato</span>
-                {node.props.contact.map((c) => {
-                  const Icon = ICONS[c.icon] ?? Check
-                  return (
-                    <span key={`${c.icon}-${c.label}`} className="flex items-start gap-2.5">
-                      <Icon aria-hidden className="mt-0.5 size-4 shrink-0" style={soft} />
-                      <MaybeLink href={c.href} mode={mode} className="hover:underline">
-                        {c.label}
-                      </MaybeLink>
-                    </span>
-                  )
-                })}
-              </div>
-            ) : null}
-          </div>
-          <div className="mx-auto mt-14 flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t pt-6 text-xs" style={{ ...soft, borderColor: "color-mix(in srgb, currentColor 18%, transparent)" }}>
-            <p>{node.props.legal}</p>
-            {mode.interactive ? (
-              <a href="#inicio" className="inline-flex items-center gap-1 hover:underline">
-                Voltar ao topo <ArrowUpRight aria-hidden className="size-3.5 -rotate-45" />
-              </a>
-            ) : null}
-          </div>
-        </div>
-      )
-    }
+    case "header":
+      return <SiteHeader node={node} ctx={ctx} className={className} css={css} />
+    case "footer":
+      return <SiteFooter node={node} ctx={ctx} className={className} css={css} />
     case "form":
       return (
         <div className={cn("grid gap-3", className)} style={css} aria-label="Formulário de contato (pré-visualização)" role="group">
@@ -735,6 +840,7 @@ export function SitePreview({
       style={{ ...vars, background: "var(--site-background)", color: "var(--site-text)", fontFamily: "var(--site-font-body)" }}
     >
       {mode.reduceMotion ? null : <SiteMotion />}
+      {mode.interactive ? <SiteAnchors /> : null}
       {header ? mode.interactive ? <header className="sticky top-0 z-40"><Node node={header} ctx={ctx} /></header> : <Node node={header} ctx={ctx} /> : null}
       {mode.interactive ? (
         <main>

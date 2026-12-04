@@ -8,11 +8,18 @@ import {
   LAYOUT_DEFAULTS,
   paletteContrastIssues,
   SECTION_VARIANTS,
+  footerToneOf,
+  setFooterTone,
+  setLogo,
   updateBusiness,
   updateFooter,
   updateHeader,
   updateTheme,
+  type AssetImage,
   type ColorRole,
+  type FooterTone,
+  type FooterVariant,
+  type HeaderVariant,
   type FontId,
   type Layout,
   type Theme,
@@ -22,8 +29,16 @@ import { Button } from "@leadstudio/ui/button"
 import { Input, Textarea } from "@leadstudio/ui/input"
 import { Label } from "@leadstudio/ui/label"
 import { NativeSelect } from "@leadstudio/ui/select"
+import { Switch } from "@leadstudio/ui/switch"
 import { useState } from "react"
+import { assetUrl } from "@/lib/site-assets"
+import { ImagePicker } from "./image-picker"
 import type { EditorApi } from "./use-editor"
+
+const HEADER_LAYOUTS: Record<HeaderVariant, string> = { classic: "Clássico (logo à esquerda, menu à direita)", centered: "Centralizado (logo no centro, menu abaixo)", compact: "Compacto (menu sempre recolhido)" }
+const FOOTER_LAYOUTS: Record<FooterVariant, string> = { columns: "Colunas (marca, navegação e contato)", centered: "Centralizado", compact: "Compacto (uma linha)" }
+const FOOTER_TONE_LABELS: Record<FooterTone, string> = { contrast: "Contraste (cor do texto)", soft: "Suave (superfície)", brand: "Cor da marca" }
+const LOGO_SIZES = { sm: "Pequeno", md: "Médio", lg: "Grande" } as const
 
 const COLOR_LABELS: Record<ColorRole, string> = {
   background: "Fundo",
@@ -146,8 +161,16 @@ export function ThemePanel({ editor }: { editor: EditorApi }) {
 }
 
 /** Dados do negócio, cabeçalho e rodapé. */
-export function SitePanel({ editor }: { editor: EditorApi }) {
+export function SitePanel({ editor, orgId, prototypeId, assets, onAssetAdded }: {
+  editor: EditorApi
+  orgId: string
+  prototypeId: string
+  assets: AssetImage[]
+  onAssetAdded: (asset: AssetImage) => void
+}) {
   const doc = editor.doc
+  const layout = doc.theme.layout ?? LAYOUT_DEFAULTS
+  const [pickingLogo, setPickingLogo] = useState(false)
   const b = doc.business
   const header = doc.globals.header.type === "header" ? doc.globals.header.props : null
   const footer = doc.globals.footer.type === "footer" ? doc.globals.footer.props : null
@@ -180,12 +203,48 @@ export function SitePanel({ editor }: { editor: EditorApi }) {
         </div>
       </Group>
       {header ? (
-        <Group title="Cabeçalho">
+        <Group title="Cabeçalho" description="Logotipo, disposição e cor do menu do site.">
+          <div className="grid gap-2">
+            <Label className="text-xs">Logotipo</Label>
+            <div className="flex items-center gap-3">
+              <div className="grid h-14 w-28 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-surface-2 p-1.5">
+                {header.logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- miniatura do arquivo enviado
+                  <img src={assetUrl(header.logo.path)} alt="Logotipo atual" className="max-h-full max-w-full object-contain" />
+                ) : (
+                  <span className="text-[11px] text-muted-foreground">Sem logotipo</span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="secondary" onClick={() => setPickingLogo(true)}>{header.logo ? "Trocar" : "Enviar logotipo"}</Button>
+                {header.logo ? <Button type="button" size="sm" variant="ghost" onClick={() => editor.apply((d) => setLogo(d, null))}>Remover</Button> : null}
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">PNG ou WebP com fundo transparente fica melhor. Sem logotipo, aparece a inicial do nome.</p>
+          </div>
+          {header.logo ? (
+            <>
+              <Select id="hdr-logo-size" label="Tamanho do logotipo" value={header.logoSize ?? "md"} options={LOGO_SIZES}
+                onChange={(v) => editor.apply((d) => updateHeader(d, { ...header, logoSize: v }))} />
+              <label className="flex items-center justify-between gap-3 text-sm">
+                <span>Mostrar o nome ao lado do logotipo</span>
+                <Switch checked={header.showBrand !== false} onCheckedChange={(v) => editor.apply((d) => updateHeader(d, { ...header, showBrand: v }))} />
+              </label>
+              <label className="flex items-center justify-between gap-3 text-sm">
+                <span>Logotipo também no rodapé</span>
+                <Switch checked={Boolean(footer?.logo)} onCheckedChange={(v) => header.logo && editor.apply((d) => setLogo(d, header.logo ?? null, v))} />
+              </label>
+            </>
+          ) : null}
           <div className="grid gap-1.5">
             <Label htmlFor="hdr-brand" className="text-xs">Nome exibido</Label>
             <Input id="hdr-brand" defaultValue={header.brand} maxLength={80}
               onChange={(e) => e.target.value.trim() && editor.apply((d) => updateHeader(d, { ...header, brand: e.target.value }), "header:brand")} />
           </div>
+          <Select id="hdr-variant" label="Disposição" value={header.variant ?? "classic"} options={HEADER_LAYOUTS}
+            onChange={(v) => editor.apply((d) => updateHeader(d, { ...header, variant: v }))} />
+          <Select id="hdr-tone" label="Cor do cabeçalho" value={layout.header} options={LAYOUT_LABELS.header}
+            onChange={(v) => editor.apply((d) => updateTheme(d, { ...d.theme, layout: { ...(d.theme.layout ?? LAYOUT_DEFAULTS), header: v } }))} />
           {header.cta ? (
             <div className="grid gap-1.5">
               <Label htmlFor="hdr-cta" className="text-xs">Texto do botão</Label>
@@ -198,6 +257,10 @@ export function SitePanel({ editor }: { editor: EditorApi }) {
       ) : null}
       {footer ? (
         <Group title="Rodapé">
+          <Select id="ftr-variant" label="Disposição" value={footer.variant ?? "columns"} options={FOOTER_LAYOUTS}
+            onChange={(v) => editor.apply((d) => updateFooter(d, { ...footer, variant: v }))} />
+          <Select id="ftr-tone" label="Cor do rodapé" value={footerToneOf(doc.globals.footer.style?.base)} options={FOOTER_TONE_LABELS}
+            onChange={(v) => editor.apply((d) => setFooterTone(d, v))} />
           <div className="grid gap-1.5">
             <Label htmlFor="ftr-tag" className="text-xs">Frase do rodapé</Label>
             <Textarea id="ftr-tag" rows={2} defaultValue={footer.tagline ?? ""} maxLength={200}
@@ -209,6 +272,12 @@ export function SitePanel({ editor }: { editor: EditorApi }) {
               onChange={(e) => editor.apply((d) => updateFooter(d, { ...footer, legal: e.target.value }), "footer:legal")} />
           </div>
         </Group>
+      ) : null}
+      {pickingLogo ? (
+        <ImagePicker open onOpenChange={(o) => !o && setPickingLogo(false)} orgId={orgId} prototypeId={prototypeId} assets={assets} onAssetAdded={onAssetAdded}
+          title="Logotipo" description="Envie o logotipo do negócio (JPG, PNG ou WebP). A imagem é otimizada no seu navegador antes do envio."
+          allowStock={false} maxSide={800}
+          onPick={(photo) => photo.kind === "asset" && editor.apply((d) => setLogo(d, photo, Boolean(d.globals.footer.type === "footer" && (d.globals.footer.props.logo || !header?.logo))))} />
       ) : null}
     </div>
   )

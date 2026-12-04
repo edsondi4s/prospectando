@@ -82,3 +82,56 @@ export function BackdropVideo({ src, poster }: { src: string; poster: string }) 
     </video>
   )
 }
+
+/**
+ * Links internos do site publicado (#sobre, #contato…): rolagem suave até a
+ * seção (respeitando quem prefere menos movimento e o espaço do cabeçalho
+ * fixo), fecha o menu do celular e leva o foco do teclado para a seção.
+ */
+export function SiteAnchors() {
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const root = ref.current?.parentElement
+    if (!root) return
+    const closeMenus = (except?: Element | null) =>
+      root.querySelectorAll("details.site-menu[open]").forEach((d) => {
+        if (d !== except) d.removeAttribute("open")
+      })
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const el = e.target instanceof Element ? e.target : null
+      closeMenus(el?.closest("details.site-menu"))
+      const link = el?.closest<HTMLAnchorElement>("a[href^='#']")
+      if (!link) return
+      const hash = link.getAttribute("href") ?? ""
+      let id = ""
+      try {
+        id = decodeURIComponent(hash.slice(1))
+      } catch {
+        return
+      }
+      const target = id ? document.getElementById(id) : null
+      if (!target && id !== "inicio" && id !== "") return
+      e.preventDefault()
+      closeMenus()
+      const behavior: ScrollBehavior = window.matchMedia(REDUCE).matches ? "auto" : "smooth"
+      if (target) target.scrollIntoView({ behavior, block: "start" })
+      else window.scrollTo({ top: 0, behavior })
+      if (window.location.hash !== hash) window.history.pushState(null, "", hash)
+      if (target) {
+        if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1")
+        target.focus({ preventScroll: true })
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeMenus()
+    }
+    root.addEventListener("click", onClick)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      root.removeEventListener("click", onClick)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [])
+  return <span ref={ref} hidden />
+}
