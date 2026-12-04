@@ -14,7 +14,8 @@ import {
   type SectionContent,
   type SectionKind,
 } from "./sections"
-import type { FontId, Layout, Palette, Theme } from "./tokens"
+import { starterTemplate, type StarterTemplateId, type ThemeSeed } from "./starter-templates"
+import type { Layout, Palette } from "./tokens"
 
 /**
  * Site por modelo pronto (sem IA). Monta um SiteDocument a partir dos dados
@@ -68,15 +69,6 @@ interface Preset {
   contactText: string
   headerCta: string
   tagline: string
-}
-
-interface ThemeSeed {
-  colors: Omit<Palette, "border" | "onPrimary" | "onSecondary"> & Partial<Palette>
-  heading: FontId
-  body: FontId
-  radius: Theme["radius"]
-  shadows: Theme["shadows"]
-  spacing?: Theme["spacing"]
 }
 
 const light = (primary: string, secondary: string, accent: string, background = "#ffffff", surface = "#f6f6f4", text = "#1c1c1c", mutedText = "#55534e") =>
@@ -535,14 +527,77 @@ const STARTER_MEDIA: Record<string, { keywords: string[]; video: string }> = {
   loja: { keywords: ["boutique store", "retail shop"], video: "boutique store shopping" },
 }
 
+/** Fotos da galeria dos modelos premium (só entra no site se todas forem encontradas). */
+const STARTER_GALLERY: Record<string, [string, string, string]> = {
+  padaria: ["Pães artesanais sobre a bancada", "Vitrine de doces e bolos", "Xícara de café com croissant"],
+  restaurante: ["Prato principal bem servido", "Mesa posta para o jantar", "Cozinheiro finalizando um prato"],
+  beleza: ["Corte de cabelo sendo finalizado", "Bancada com produtos de beleza", "Cliente relaxando no salão"],
+  saude: ["Recepção clara e organizada", "Consultório com equipamentos", "Profissional atendendo paciente"],
+  pet: ["Cachorro após o banho e tosa", "Gato descansando", "Produtos para pets na prateleira"],
+  fitness: ["Pessoa treinando com pesos", "Aula em grupo na academia", "Equipamentos de treino"],
+  automotivo: ["Mecânico trabalhando no motor", "Carro no elevador da oficina", "Ferramentas organizadas na parede"],
+  profissional: ["Reunião de trabalho em escritório", "Mesa de trabalho com notebook", "Aperto de mãos entre profissionais"],
+  casa: ["Ambiente reformado e iluminado", "Profissional pintando parede", "Ferramentas de obra"],
+  educacao: ["Alunos estudando juntos", "Sala de aula organizada", "Livros e cadernos sobre a mesa"],
+  hospedagem: ["Quarto aconchegante com cama arrumada", "Café da manhã servido", "Área comum do hotel"],
+  loja: ["Vitrine da loja", "Produtos expostos nas prateleiras", "Cliente escolhendo produtos"],
+}
+const GENERIC_GALLERY: [string, string, string] = ["Equipe atendendo cliente", "Ambiente de trabalho organizado", "Detalhe do trabalho realizado"]
+
+function galleryOf(preset: Preset): [string, string, string] {
+  return STARTER_GALLERY[preset.id] ?? GENERIC_GALLERY
+}
+
 /** O que buscar no banco de imagens para o modelo pronto deste lead. */
-export function starterMediaRequest(lead: StarterLead): { descriptions: string[]; keywords: string[]; videoQuery?: string } {
+export function starterMediaRequest(lead: StarterLead, templateId?: StarterTemplateId): { descriptions: string[]; keywords: string[]; videoQuery?: string } {
   const preset = starterPresetFor(lead)
   const media = STARTER_MEDIA[preset.id]
+  const plan = starterTemplate(templateId).plan
+  const video = plan ? plan.heroVideo : variantOf(lead.name) === 1
   return {
-    descriptions: [preset.heroImage, preset.aboutImage],
+    descriptions: [preset.heroImage, preset.aboutImage, ...(plan ? galleryOf(preset) : [])],
     keywords: media?.keywords ?? ["small business", "storefront"],
-    ...(variantOf(lead.name) === 1 && media ? { videoQuery: media.video } : {}),
+    ...(video && media ? { videoQuery: media.video } : {}),
+  }
+}
+
+type Section = { kind: SectionKind; content: SectionContent<SectionKind>; variant?: string }
+
+/** "Como funciona": etapas do atendimento, sem prometer prazos, preços ou resultados. */
+function howItWorks(hasPhone: boolean): SectionContent<"benefits"> {
+  return {
+    heading: "Como funciona",
+    intro: "Do primeiro contato ao atendimento, sem complicação.",
+    items: [
+      {
+        title: "Fale com a gente",
+        description: hasPhone ? "Chame no WhatsApp ou ligue e conte o que você precisa." : "Use os contatos desta página e conte o que você precisa.",
+        icon: "message-circle",
+      },
+      { title: "Combine os detalhes", description: "A equipe tira suas dúvidas e ajusta tudo ao que você procura.", icon: "calendar" },
+      { title: "Tudo pronto", description: "Com tudo combinado, você é atendido no dia e do jeito acertados.", icon: "check" },
+    ],
+  }
+}
+
+/** Perguntas frequentes só com respostas que dependem dos dados reais do lead. */
+function faqOf(business: SiteDocument["business"], preset: Preset, hasPhone: boolean): SectionContent<"faq"> {
+  const channel = hasPhone
+    ? `Chame no WhatsApp ou ligue para ${business.phone ?? ""}.`
+    : business.email
+      ? `Envie um e-mail para ${business.email}.`
+      : "Use os contatos desta página."
+  const offer = preset.items.slice(0, 4).map((i) => i.title.toLowerCase())
+  const list = offer.length > 1 ? `${offer.slice(0, -1).join(", ")} e ${offer.at(-1) ?? ""}` : (offer[0] ?? "")
+  const where = [business.address, business.city && business.state ? `${business.city} - ${business.state}` : business.city].filter(Boolean).join(", ")
+  return {
+    heading: "Perguntas frequentes",
+    items: [
+      { question: "Como falo com a equipe?", answer: fit(`${channel} Respondemos assim que possível.`, 600) },
+      { question: `O que a ${fit(business.name, 100)} oferece?`, answer: fit(`Entre as opções estão ${list}. Fale com a equipe para confirmar o que está disponível.`, 600) },
+      ...(where ? [{ question: "Onde vocês ficam?", answer: fit(`Estamos em ${where}.`, 600) }] : []),
+      { question: "Qual o horário de atendimento?", answer: "Os horários podem mudar em feriados e datas especiais. Confirme com a equipe antes de vir." },
+    ],
   }
 }
 
@@ -557,18 +612,26 @@ function starterLayout(seed: ThemeSeed, variant: number): Layout {
 }
 
 /** Monta o site do lead a partir do modelo do segmento. Determinístico (exceto ids). */
-export function buildStarterSite(lead: StarterLead, newId: () => string = defaultIdFactory(), media?: MediaLibrary): SiteDocument {
+export function buildStarterSite(
+  lead: StarterLead,
+  newId: () => string = defaultIdFactory(),
+  media?: MediaLibrary,
+  templateId?: StarterTemplateId,
+): SiteDocument {
+  const template = starterTemplate(templateId)
+  const plan = template.plan
   const business = businessOf(lead)
   const hasPhone = (business.phone?.replace(/\D/g, "").length ?? 0) >= 10
   const preset = hasPhone ? starterPresetFor(lead) : withoutWhatsApp(starterPresetFor(lead))
   const v = variantOf(lead.name)
-  const seed = preset.themes[v]
+  const seed = template.seed ?? preset.themes[v]
   const name = business.name
   const city = business.city
   const target = (t: CtaTarget): CtaTarget => ((t === "whatsapp" || t === "phone") && !hasPhone ? "contact" : t)
   const contactLabel = (label: string, t: CtaTarget) => (target(t) === "contact" && /whatsapp/i.test(label) ? "Ver contato" : label)
 
-  const layout = starterLayout(seed, v)
+  const headings: Layout["headings"] = seed.heading === "oswald" ? "uppercase" : "normal"
+  const layout: Layout = template.layout ? { ...template.layout, headings } : starterLayout(seed, v)
   const ctx: ComposeContext = {
     business,
     rating: lead.rating != null && lead.ratings_count != null && lead.ratings_count > 0 ? { value: lead.rating, count: lead.ratings_count } : undefined,
@@ -580,7 +643,7 @@ export function buildStarterSite(lead: StarterLead, newId: () => string = defaul
     media,
   }
 
-  const sections: { kind: SectionKind; content: SectionContent<SectionKind> }[] = [
+  const sections: { kind: SectionKind; content: SectionContent<SectionKind>; variant?: string }[] = [
     {
       kind: "hero",
       content: {
@@ -612,7 +675,25 @@ export function buildStarterSite(lead: StarterLead, newId: () => string = defaul
     { kind: "contact", content: { heading: preset.contactHeading, text: preset.contactText, showForm: false } },
   ]
 
-  const nodes = sections.map((s, i) => composeSection(s.kind, s.content, ctx, i === 0))
+  if (plan) {
+    const has = (description: string) => Boolean(media?.images[description])
+    const [hero, about, services, cta, contact] = sections as [Section, Section, Section, Section, Section]
+    hero.variant = plan.heroVideo && media?.heroVideo ? "video" : has(preset.heroImage) ? plan.hero[0] : plan.hero[1]
+    about.variant = has(preset.aboutImage) ? plan.about[0] : plan.about[1]
+    services.variant = plan.services
+    cta.variant = media?.ctaImage ? plan.cta[0] : plan.cta[1]
+    contact.variant = plan.contact
+    const gallery = galleryOf(preset)
+    sections.splice(
+      3,
+      0,
+      { kind: "benefits", variant: plan.benefits, content: howItWorks(hasPhone) },
+      ...(gallery.every(has) ? [{ kind: "gallery" as const, variant: plan.gallery, content: { heading: "Inspirações", images: gallery.map((description) => ({ description })) } }] : []),
+      { kind: "faq", variant: plan.faq, content: faqOf(business, preset, hasPhone) },
+    )
+  }
+
+  const nodes = sections.map((s, i) => composeSection(s.kind, s.content, ctx, i === 0, s.variant ? { variant: s.variant } : {}))
   const label = business.category ?? preset.label
   const where = city ? ` em ${city}` : ""
   const title = fit(`${name} | ${label}${where}`, 60)
@@ -620,6 +701,7 @@ export function buildStarterSite(lead: StarterLead, newId: () => string = defaul
   const nav = [
     { label: "Sobre", href: "#sobre" },
     { label: preset.servicesHeading.length <= 20 ? preset.servicesHeading : "Serviços", href: "#servicos" },
+    ...(plan ? [{ label: "Dúvidas", href: "#perguntas" }] : []),
     { label: "Contato", href: "#contato" },
   ]
   const headerCta = { label: hasPhone ? preset.headerCta : "Ver contato", target: target("whatsapp") }
@@ -637,7 +719,7 @@ export function buildStarterSite(lead: StarterLead, newId: () => string = defaul
     business,
     theme: {
       colors,
-      typography: { heading: seed.heading, body: seed.body, scale: "normal" },
+      typography: { heading: seed.heading, body: seed.body, scale: template.scale },
       radius: seed.radius,
       spacing: seed.spacing ?? "normal",
       shadows: seed.shadows,

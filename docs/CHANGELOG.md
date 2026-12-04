@@ -470,3 +470,11 @@ Migration `20261215000100_share_link_ciphertext` (coluna `token_ciphertext` e RP
 
 - A primeira consulta ao estado do worker depois que o servidor sobe (ou recompila em desenvolvimento) acontecia antes de a conexão com o Redis abrir e falhava ("Stream isn't writeable"); a tela mostrava "Geração com IA indisponível" até a página ser atualizada.
 - Agora a consulta espera a conexão ficar pronta (até 2 s); com o Redis desligado de fato, o aviso continua aparecendo. Conexão encerrada é recriada.
+
+## Galeria de modelos no site pronto (2026-12-04)
+
+- "Criar site com modelo pronto" abre uma galeria com 7 modelos e miniatura de cada um (cores, fontes, raio e sombras reais): Essencial (o layout do segmento, como antes), Editorial, Minimal, Vibrante, Noturno, Corporativo e Acolhedor.
+- Os tokens dos modelos premium (proporção de cores, par de fontes, escala de raio e sombra) vieram de design systems do DesignMD, adaptados para fontes do catálogo e nomes próprios; nenhum modelo usa marca ou nome de empresa.
+- Modelos premium têm 8 seções: abertura, sobre, serviços, como funciona, galeria (só quando o banco de imagens encontra todas as fotos), perguntas frequentes, chamada e contato. As respostas das perguntas usam só dados reais do lead (telefone, e-mail, endereço).
+- Sem foto, as seções que dependem de imagem trocam para um modelo tipográfico (nada de espaço vazio). Noturno e Minimal usam vídeo de fundo quando o banco encontra um.
+- Testes: todos os modelos, com e sem mídia, geram documento válido, sem erros de auditoria de SEO e com contraste AA; sem telefone, nenhum cita WhatsApp. Conferido visualmente em 1280 px e 390 px (sem rolagem horizontal).

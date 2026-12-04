@@ -26,6 +26,10 @@ test("edita, salva e recarrega o site; conflito entre abas é detectado", async 
   await dialog.getByRole("button", { name: "Criar lead" }).click()
   await expect(page).toHaveURL(new RegExp(`/o/${slug}/leads/[0-9a-f-]{36}$`))
   await page.getByRole("complementary", { name: "Resumo do lead" }).getByRole("button", { name: "Criar site com modelo pronto" }).click()
+  const templates = page.getByRole("dialog", { name: "Escolha um modelo de site" })
+  await templates.getByText("Essencial", { exact: true }).click()
+  await expect(templates.getByRole("radio", { name: /^Essencial/ })).toBeChecked()
+  await templates.getByRole("button", { name: "Criar site", exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/o/${slug}/prototypes/[0-9a-f-]{36}$`), { timeout: 20_000 })
   const prototypeUrl = page.url()
 

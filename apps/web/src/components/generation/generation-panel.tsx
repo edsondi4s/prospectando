@@ -11,12 +11,13 @@ import { Input, Textarea } from "@leadstudio/ui/input"
 import { NativeSelect } from "@leadstudio/ui/select"
 import { Spinner } from "@leadstudio/ui/spinner"
 import { toast } from "@leadstudio/ui/toaster"
-import { BookOpenText, Check, Circle, ExternalLink, LayoutTemplate, RotateCcw, Sparkles, X } from "lucide-react"
+import { BookOpenText, Check, Circle, ExternalLink, RotateCcw, Sparkles, X } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import * as React from "react"
 import { createClient } from "@/lib/supabase/client"
-import { cancelGenerationAction, createStarterSiteAction, requestGenerationAction, retryGenerationAction } from "@/server/generation-actions"
+import { cancelGenerationAction, requestGenerationAction, retryGenerationAction } from "@/server/generation-actions"
+import { StarterTemplatePicker } from "./starter-template-picker"
 import { formatUsd, isActive, STATUS_LABELS, STATUS_TONES, toJobView, type JobRowLike, type JobView } from "./job-view"
 
 interface Props {
@@ -201,27 +202,6 @@ function StepList({ job }: { job: JobView }) {
         )
       })}
     </ol>
-  )
-}
-
-/** Site por modelo pronto: sem IA, criado na hora. */
-function StarterButton({ orgId, slug, leadId, primary }: { orgId: string; slug: string; leadId: string; primary: boolean }) {
-  const [pending, startTransition] = React.useTransition()
-  const router = useRouter()
-  const create = () =>
-    startTransition(async () => {
-      const result = await createStarterSiteAction({ orgId, leadId, idempotencyKey: crypto.randomUUID() })
-      if (!result.ok) {
-        toast.error(result.error)
-        return
-      }
-      toast.success(result.message ?? "Site criado.")
-      router.push(`/o/${slug}/prototypes/${result.data.prototypeId}`)
-    })
-  return (
-    <Button variant={primary ? "primary" : "secondary"} disabled={pending} onClick={create}>
-      {pending ? <Spinner aria-hidden /> : <LayoutTemplate aria-hidden />} Criar site com modelo pronto
-    </Button>
   )
 }
 
@@ -465,10 +445,10 @@ export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canReque
             {generatorAvailable && !overBudget ? (
               <>
                 <RequestDialog orgId={orgId} slug={slug} activeGuidelines={activeGuidelines} leadId={leadId} disabled={false} modelChoice={modelChoice} label={job?.status === "succeeded" ? "Gerar novamente com IA" : "Gerar site com IA"} />
-                <StarterButton orgId={orgId} slug={slug} leadId={leadId} primary={false} />
+                <StarterTemplatePicker orgId={orgId} slug={slug} leadId={leadId} primary={false} />
               </>
             ) : (
-              <StarterButton orgId={orgId} slug={slug} leadId={leadId} primary />
+              <StarterTemplatePicker orgId={orgId} slug={slug} leadId={leadId} primary />
             )}
           </div>
           {!generatorAvailable && generatorProblem ? (

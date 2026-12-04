@@ -3,7 +3,15 @@
 import { dbErrorMessage, toDbErrorCode } from "@leadstudio/db"
 import { resolveMedia } from "@leadstudio/ai/media"
 import { OPENROUTER_MODEL_ID } from "@leadstudio/ai/steps"
-import { auditSiteDocument, buildStarterSite, parseSiteDocument, starterMediaRequest, type MediaLibrary } from "@leadstudio/site-schema"
+import {
+  auditSiteDocument,
+  buildStarterSite,
+  parseSiteDocument,
+  STARTER_TEMPLATE_IDS,
+  starterMediaRequest,
+  type MediaLibrary,
+  type StarterTemplateId,
+} from "@leadstudio/site-schema"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
@@ -173,11 +181,12 @@ async function starterMedia(
   supabase: Awaited<ReturnType<typeof createClient>>,
   orgId: string,
   lead: Parameters<typeof starterMediaRequest>[0],
+  templateId: StarterTemplateId,
 ): Promise<MediaLibrary | undefined> {
   const sources = webStockSources(supabase)
   if (sources.length === 0) return undefined
   try {
-    return await resolveMedia(sources, starterMediaRequest(lead), {
+    return await resolveMedia(sources, starterMediaRequest(lead, templateId), {
       orgId,
       onWarning: (message, err) => logger.warn({ err }, message),
     })
@@ -191,6 +200,8 @@ const starterSchema = z.object({
   orgId: uuidSchema,
   leadId: uuidSchema,
   idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,80}$/),
+  /** Modelo visual escolhido na galeria (padrão: essencial). */
+  templateId: z.enum(STARTER_TEMPLATE_IDS).default("essencial"),
 })
 
 /**
@@ -201,7 +212,7 @@ const starterSchema = z.object({
 export async function createStarterSiteAction(input: unknown): Promise<ActionResult<{ jobId: string; prototypeId: string }>> {
   const parsed = parseInput(starterSchema, input)
   if (!parsed.ok) return parsed.result
-  const { orgId, leadId, idempotencyKey } = parsed.data
+  const { orgId, leadId, idempotencyKey, templateId } = parsed.data
 
   const ctx = await authorizeOrgAction(orgId, "generation.request")
   if (!ctx) return FORBIDDEN
@@ -217,8 +228,8 @@ export async function createStarterSiteAction(input: unknown): Promise<ActionRes
     .maybeSingle()
   if (!lead) return failure("Lead não encontrado.", { code: "not_found" })
 
-  const media = await starterMedia(supabase, orgId, lead)
-  const checked = parseSiteDocument(JSON.parse(JSON.stringify(buildStarterSite(lead, undefined, media))))
+  const media = await starterMedia(supabase, orgId, lead, templateId)
+  const checked = parseSiteDocument(JSON.parse(JSON.stringify(buildStarterSite(lead, undefined, media, templateId))))
   if (!checked.ok) {
     logger.error({ leadId, issues: checked.issues }, "modelo pronto gerou documento inválido")
     return failure("Não foi possível montar o site a partir do modelo.", { code: "validation_failed" })

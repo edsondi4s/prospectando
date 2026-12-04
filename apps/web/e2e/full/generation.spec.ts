@@ -45,9 +45,16 @@ test("sem worker, a IA não é oferecida e o site por modelo pronto é criado", 
 
   await page.goto(leadUrl)
   await page.getByRole("complementary", { name: "Resumo do lead" }).getByRole("button", { name: "Criar site com modelo pronto" }).click()
+  const templates = page.getByRole("dialog", { name: "Escolha um modelo de site" })
+  await templates.getByText("Editorial", { exact: true }).click()
+  await expect(templates.getByRole("radio", { name: /^Editorial/ })).toBeChecked()
+  await templates.getByRole("button", { name: "Criar site", exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/o/${slug}/prototypes/[0-9a-f-]{36}$`), { timeout: 20_000 })
   await expect(page.getByText(/Criada a partir de modelo pronto/)).toBeVisible()
   await expect(page.getByText("Seu carro em boas mãos").or(page.getByText("Diagnóstico claro e serviço bem feito")).first()).toBeVisible()
+  // Modelo premium: seções extras (como funciona e perguntas frequentes).
+  await expect(page.getByRole("heading", { name: "Como funciona" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Perguntas frequentes" })).toBeVisible()
 
   // Link público para o cliente: abre sem login, conta a visualização e pode ser revogado.
   const prototypeUrl = page.url()
