@@ -14,6 +14,8 @@ import { formatUsd } from "@/components/generation/job-view"
 import { ShareCard } from "@/components/prototypes/share-card"
 import { fontLabel, SitePreview } from "@/components/prototypes/site-preview"
 import { requireOrg } from "@/lib/auth"
+import { publicEnv, serverEnv } from "@/lib/env"
+import { decryptShareToken, shareKey } from "@/lib/share-token"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
 import { DeletePrototypeButton } from "@/components/prototypes/delete-prototypes"
@@ -90,13 +92,20 @@ export default async function PrototypePage({
     supabase.from("generation_jobs").select("cost_micros, steps, finished_at, engine, guidelines").eq("prototype_id", id).maybeSingle(),
     supabase
       .from("prototype_share_links")
-      .select("id, created_at, expires_at, revoked_at, view_count, last_viewed_at")
+      .select("id, created_at, expires_at, revoked_at, view_count, last_viewed_at, token_ciphertext")
       .eq("organization_id", ctx.org.id)
       .eq("prototype_id", id)
       .order("created_at", { ascending: false })
       .limit(20),
   ])
 
+  const canShareLinks = can(ctx.role, "generation.request")
+  const linkKey = shareKey(serverEnv().SHARE_LINK_KEY)
+  const shareKeyConfigured = linkKey !== null
+  const shareUrl = (linkId: string, ciphertext: string | null) => {
+    const token = linkKey && ciphertext ? decryptShareToken(ciphertext, linkId, linkKey) : null
+    return token ? `${publicEnv().NEXT_PUBLIC_APP_URL}/p/${token}` : null
+  }
   const theme = themeSchema.safeParse(proto.theme)
   const appliedGuidelines = guidelinesUsed(job.data)
   const globals = z.object({ header: z.unknown(), footer: z.unknown() }).safeParse(proto.globals)
@@ -173,7 +182,7 @@ export default async function PrototypePage({
           <ShareCard
             orgId={ctx.org.id}
             prototypeId={id}
-            canShare={can(ctx.role, "generation.request")}
+            canShare={canShareLinks}
             links={(shareLinks.data ?? []).map((l) => ({
               id: l.id,
               createdAt: l.created_at,
@@ -182,7 +191,10 @@ export default async function PrototypePage({
               revokedAt: l.revoked_at,
               viewCount: l.view_count,
               lastViewedAt: l.last_viewed_at,
+              // Link completo só para quem pode compartilhar e só enquanto ativo; o cifrado não sai do servidor.
+              url: canShareLinks && !l.revoked_at && !isPast(l.expires_at) ? shareUrl(l.id, l.token_ciphertext) : null,
             }))}
+            recoverable={shareKeyConfigured}
           />
 
           {appliedGuidelines ? (

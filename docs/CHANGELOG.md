@@ -455,3 +455,13 @@ Migration `20261213000100_bulk_delete` (`delete_leads` e `delete_prototypes`), a
 Migration `20261214000100_stock_media` (bucket `stock-media` e política de escrita), aplicada no projeto de desenvolvimento.
 - pgTAP `11_stock_media`: 10 testes; total local de 257.
 - Testes unitários dos três bancos com `fetch` falso (só em teste).
+
+## Link de compartilhamento copiável depois (2026-12-04)
+
+- O link para o cliente continua disponível para copiar e abrir depois de atualizar a página, enquanto estiver ativo (antes aparecia só na criação).
+- Guardado cifrado com `SHARE_LINK_KEY` (só no servidor); o banco continua validando o link pelo sha256. Sem a chave, vale o comportamento antigo.
+- Links criados antes desta mudança não podem ser recuperados: crie um novo e revogue o antigo.
+
+Migration `20261215000100_share_link_ciphertext` (coluna `token_ciphertext` e RPC `set_share_link_ciphertext`), aplicada no projeto de desenvolvimento.
+- pgTAP `12_share_link_ciphertext`: 8 testes; total local de 265.
+- E2E `generation.spec.ts` confere o link depois de recarregar.

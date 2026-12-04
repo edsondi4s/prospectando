@@ -93,6 +93,8 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE_KEY:-$ANON_KEY}"
             echo "NEXT_PUBLIC_APP_URL=http://localhost:3000"
             echo "MAILPIT_URL=${MAILPIT_URL:-${INBUCKET_URL:-http://127.0.0.1:54324}}"
+            # Chave descartável, gerada a cada execução (só para o teste).
+            echo "SHARE_LINK_KEY=$(openssl rand -base64 32)"
           } >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @leadstudio/web build

@@ -86,3 +86,5 @@ Implementação: `packages/security/permissions.ts` (fonte única) usada pelo se
 
 ## 5. LGPD
 Base legal documentada, flag `do_not_contact`, exportação e exclusão por titular, retenção configurável por org, minimização de dados coletados do Places, registro de consentimento por contato antes de qualquer automação futura.
+
+- **Links de compartilhamento recuperáveis**: o banco valida o link só pelo sha256 do token. Com `SHARE_LINK_KEY` (32 bytes, só no servidor do app), o token também é guardado cifrado (AES-256-GCM, com o id do link como dado associado) para a organização copiar o link de novo. O cifrado é gravado uma única vez pela RPC `set_share_link_ciphertext` (até 5 minutos depois da criação), é legível só pela organização (RLS) e decifrado só no servidor, para quem pode compartilhar e só enquanto o link está ativo. Um vazamento do banco sem a chave não expõe os links.

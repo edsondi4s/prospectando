@@ -524,6 +524,8 @@ export interface Database {
           last_viewed_at: string | null
           created_by: string | null
           created_at: string
+          /** Token cifrado pelo servidor do app (só ele tem a chave). */
+          token_ciphertext: string | null
         }
         Insert: never
         Update: never
@@ -677,6 +679,7 @@ export interface Database {
         Returns: { link_id: string; token: string; expires_at: string | null }[]
       }
       revoke_prototype_share_link: { Args: { p_link: string }; Returns: undefined }
+      set_share_link_ciphertext: { Args: { p_link: string; p_ciphertext: string }; Returns: undefined }
       get_shared_prototype: { Args: { p_token: string }; Returns: Json }
       save_generation_guideline: {
         Args: {

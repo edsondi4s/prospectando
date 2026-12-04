@@ -21,6 +21,8 @@ export interface ShareLinkView {
   revokedAt: string | null
   viewCount: number
   lastViewedAt: string | null
+  /** Link completo (decifrado no servidor), só para quem pode compartilhar e só enquanto ativo. */
+  url: string | null
 }
 
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" })
@@ -37,11 +39,14 @@ export function ShareCard({
   prototypeId,
   links,
   canShare,
+  recoverable,
 }: {
   orgId: string
   prototypeId: string
   links: ShareLinkView[]
   canShare: boolean
+  /** O servidor guarda o link cifrado (SHARE_LINK_KEY) e pode mostrá-lo de novo. */
+  recoverable: boolean
 }) {
   const [days, setDays] = React.useState<"7" | "30" | "none">("30")
   const [created, setCreated] = React.useState<string | null>(null)
@@ -61,11 +66,11 @@ export function ShareCard({
       router.refresh()
     })
 
-  const copy = async () => {
-    if (!created) return
+  const copy = async (url: string | null) => {
+    if (!url) return
     try {
-      await navigator.clipboard.writeText(created)
-      setCopied(true)
+      await navigator.clipboard.writeText(url)
+      if (url === created) setCopied(true)
       toast.success("Link copiado.")
     } catch {
       toast.error("Não foi possível copiar. Selecione o link e copie manualmente.")
@@ -106,11 +111,15 @@ export function ShareCard({
 
         {created ? (
           <div className="grid gap-2 rounded-lg border border-border bg-surface-2 p-3">
-            <Field id="share-url" label="Link criado" description="Copie agora: por segurança, o link completo só aparece uma vez.">
+            <Field
+              id="share-url"
+              label="Link criado"
+              description={recoverable ? "Você pode copiar este link de novo depois, na lista abaixo." : "Copie agora: o link completo só aparece uma vez."}
+            >
               {(p) => <Input {...p} readOnly value={created} onFocus={(e) => e.currentTarget.select()} />}
             </Field>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={copy}>
+              <Button size="sm" onClick={() => void copy(created)}>
                 {copied ? <Check aria-hidden /> : <Copy aria-hidden />} {copied ? "Copiado" : "Copiar link"}
               </Button>
               <Button size="sm" variant="secondary" asChild>
@@ -139,6 +148,25 @@ export function ShareCard({
                   <p className="text-xs text-muted-foreground">
                     Criado em {date.format(new Date(link.createdAt))}. {link.expiresAt ? `Expira em ${date.format(new Date(link.expiresAt))}.` : "Sem prazo."}
                   </p>
+                  {link.url ? (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <code className="min-w-0 flex-1 truncate rounded bg-surface-2 px-2 py-1 text-xs" title={link.url}>
+                        {link.url.replace(/^https?:\/\//, "")}
+                      </code>
+                      <Button size="sm" variant="secondary" onClick={() => void copy(link.url)} aria-label="Copiar este link">
+                        <Copy aria-hidden /> Copiar
+                      </Button>
+                      <Button size="sm" variant="ghost" asChild>
+                        <a href={link.url} target="_blank" rel="noopener noreferrer" aria-label="Abrir este link">
+                          <ExternalLink aria-hidden />
+                        </a>
+                      </Button>
+                    </div>
+                  ) : canShare && s.label === "Ativo" ? (
+                    <p className="text-xs text-muted-foreground">
+                      {recoverable ? "Link criado antes de poder ser copiado de novo." : "O link completo só aparece na criação."} Se perdeu, crie um novo e revogue este.
+                    </p>
+                  ) : null}
                   <p className="text-xs text-muted-foreground tabular-nums">
                     {link.viewCount === 0
                       ? "Ainda não foi aberto."

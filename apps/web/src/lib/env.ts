@@ -29,6 +29,16 @@ const serverSchema = z.object({
   UNSPLASH_ACCESS_KEY: z.string().min(20).max(200).optional().or(z.literal("").transform(() => undefined)),
   UNSPLASH_APP_NAME: z.string().regex(/^[a-z0-9_-]{1,40}$/i).default("leadstudio"),
   PIXABAY_API_KEY: z.string().min(20).max(200).optional().or(z.literal("").transform(() => undefined)),
+  /**
+   * Chave (32 bytes em base64) que cifra os links de compartilhamento para a
+   * organização copiar de novo. Sem ela, o link completo só aparece na criação.
+   * Gere com: openssl rand -base64 32
+   */
+  SHARE_LINK_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, "base64").length === 32, "SHARE_LINK_KEY precisa ter 32 bytes em base64 (openssl rand -base64 32).")
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
 })
 
 export type PublicEnv = z.infer<typeof publicSchema>
