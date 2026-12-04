@@ -189,6 +189,58 @@ export async function deleteLeadPermanentlyAction(input: unknown): Promise<Actio
   )
 }
 
+// --- Exclusão em lote ------------------------------------------------------------------
+
+const bulkLeadsSchema = z.object({
+  orgId: uuidSchema,
+  leadIds: z.array(uuidSchema).min(1, "Selecione ao menos um lead.").max(100, "Selecione até 100 leads por vez."),
+})
+
+/** Remove do Storage as imagens dos sites excluídos (falha só deixa arquivo órfão). */
+async function removeAssets(supabase: Awaited<ReturnType<typeof createClient>>, paths: string[]) {
+  for (let i = 0; i < paths.length; i += 500) {
+    const { error } = await supabase.storage.from(SITE_ASSETS_BUCKET).remove(paths.slice(i, i + 500))
+    if (error) logger.warn({ err: error, count: paths.length }, "imagens de itens excluídos não removidas")
+  }
+}
+
+/** Move vários leads para a lixeira (reversível; os sites continuam). */
+export async function trashLeadsAction(input: unknown): Promise<ActionResult<{ count: number }>> {
+  const parsed = parseInput(bulkLeadsSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "leads.delete")
+  if (!g.ok) return g.result
+  const { data, error } = await g.supabase
+    .from("leads")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("organization_id", parsed.data.orgId)
+    .in("id", parsed.data.leadIds)
+    .is("deleted_at", null)
+    .select("id")
+  if (error) return failure(dbErrorMessage(error))
+  const count = data.length
+  if (count === 0) return NOT_FOUND
+  revalidateOrg(g.ctx.org.slug)
+  return success({ count }, count === 1 ? "1 lead movido para a lixeira." : `${String(count)} leads movidos para a lixeira.`)
+}
+
+/** Exclui definitivamente vários leads junto com os sites deles. */
+export async function deleteLeadsPermanentlyAction(input: unknown): Promise<ActionResult<{ leads: number; prototypes: number }>> {
+  const parsed = parseInput(bulkLeadsSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "leads.delete")
+  if (!g.ok) return g.result
+  const { data, error } = await g.supabase.rpc("delete_leads", { p_org: parsed.data.orgId, p_leads: parsed.data.leadIds })
+  if (error) return failure(dbErrorMessage(error))
+  const row = data[0]
+  if (!row) return NOT_FOUND
+  await removeAssets(g.supabase, row.asset_paths)
+  revalidateOrg(g.ctx.org.slug)
+  const leads = row.leads === 1 ? "1 lead excluído" : `${String(row.leads)} leads excluídos`
+  const sites = row.prototypes === 0 ? "" : row.prototypes === 1 ? " junto com 1 site" : ` junto com ${String(row.prototypes)} sites`
+  return success({ leads: row.leads, prototypes: row.prototypes }, `${leads}${sites}.`)
+}
+
 // --- Notas --------------------------------------------------------------------------
 
 const addNoteSchema = z.object({ orgId: uuidSchema, leadId: uuidSchema, body: noteSchema })

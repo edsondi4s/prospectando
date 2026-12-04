@@ -20,6 +20,7 @@ export const PERMISSIONS = {
   "generation.request": ["admin", "manager", "developer", "sales"],
   "guidelines.manage": ["admin", "manager"],
   "prototypes.edit": ["admin", "manager", "developer"],
+  "prototypes.delete": ["admin", "manager"],
   "prototypes.publish": ["admin", "manager", "developer"],
   "domains.manage": ["admin", "developer"],
   "scripts.manage": ["admin", "developer"],

@@ -9,8 +9,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ChevronLeft, ChevronRight, Globe, Radar, Users } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
+import { RowCheckbox, SelectAllCheckbox, SelectionProvider } from "@/components/bulk-selection"
 import { CreateLeadDialog } from "@/components/leads/create-lead-dialog"
 import { ColorBadge, ScoreBadge } from "@/components/leads/lead-badges"
+import { LeadBulkActions } from "@/components/leads/lead-bulk-actions"
 import { LeadFilters } from "@/components/leads/lead-filters"
 import { DeleteLeadButton } from "@/components/leads/lead-widgets"
 import { requireOrg } from "@/lib/auth"
@@ -89,6 +91,7 @@ export default async function LeadsPage({
         canSeeOwners
       />
 
+      <SelectionProvider ids={canDelete ? items.map((l) => l.id) : []}>
       <Card className="overflow-hidden">
         {items.length === 0 ? (
           <EmptyState
@@ -104,6 +107,11 @@ export default async function LeadsPage({
           <Table>
             <TableHeader>
               <TableRow>
+                {canDelete ? (
+                  <TableHead className="w-10 pr-0">
+                    <SelectAllCheckbox label="Selecionar todos os leads desta página" />
+                  </TableHead>
+                ) : null}
                 <TableHead>Empresa</TableHead>
                 <TableHead className="hidden md:table-cell">Estágio</TableHead>
                 <TableHead>Score</TableHead>
@@ -123,6 +131,11 @@ export default async function LeadsPage({
                 const place = [lead.niche, [lead.city, lead.state].filter(Boolean).join(" - ")].filter(Boolean).join(" · ")
                 return (
                   <TableRow key={lead.id} className="relative">
+                    {canDelete ? (
+                      <TableCell className="w-10 pr-0">
+                        <RowCheckbox id={lead.id} label={`Selecionar ${lead.name}`} />
+                      </TableCell>
+                    ) : null}
                     <TableCell className="max-w-0 min-w-48">
                       <Link
                         href={`${base}/leads/${lead.id}`}
@@ -186,6 +199,8 @@ export default async function LeadsPage({
           </Table>
         )}
       </Card>
+      {canDelete ? <LeadBulkActions orgId={ctx.org.id} sitesByLead={Object.fromEntries(sitesByLead)} /> : null}
+      </SelectionProvider>
 
       {pages > 1 ? (
         <nav aria-label="Paginação" className="flex items-center justify-between gap-2 text-sm">

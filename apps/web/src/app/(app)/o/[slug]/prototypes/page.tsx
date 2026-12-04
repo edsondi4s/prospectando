@@ -1,4 +1,5 @@
 import { STEP_LABELS, type GenerationStep } from "@leadstudio/ai/steps"
+import { can } from "@leadstudio/security"
 import { Badge } from "@leadstudio/ui/badge"
 import { Card } from "@leadstudio/ui/card"
 import { EmptyState } from "@leadstudio/ui/empty-state"
@@ -7,6 +8,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { LayoutTemplate } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
+import { RowCheckbox, SelectAllCheckbox, SelectionProvider } from "@/components/bulk-selection"
+import { PrototypeBulkActions } from "@/components/prototypes/delete-prototypes"
 import { formatUsd, STATUS_LABELS, STATUS_TONES } from "@/components/generation/job-view"
 import { requireOrg } from "@/lib/auth"
 import { createClient } from "@/lib/supabase/server"
@@ -38,6 +41,7 @@ export default async function PrototypesPage({ params }: { params: Promise<{ slu
   ])
 
   const items = prototypes.data ?? []
+  const canDelete = can(ctx.role, "prototypes.delete")
   const recent = jobs.data ?? []
 
   return (
@@ -51,10 +55,16 @@ export default async function PrototypesPage({ params }: { params: Promise<{ slu
           description="Abra um lead e use “Gerar site” para criar o primeiro protótipo."
         />
       ) : (
+        <SelectionProvider ids={canDelete ? items.map((p) => p.id) : []}>
         <Card className="overflow-x-auto p-0">
           <Table>
             <TableHeader>
               <TableRow>
+                {canDelete ? (
+                  <TableHead className="w-10 pr-0">
+                    <SelectAllCheckbox label="Selecionar todos os protótipos" />
+                  </TableHead>
+                ) : null}
                 <TableHead>Protótipo</TableHead>
                 <TableHead>Lead</TableHead>
                 <TableHead>Páginas</TableHead>
@@ -64,6 +74,11 @@ export default async function PrototypesPage({ params }: { params: Promise<{ slu
             <TableBody>
               {items.map((p) => (
                 <TableRow key={p.id}>
+                  {canDelete ? (
+                    <TableCell className="w-10 pr-0">
+                      <RowCheckbox id={p.id} label={`Selecionar ${p.name}`} />
+                    </TableCell>
+                  ) : null}
                   <TableCell className="font-medium">
                     <Link href={`${base}/prototypes/${p.id}`} className="hover:underline">
                       {p.name}
@@ -85,6 +100,8 @@ export default async function PrototypesPage({ params }: { params: Promise<{ slu
             </TableBody>
           </Table>
         </Card>
+        {canDelete ? <PrototypeBulkActions orgId={ctx.org.id} /> : null}
+        </SelectionProvider>
       )}
 
       <section aria-labelledby="recent-generations" className="grid gap-3">

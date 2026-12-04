@@ -699,6 +699,8 @@ export interface Database {
         Returns: { job_id: string; prototype_id: string; created: boolean }[]
       }
       delete_lead: { Args: { p_org: string; p_lead: string }; Returns: { prototypes: number; asset_paths: string[] }[] }
+      delete_leads: { Args: { p_org: string; p_leads: string[] }; Returns: { leads: number; prototypes: number; asset_paths: string[] }[] }
+      delete_prototypes: { Args: { p_org: string; p_prototypes: string[] }; Returns: { prototypes: number; asset_paths: string[] }[] }
       save_prototype_draft: {
         Args: { p_prototype: string; p_revision: number; p_document: Json; p_settings?: Json | null }
         Returns: number

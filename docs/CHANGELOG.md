@@ -414,3 +414,19 @@ Cada tipo de seção ganhou layouts estruturalmente diferentes, escolhidos em mi
 - Animações de entrada: o que já está na tela ao abrir o site aparece direto. Antes, começava transparente e podia ser lido pela verificação de acessibilidade no meio do esmaecimento; isso também atrasava o LCP. Só o conteúdo abaixo da dobra anima ao rolar.
 
 **Verificado:** 59 layouts renderizados no navegador em computador e celular (390 px), sem erros no console e sem rolagem horizontal.
+
+## Exclusão em lote de leads e protótipos (2026-12-04)
+- **Leads:** caixa de seleção em cada linha e "selecionar todos desta página". A barra de ações mostra quantos estão selecionados e oferece:
+  - mover para a lixeira (reversível; os sites continuam);
+  - excluir definitivamente (exige confirmação). Leva junto os sites de cada lead, e a confirmação informa quantos.
+- **Protótipos:** a mesma seleção na lista, mais o botão "Excluir" na página do protótipo. A exclusão apaga páginas, versões, links compartilhados, imagens enviadas, pixels e scripts. O lead continua.
+- **Permissões:** só Admin e Gerente (`leads.delete` e a nova `prototypes.delete`), checado na action e no banco.
+- **Limites e segurança:**
+  - até 100 itens por vez;
+  - ids de outra organização são ignorados;
+  - uma auditoria por item (`lead.deleted`, `prototype.deleted`), sem o nome do lead.
+- As imagens dos sites excluídos são removidas do Storage depois da exclusão no banco.
+
+Migration `20261213000100_bulk_delete` (`delete_leads` e `delete_prototypes`), aplicada no projeto de desenvolvimento.
+- pgTAP `10_bulk_delete`: 16 testes; total local de 247.
+- E2E `e2e/full/bulk-delete.spec.ts`.

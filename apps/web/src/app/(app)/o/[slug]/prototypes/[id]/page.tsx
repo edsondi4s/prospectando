@@ -16,6 +16,7 @@ import { fontLabel, SitePreview } from "@/components/prototypes/site-preview"
 import { requireOrg } from "@/lib/auth"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
+import { DeletePrototypeButton } from "@/components/prototypes/delete-prototypes"
 
 export const metadata: Metadata = { title: "Protótipo" }
 
@@ -117,11 +118,16 @@ export default async function PrototypePage({
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-semibold tracking-tight">{proto.name}</h1>
           <Badge tone="primary">Rascunho</Badge>
-          {can(ctx.role, "prototypes.edit") ? (
-            <Link href={`${base}/prototypes/${id}/edit`} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
-              <PencilRuler aria-hidden /> Editar site
-            </Link>
-          ) : null}
+          <span className="ml-auto flex items-center gap-2">
+            {can(ctx.role, "prototypes.delete") ? (
+              <DeletePrototypeButton orgId={ctx.org.id} prototypeId={id} name={proto.name} slug={ctx.org.slug} />
+            ) : null}
+            {can(ctx.role, "prototypes.edit") ? (
+              <Link href={`${base}/prototypes/${id}/edit`} className={buttonVariants({ size: "sm" })}>
+                <PencilRuler aria-hidden /> Editar site
+              </Link>
+            ) : null}
+          </span>
         </div>
         <p className="text-sm text-muted-foreground">
           Criado em {dateTime.format(new Date(proto.created_at))}

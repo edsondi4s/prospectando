@@ -41,4 +41,6 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "auth.sessions_revoked": "Outras sessões encerradas",
   "auth.session_revoked": "Sessão encerrada",
   "profile.updated": "Perfil atualizado",
+  "lead.deleted": "Lead excluído",
+  "prototype.deleted": "Protótipo excluído",
 }
