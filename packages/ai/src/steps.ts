@@ -7,6 +7,7 @@ import {
   SECTION_CONTENT_SCHEMAS,
   layoutSchema,
   SECTION_KINDS,
+  SECTION_VARIANTS,
   sectionKindSchema,
   type SectionKind,
 } from "@leadstudio/site-schema"
@@ -188,6 +189,14 @@ export const copywritingOutput = z
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 
+const variantEnum = <K extends SectionKind>(kind: K) => z.enum(SECTION_VARIANTS[kind].map((v) => v.id) as [string, ...string[]])
+
+/** Modelo visual de cada tipo de seção (os mesmos do editor e dos modelos prontos). */
+export const sectionVariantsSchema = z
+  .object(Object.fromEntries(SECTION_KINDS.map((k) => [k, variantEnum(k).optional()])) as Record<SectionKind, z.ZodOptional<z.ZodEnum<Record<string, string>>>>)
+  .strict()
+export type SectionVariantsChoice = Partial<Record<SectionKind, string>>
+
 export const visualIdentityOutput = z
   .object({
     colors: z
@@ -218,6 +227,8 @@ export const visualIdentityOutput = z
       })
       .strict()
       .optional(),
+    /** Modelo de cada seção. Opcional para saídas da v1–v5; a v6 exige. */
+    sections: sectionVariantsSchema.optional(),
     rationale: s(300),
   })
   .strict()

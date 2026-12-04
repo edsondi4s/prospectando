@@ -496,3 +496,10 @@ Migration `20261215000100_share_link_ciphertext` (coluna `token_ciphertext` e RP
 - **Raciocínio:** pedidos ao OpenRouter enviam raciocínio baixo e fora da resposta, para os modelos que pensam antes de responder não gastarem o limite de saída; modelos sem raciocínio ignoram o campo.
 - Testes: uma chamada por página com o site completo no checkpoint, repetição após corte com a instrução de resposta curta e falha só depois de esgotar as tentativas.
 - **Resposta vazia por raciocínio:** quando o modelo gasta todo o limite pensando e não devolve texto (visto com um modelo gratuito na etapa "Identidade visual"), o registro da chamada diz isso e a nova tentativa dobra o limite de saída (até o teto do provedor). Com `openrouter/free`, cada tentativa pode cair em outro modelo.
+
+## Sites da IA com os modelos de seção premium (2026-12-04)
+
+- **Modelo por seção:** a identidade visual (prompt v6) passa a escolher o modelo de cada seção no mesmo catálogo do editor e dos modelos prontos (abertura com card sobre a foto, painel, vídeo; serviços numerados, passo a passo, faixa; galeria em mosaico ou alturas variadas; perguntas em sanfona; chamada em card ou com foto de fundo etc.). A etapa recebe a estrutura das páginas e é reparada se faltar modelo para alguma seção usada ou se tudo ficar no modelo mais simples. As diretrizes da agência sobre seções, abertura, galeria e movimento são traduzidas para esses modelos.
+- **Sem foto, sem buraco:** se o banco de mídia não trouxer a imagem, o modelo escolhido vira um equivalente tipográfico (abertura "Tipográfico", sobre "Editorial", chamada centralizada; vídeo vira foto de fundo quando só há foto). O vídeo de fundo é buscado quando a abertura escolhida é vídeo ou foto de fundo.
+- **Home como vitrine:** a estrutura das páginas (prompt v4) pede de 5 a 8 seções na página inicial, sempre com serviços, e de 2 a 5 nas demais.
+- Saídas antigas (sem modelo por seção) continuam usando o padrão do layout do tema.

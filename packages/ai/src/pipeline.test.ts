@@ -17,6 +17,7 @@ import {
   type StructuredRequest,
   type StructuredResponse,
 } from "./index"
+import { sectionVariantFor } from "./compose"
 import type { MediaRequest } from "./media"
 import { dataBlock } from "./prompts/shared"
 import { AnthropicProvider } from "./providers/anthropic"
@@ -63,7 +64,7 @@ const FIXTURES: { [S in LlmStep]: StepOutput<S> } = {
   },
   page_structure: {
     pages: [
-      { path: "/", sections: ["hero", "services", "faq"] },
+      { path: "/", sections: ["hero", "about", "services", "faq", "cta"] },
       { path: "/contato", sections: ["contact"] },
     ],
   },
@@ -87,6 +88,15 @@ const FIXTURES: { [S in LlmStep]: StepOutput<S> } = {
             },
           },
           {
+            kind: "about",
+            content: {
+              heading: "Feito no bairro desde cedo",
+              paragraphs: ["A Padaria Sol assa pães de fermentação natural todos os dias."],
+              highlights: ["Fermentação natural"],
+              imageDescription: "Padeiro moldando massa na bancada",
+            },
+          },
+          {
             kind: "services",
             content: {
               heading: "O que fazemos",
@@ -106,6 +116,10 @@ const FIXTURES: { [S in LlmStep]: StepOutput<S> } = {
                 { question: "Como faço um pedido?", answer: "Pelo WhatsApp ou telefone." },
               ],
             },
+          },
+          {
+            kind: "cta",
+            content: { headline: "Encomende para o seu café", text: "Fale com a gente e combine o pedido.", cta: { label: "Fazer pedido", target: "whatsapp" } },
           },
         ],
       },
@@ -140,6 +154,7 @@ const FIXTURES: { [S in LlmStep]: StepOutput<S> } = {
     shadows: "soft",
     layout: { hero: "centered", about: "image-right", features: "list", cards: "elevated", header: "brand", headings: "normal", rhythm: "contrast" },
     imagery: { keywords: ["sourdough bread", "bakery counter"], videoQuery: "baker kneading dough" },
+    sections: { hero: "panel", about: "image-left", services: "numbered", faq: "accordion-split", cta: "card", contact: "cards" },
     rationale: "Tons quentes de forno com boa leitura.",
   },
 }
@@ -298,7 +313,9 @@ describe("pipeline de geração", () => {
   })
 
   it("layout escolhido na identidade visual vai para o tema e muda a composição", async () => {
-    const provider = new FakeProvider()
+    // Saída antiga, sem modelo por seção: vale o padrão do layout.
+    const { sections: _omit, ...legacy } = FIXTURES.visual_identity
+    const provider = new FakeProvider((step) => (step === "visual_identity" ? { text: JSON.stringify(legacy) } : undefined))
     const result = await harness(provider).run()
     expect(result.document.theme.layout).toMatchObject({ hero: "centered", header: "brand", rhythm: "contrast" })
     const header = result.document.globals.header as { style?: { base?: { background?: string } } }
@@ -318,7 +335,7 @@ describe("pipeline de geração", () => {
     expect(repaired[1]?.request.repair?.issues.join(" ")).toContain("layout")
   })
 
-  it("identidade visual sem imagery é reparada; v5 está ativa", async () => {
+  it("identidade visual sem imagery é reparada; v6 está ativa", async () => {
     const { imagery: _omit, ...withoutImagery } = FIXTURES.visual_identity
     const provider = new FakeProvider((step, call) => (step === "visual_identity" && call === 1 ? { text: JSON.stringify(withoutImagery) } : undefined))
     await harness(provider).run()
@@ -326,7 +343,7 @@ describe("pipeline de geração", () => {
     expect(reqs).toHaveLength(2)
     expect(reqs[1]?.request.repair?.issues.join(" ")).toContain("imagery")
     expect(reqs[0]?.request.system).toContain("immersive")
-    expect(ACTIVE_PROMPTS.visual_identity.version).toBe(5)
+    expect(ACTIVE_PROMPTS.visual_identity.version).toBe(6)
   })
 
   it("fotos do banco licenciado substituem placeholders; vídeo só no hero imersivo", async () => {
@@ -365,6 +382,48 @@ describe("pipeline de geração", () => {
     const result = await h.run()
     expect(result.prototypeId).toBe("proto-1")
     expect(h.checkpoints.find((c) => c.step === "composition")?.output).toMatchObject({ media: null })
+  })
+
+  it("modelo de cada seção escolhido pela identidade visual vai para o documento", async () => {
+    const result = await harness(new FakeProvider()).run()
+    const variants = (result.document.pages[0]?.root.children ?? []).map((n) => {
+      const src = (n.props as { source?: { kind: string; variant: string } }).source
+      return src ? `${src.kind}:${src.variant}` : null
+    })
+    // Sem banco de mídia no harness padrão, os modelos com foto ficam como escolhidos.
+    expect(variants).toEqual(["hero:panel", "about:image-left", "services:numbered", "faq:accordion-split", "cta:card"])
+  })
+
+  it("identidade visual sem modelo por seção é reparada", async () => {
+    const { sections: _omit, ...without } = FIXTURES.visual_identity
+    const provider = new FakeProvider((step, call) => (step === "visual_identity" && call === 1 ? { text: JSON.stringify(without) } : undefined))
+    await harness(provider).run()
+    const reqs = provider.requests.filter((r) => r.step === "visual_identity")
+    expect(reqs).toHaveLength(2)
+    expect(reqs[1]?.request.repair?.issues.join(" ")).toMatch(/sections: .*faltam hero/)
+    expect(reqs[0]?.request.system).toContain("accordion-split")
+    expect(reqs[0]?.request.user).toContain("estrutura")
+  })
+
+  it("home enxuta demais é reparada para virar vitrine completa", async () => {
+    const thin = { pages: [{ path: "/", sections: ["hero", "services", "faq"] }, { path: "/contato", sections: ["contact"] }] }
+    const provider = new FakeProvider((step, call) => (step === "page_structure" && call === 1 ? { text: JSON.stringify(thin) } : undefined))
+    await harness(provider).run()
+    const reqs = provider.requests.filter((r) => r.step === "page_structure")
+    expect(reqs).toHaveLength(2)
+    expect(reqs[1]?.request.repair?.issues.join(" ")).toContain("use de 5 a 8")
+  })
+
+  it("sem a foto, modelos que dependem de imagem viram tipográficos; vídeo só com vídeo", () => {
+    const photo = { kind: "stock", provider: "pexels", url: "https://images.pexels.com/photos/1/a.jpeg", width: 1600, height: 1067, credit: { name: "Ana", url: "https://www.pexels.com/@ana" } } as const
+    const lib = { images: { foto: photo } }
+    expect(sectionVariantFor("hero", { imageDescription: "foto" }, "panel", lib)).toBe("panel")
+    expect(sectionVariantFor("hero", { imageDescription: "outra" }, "panel", lib)).toBe("minimal")
+    expect(sectionVariantFor("hero", { imageDescription: "foto" }, "video", lib)).toBe("immersive")
+    expect(sectionVariantFor("about", { imageDescription: "outra" }, "overlap", lib)).toBe("editorial")
+    expect(sectionVariantFor("cta", {}, "background", lib)).toBe("centered")
+    expect(sectionVariantFor("services", {}, "band", lib)).toBe("band")
+    expect(sectionVariantFor("services", {}, undefined, lib)).toBeUndefined()
   })
 
   it("sem diretrizes, o bloco informa que não há nenhuma", async () => {

@@ -3,12 +3,12 @@ import { z } from "zod"
 import type { LlmStep, PipelineState } from "../steps"
 import { analyzeLeadV1 } from "./analyze_lead/v1"
 import { copywritingV3 } from "./copywriting/v3"
-import { pageStructureV3 } from "./page_structure/v3"
+import { pageStructureV4 } from "./page_structure/v4"
 import { positioningV2 } from "./positioning/v2"
 import { segmentV1 } from "./segment/v1"
 import { renderTemplate, type PromptDefinition } from "./shared"
 import { sitePlanV2 } from "./site_plan/v2"
-import { visualIdentityV5 } from "./visual_identity/v5"
+import { visualIdentityV6 } from "./visual_identity/v6"
 
 export { BASE_RULES, dataBlock, renderTemplate, type PromptDefinition } from "./shared"
 export { GUIDELINES_RULES, guidelinesBlock } from "./guidelines"
@@ -19,9 +19,9 @@ export const ACTIVE_PROMPTS: { [S in LlmStep]: PromptDefinition<S> } = {
   segment: segmentV1,
   positioning: positioningV2,
   site_plan: sitePlanV2,
-  page_structure: pageStructureV3,
+  page_structure: pageStructureV4,
   copywriting: copywritingV3,
-  visual_identity: visualIdentityV5,
+  visual_identity: visualIdentityV6,
 }
 
 const hashCache = new WeakMap<object, string>()

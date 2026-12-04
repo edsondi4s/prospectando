@@ -66,12 +66,45 @@ export function mediaRequestFor(state: PipelineState): MediaRequest {
       }
     }
   }
+  const heroVariant = visual.sections?.hero ?? visual.layout?.hero
+  const wantsVideo = heroVariant === "immersive" || heroVariant === "video"
   return {
     descriptions: [...primary, ...secondary],
     keywords: visual.imagery?.keywords ?? [],
-    videoQuery: visual.layout?.hero === "immersive" ? (visual.imagery?.videoQuery ?? visual.imagery?.keywords[0]) : undefined,
+    videoQuery: wantsVideo ? (visual.imagery?.videoQuery ?? visual.imagery?.keywords[0]) : undefined,
     segment: state.segment?.segment,
   }
+}
+
+/** Modelos que dependem de foto (ou vídeo) e o substituto tipográfico quando ela não vem. */
+const NEEDS_IMAGE: Partial<Record<SectionKind, { variants: readonly string[]; fallback: string }>> = {
+  hero: { variants: ["split", "split-reverse", "centered", "immersive", "background-center", "overlap", "panel"], fallback: "minimal" },
+  about: { variants: ["image-left", "image-right", "image-top", "background", "overlap"], fallback: "editorial" },
+}
+
+/**
+ * Modelo escolhido pela identidade visual para a seção, trocado por um sem
+ * foto quando o banco de mídia não trouxe a imagem (nada de espaço vazio).
+ * Sem escolha (saídas antigas), vale o padrão do layout do tema.
+ */
+export function sectionVariantFor(
+  kind: SectionKind,
+  content: Record<string, unknown>,
+  chosen: string | undefined,
+  media: MediaLibrary | undefined,
+): string | undefined {
+  if (!chosen) return undefined
+  if (!media) return chosen
+  const description = typeof content.imageDescription === "string" ? content.imageDescription : undefined
+  const hasImage = Boolean(description && media.images[description])
+  if (kind === "hero" && chosen === "video") {
+    if (media.heroVideo) return chosen
+    return hasImage ? "immersive" : "minimal"
+  }
+  if (kind === "cta" && chosen === "background" && !media.ctaImage) return "centered"
+  const rule = NEEDS_IMAGE[kind]
+  if (rule?.variants.includes(chosen) && !hasImage) return rule.fallback
+  return chosen
 }
 
 /**
@@ -114,7 +147,8 @@ export function composeDocument(state: PipelineState, newId: () => string = defa
         const cta = content[key] as { target: CtaTarget } | undefined
         if (cta && typeof cta === "object") cta.target = safeTarget(cta.target, kinds)
       }
-      return composeSection(section.kind, content as SectionContent<SectionKind>, ctx, i === 0)
+      const variant = sectionVariantFor(section.kind, content, visual.sections?.[section.kind], media)
+      return composeSection(section.kind, content as SectionContent<SectionKind>, ctx, i === 0, variant ? { variant } : {})
     })
     const title = plan.pages.find((p) => p.path === page.path)?.title ?? page.seo.title
     return {
