@@ -33,6 +33,12 @@ const CATALOG = {
     model("google/lyria-3-pro-preview", { architecture: { output_modalities: ["text", "audio"] } }),
     model("google/lyria-3-sem-saidas", { architecture: {} }),
     model("openai/gpt-4o-audio-preview", { architecture: {} }),
+    model("google/gemini-2.5-pro", { created: 7 }),
+    model("mistralai/mistral-7b-instruct"),
+    model("qwen/qwen3-coder"),
+    model("openai/gpt-4o-search-preview"),
+    model("meta-llama/llama-3.3-70b-instruct", { context_length: 8_000 }),
+    model("nousresearch/hermes-3-405b"),
     model("x/preco-variavel", { pricing: { prompt: "-1", completion: "-1" } }),
     model("id inválido"),
   ],
@@ -59,7 +65,16 @@ describe("catálogo de modelos do OpenRouter", () => {
 
   it("recomenda o mais novo de cada família e o gratuito com maior contexto", () => {
     const rec = recommend(parseModels(CATALOG)).map((r) => r.model.id)
-    expect(rec).toEqual(["anthropic/claude-sonnet-4.5", "google/gemini-2.5-flash", "openai/gpt-5-mini", "qwen/qwen3-235b-a22b:free"])
+    expect(rec).toEqual(["anthropic/claude-sonnet-4.5", "google/gemini-2.5-flash", "google/gemini-2.5-pro", "openai/gpt-5-mini", "qwen/qwen3-235b-a22b:free"])
+  })
+
+  it("marca como adequados para sites só famílias boas em JSON longo e português", () => {
+    const forSites = parseModels(CATALOG).filter((m) => m.forSites).map((m) => m.id)
+    expect(forSites).toEqual(expect.arrayContaining(["anthropic/claude-sonnet-4.5", "google/gemini-2.5-flash-lite", "google/gemini-2.5-pro", "openai/gpt-5-mini", "meta-llama/llama-3.3-70b-instruct:free"]))
+    // Pequeno, de código, de busca, contexto curto ou família não avaliada.
+    for (const id of ["mistralai/mistral-7b-instruct", "qwen/qwen3-coder", "openai/gpt-4o-search-preview", "meta-llama/llama-3.3-70b-instruct", "nousresearch/hermes-3-405b"]) {
+      expect(forSites).not.toContain(id)
+    }
   })
 
   it("busca uma vez e guarda em cache; falha sem cache devolve null", async () => {

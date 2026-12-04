@@ -72,7 +72,7 @@ function rememberModel(orgId: string, model: string) {
   }
 }
 
-/** Seleção do modelo do OpenRouter: recomendados, gratuitos, pagos ou id digitado. */
+/** Seleção do modelo: recomendados, outros adequados para sites (gratuitos e pagos) ou id digitado. */
 function ModelPicker({ choice, value, onChange, error }: { choice: ModelChoice; value: string; onChange: (v: string) => void; error?: string | undefined }) {
   const known = new Map(choice.models.map((m) => [m.id, m]))
   const listed = value === "" || known.has(value)
@@ -128,12 +128,12 @@ function ModelPicker({ choice, value, onChange, error }: { choice: ModelChoice; 
               </optgroup>
             ) : null}
             {free.length > 0 ? (
-              <optgroup label="Gratuitos">
+              <optgroup label="Também adequados — gratuitos">
                 {free.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}
               </optgroup>
             ) : null}
             {paid.length > 0 ? (
-              <optgroup label="Pagos">
+              <optgroup label="Também adequados — pagos (do mais barato)">
                 {paid.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}
               </optgroup>
             ) : null}

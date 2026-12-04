@@ -22,6 +22,8 @@ export interface OpenRouterModel {
   inputPerMillion: number
   outputPerMillion: number
   created: number
+  /** Adequado para gerar sites (família boa em JSON longo e português, contexto amplo). */
+  forSites: boolean
 }
 
 export interface ModelCatalog {
@@ -78,28 +80,56 @@ export function parseModels(json: unknown): OpenRouterModel[] {
       inputPerMillion: input,
       outputPerMillion: output,
       created: m.data.created ?? 0,
+      forSites: false,
     })
   }
+  for (const m of out) m.forSites = isSiteSuitable(m)
   return out.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+}
+
+/**
+ * Famílias adequadas para gerar sites: seguem o esquema JSON em respostas
+ * longas e escrevem bem em português. Ficam de fora variantes de código,
+ * visão, busca, raciocínio lento, versões de teste e modelos pequenos.
+ */
+const SITE_FAMILIES = [
+  /^anthropic\/claude-/,
+  /^google\/gemini-[\d.]+-(pro|flash)/,
+  /^google\/gemini-(pro|flash)-latest/,
+  /^openai\/gpt-(4o|4\.1|5)/,
+  /^deepseek\/deepseek-(chat|v\d)/,
+  /^qwen\/qwen(3|-2\.5-72b|-max|-plus)/,
+  /^meta-llama\/llama-(3\.3-70b|4-(maverick|scout))/,
+  /^mistralai\/mistral-(large|medium)/,
+  /^x-ai\/grok-\d/,
+  /^moonshotai\/kimi-k2/,
+  /^z-ai\/glm-4\.[5-9]/,
+]
+const NOT_FOR_SITES = /preview|exp|beta|thinking|search|online|research|realtime|audio|vision|-vl|coder|codex|code-|math|distill|nano|tiny|instant|(^|[-/:])(\d|[12]\d)(\.\d+)?b($|[-:])/i
+const MIN_SITE_CONTEXT = 64_000
+
+export function isSiteSuitable(m: Pick<OpenRouterModel, "id" | "contextLength">): boolean {
+  return m.contextLength >= MIN_SITE_CONTEXT && SITE_FAMILIES.some((f) => f.test(m.id)) && !NOT_FOR_SITES.test(m.id)
 }
 
 /**
  * Famílias recomendadas para gerar sites (JSON grande e bem formado, texto em
  * português). Para cada uma, entra o modelo mais novo que existir no catálogo.
  */
-const RECOMMENDATIONS: { match: RegExp; exclude?: RegExp; why: string }[] = [
+const RECOMMENDATIONS: { match: RegExp; exclude?: RegExp; free?: boolean; why: string }[] = [
   { match: /^anthropic\/claude-sonnet/, why: "Melhor qualidade de texto e design; pago (alguns centavos por site)." },
-  { match: /^google\/gemini-[\d.]+-flash(?!-lite)/, exclude: /image|preview|exp/, why: "Rápido, barato e muito bom em JSON; ótimo custo-benefício." },
-  { match: /^openai\/gpt-[\d.]+-mini/, exclude: /audio|search|realtime/, why: "Barato e confiável no formato; bom português." },
+  { match: /^google\/gemini-[\d.]+-flash(?!-lite)/, why: "Rápido, barato e muito bom em JSON; ótimo custo-benefício." },
+  { match: /^google\/gemini-[\d.]+-pro/, why: "Textos mais elaborados que o Flash; custo médio." },
+  { match: /^openai\/gpt-[\d.]+-mini/, why: "Barato e confiável no formato; bom português." },
   { match: /^deepseek\/deepseek-(chat|v[\d.]+)/, exclude: /:free$/, why: "Muito barato, boa escrita." },
-  { match: /:free$/, exclude: /vl|vision|embed|guard|tts/i, why: "Gratuito: maior janela de contexto entre os gratuitos com resposta estruturada. Pode falhar em etapas longas." },
+  { match: /:free$/, free: true, why: "Gratuito com a maior janela de contexto entre os adequados. Pode falhar ou demorar em horários de pico." },
 ]
 
 export function recommend(models: OpenRouterModel[]): ModelCatalog["recommended"] {
   const out: ModelCatalog["recommended"] = []
   for (const rec of RECOMMENDATIONS) {
-    const candidates = models.filter((m) => rec.match.test(m.id) && !rec.exclude?.test(m.id))
-    const best = rec.match.source === ":free$"
+    const candidates = models.filter((m) => m.forSites && rec.match.test(m.id) && !rec.exclude?.test(m.id))
+    const best = rec.free
       ? candidates.sort((a, b) => b.contextLength - a.contextLength || b.created - a.created)[0]
       : candidates.sort((a, b) => b.created - a.created)[0]
     if (best && !out.some((r) => r.model.id === best.id)) out.push({ model: best, why: rec.why })
