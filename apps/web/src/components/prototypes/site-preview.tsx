@@ -24,7 +24,7 @@ import {
 import type * as React from "react"
 import { assetUrl, stockSrc, stockVideoSrc } from "@/lib/site-assets"
 import "./site-fonts"
-import { BackdropVideo, SiteAnchors, SiteMotion } from "./site-motion"
+import { BackdropVideo, SiteAnchors, SiteHeaderOverlay, SiteMotion } from "./site-motion"
 
 /**
  * Renderiza o SiteDocument (catálogo fechado de componentes com os tokens do
@@ -63,6 +63,8 @@ interface Ctx {
   radius: Theme["radius"]
   /** Dentro de seção com foto/vídeo e camada escura: títulos maiores. */
   onMedia?: boolean
+  /** Cabeçalho transparente por cima da abertura com foto (site navegável). */
+  overlayHeader?: boolean
 }
 
 const FALLBACK: Record<"sans" | "serif" | "display", string> = {
@@ -426,7 +428,14 @@ function SiteHeader({ node, ctx, className, css }: { node: HeaderNode; ctx: Ctx;
       </span>
     </details>
   ) : null
-  const shell = cn(className, "border-x-0 border-t-0 py-0", mode.interactive && "backdrop-blur-xl backdrop-saturate-150")
+  const shell = cn(
+    className,
+    "border-x-0 border-t-0 py-0",
+    mode.interactive && "backdrop-blur-xl backdrop-saturate-150",
+    // Sobre a abertura com foto e no topo da página: transparente, texto claro.
+    ctx.overlayHeader &&
+      "transition-[background-color,color,border-color,backdrop-filter] duration-300 group-data-[top]/hdr:!border-transparent group-data-[top]/hdr:!bg-transparent group-data-[top]/hdr:!text-white group-data-[top]/hdr:backdrop-blur-none",
+  )
   const shellStyle = { ...css, ...glass, borderColor: "color-mix(in srgb, currentColor 12%, transparent)" }
 
   if (variant === "centered") {
@@ -595,7 +604,8 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
             style={{ ...css, background: undefined, ...(dark ? ON_DARK : {}) }}
           >
             <BackdropLayer backdrop={backdrop} hero={hero} video={showVideo} />
-            <div className="w-full">
+            {/* Com o cabeçalho por cima da foto, o conteúdo desce a altura dele. */}
+            <div className={cn("w-full", hero && ctx.overlayHeader && "pt-[var(--site-header-h,4rem)] @3xl:pt-[var(--site-header-h,5rem)]")}>
               {node.children?.map((c) => <Node key={c.id} node={c} ctx={inner} />)}
             </div>
             {showVideo && backdrop.video ? (
@@ -825,7 +835,12 @@ export function SitePreview({
   root: SiteNode
   mode?: RenderMode
 }) {
-  const ctx: Ctx = { mode, scale: theme.typography.scale, layout: theme.layout ?? LAYOUT_DEFAULTS, radius: theme.radius }
+  // Abertura com foto e camada escura no topo: a foto começa atrás do cabeçalho.
+  const first = root.children?.[0]
+  const overlayHeader = Boolean(
+    mode.interactive && header && first?.type === "section" && first.props.label === "hero" && first.props.backdrop?.overlay === "dark",
+  )
+  const ctx: Ctx = { mode, scale: theme.typography.scale, layout: theme.layout ?? LAYOUT_DEFAULTS, radius: theme.radius, overlayHeader }
   const vars = {
     ...themeVars(theme.colors),
     "--site-font-heading": fontStack(theme.typography.heading),
@@ -841,7 +856,22 @@ export function SitePreview({
     >
       {mode.reduceMotion ? null : <SiteMotion />}
       {mode.interactive ? <SiteAnchors /> : null}
-      {header ? mode.interactive ? <header className="sticky top-0 z-40"><Node node={header} ctx={ctx} /></header> : <Node node={header} ctx={ctx} /> : null}
+      {overlayHeader ? <SiteHeaderOverlay /> : null}
+      {header ? (
+        mode.interactive ? (
+          overlayHeader ? (
+            <header data-overlay data-top className="group/hdr sticky top-0 z-40 -mb-[var(--site-header-h,4rem)] @3xl:-mb-[var(--site-header-h,5rem)]">
+              <Node node={header} ctx={ctx} />
+            </header>
+          ) : (
+            <header className="sticky top-0 z-40">
+              <Node node={header} ctx={ctx} />
+            </header>
+          )
+        ) : (
+          <Node node={header} ctx={ctx} />
+        )
+      ) : null}
       {mode.interactive ? (
         <main>
           <Node node={root} ctx={ctx} />

@@ -135,3 +135,30 @@ export function SiteAnchors() {
   }, [])
   return <span ref={ref} hidden />
 }
+
+/**
+ * Cabeçalho sobre a abertura com foto: mede a altura do cabeçalho (para a
+ * foto começar no topo da página, por trás dele) e marca `data-top` enquanto
+ * a página está no topo, quando o cabeçalho fica transparente. Ao rolar, ele
+ * volta à cor de fundo com desfoque.
+ */
+export function SiteHeaderOverlay() {
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const root = ref.current?.parentElement
+    const header = root?.querySelector<HTMLElement>(":scope > header[data-overlay]")
+    if (!root || !header) return
+    const measure = () => root.style.setProperty("--site-header-h", `${Math.round(header.getBoundingClientRect().height)}px`)
+    const onScroll = () => header.toggleAttribute("data-top", window.scrollY < 24)
+    measure()
+    onScroll()
+    const observer = new ResizeObserver(measure)
+    observer.observe(header)
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      observer.disconnect()
+      window.removeEventListener("scroll", onScroll)
+    }
+  }, [])
+  return <span ref={ref} hidden />
+}

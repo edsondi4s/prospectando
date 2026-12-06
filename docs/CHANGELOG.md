@@ -510,3 +510,9 @@ Migration `20261215000100_share_link_ciphertext` (coluna `token_ciphertext` e RP
 - Filtros por nicho e cidade (só os que existem na organização, com contagem), origem (gerado com IA ou modelo pronto), status e ordenação (mais recentes, mais antigos, cliente A–Z). Tudo fica na URL, então dá para compartilhar ou voltar com o histórico.
 - A tabela ganhou as colunas Nicho, Cidade e Origem; paginação de 50 em 50 e aviso quando nenhum protótipo atende aos filtros. A seleção em lote continua valendo para os itens filtrados.
 - Testes de unidade da busca e dos filtros; o e2e de exclusão em lote também busca pelo cliente antes de excluir.
+
+## Cabeçalho transparente sobre a abertura com foto (2026-12-06)
+
+- Quando a primeira seção da página é uma abertura com foto ou vídeo de fundo (camada escura), a foto passa a começar no topo da página, por trás do cabeçalho fixo, que fica transparente e com texto claro. Antes, o cabeçalho ocupava uma faixa sólida acima da foto.
+- Ao rolar a página, o cabeçalho volta à cor escolhida no painel Site, com desfoque. A altura do cabeçalho é medida no navegador (vale para as disposições clássica, centralizada e compacta) e o conteúdo da abertura desce o mesmo tanto, sem ficar por baixo do menu.
+- Aberturas sem foto de fundo e o editor continuam como antes. Conferido no Chromium em 1280 e 390 px, com tema escuro e claro, sem rolagem horizontal.
