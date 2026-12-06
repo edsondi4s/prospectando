@@ -29,6 +29,10 @@ const schema = z.object({
   UNSPLASH_APP_NAME: z.string().regex(/^[a-z0-9_-]{1,40}$/i).default("leadstudio"),
   /** Fotos e vídeos do Pixabay (pixabay.com/api/docs); copiados para o Storage. */
   PIXABAY_API_KEY: optional(z.string().min(20).max(200)),
+  /** Destino dos domínios personalizados (CNAME), ex.: sites.seudominio.com.br. Vazio = só confere o TXT. */
+  SITES_CNAME_TARGET: optional(z.string().regex(/^[a-z0-9.-]{4,253}$/)),
+  /** IPs aceitos em registro A (domínio raiz), separados por vírgula. */
+  SITES_A_RECORDS: optional(z.string().regex(/^\d{1,3}(\.\d{1,3}){3}(,\s*\d{1,3}(\.\d{1,3}){3})*$/)),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
   /** Segundos sem heartbeat para considerar um job órfão. */
   STALE_AFTER_SECONDS: z.coerce.number().int().min(60).max(3600).default(120),

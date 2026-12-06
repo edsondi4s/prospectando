@@ -47,6 +47,11 @@ export async function integrationStatuses(): Promise<IntegrationStatus[]> {
       purpose: "Geração de websites (worker com provedor de IA configurado)",
       state: generator.online && generator.ai ? "configured" : "not_configured",
     },
-    { id: "hosting", name: "Domínios e publicação", purpose: "Sites publicados e SSL", state: "planned", stage: "Etapa 6" },
+    {
+      id: "hosting",
+      name: "Domínios e publicação",
+      purpose: "Sites publicados em subdomínio e domínio próprio, com métricas",
+      state: env.SITES_ROOT_DOMAIN || env.NODE_ENV !== "production" ? "configured" : "not_configured",
+    },
   ]
 }

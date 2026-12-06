@@ -34,6 +34,15 @@ const serverSchema = z.object({
    * organização copiar de novo. Sem ela, o link completo só aparece na criação.
    * Gere com: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
    */
+  /** Domínio raiz dos subdomínios dos sites publicados (lido também pelo proxy). */
+  SITES_ROOT_DOMAIN: z.string().regex(/^[a-z0-9.-]{3,253}$/).optional().or(z.literal("").transform(() => undefined)),
+  /** Destino CNAME dos domínios personalizados (instruções de DNS). */
+  SITES_CNAME_TARGET: z.string().regex(/^[a-z0-9.-]{4,253}$/).optional().or(z.literal("").transform(() => undefined)),
+  SITES_A_RECORDS: z
+    .string()
+    .regex(/^\d{1,3}(\.\d{1,3}){3}(,\s*\d{1,3}(\.\d{1,3}){3})*$/)
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
   SHARE_LINK_KEY: z
     .string()
     .refine((v) => Buffer.from(v, "base64").length === 32, "SHARE_LINK_KEY precisa ter 32 bytes em base64 (gere com o comando indicado em apps/web/.env.example).")

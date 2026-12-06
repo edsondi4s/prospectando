@@ -34,6 +34,11 @@ export const DB_ERROR_MESSAGES = {
   revision_conflict: "Outra pessoa salvou este site enquanto você editava. Recarregue para ver a versão mais recente.",
   invalid_integration: "Identificador de integração inválido para este provedor.",
   invalid_script: "Script inválido: confira o nome, o tamanho (até 20 mil caracteres) e as origens (somente https).",
+  invalid_slug: "Endereço inválido: use de 3 a 40 letras minúsculas, números ou hífen (sem hífen no início ou no fim).",
+  home_required: "O site precisa de uma página inicial para ser publicado.",
+  invalid_hostname: "Domínio inválido. Informe só o domínio, como www.seucliente.com.br.",
+  domain_limit: "Este site já tem 5 domínios. Remova algum antes de adicionar outro.",
+  domain_taken: "Este domínio já está ligado a outro site.",
   unknown: "Não foi possível concluir a operação. Tente novamente.",
 } as const
 

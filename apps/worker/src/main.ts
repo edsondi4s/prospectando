@@ -12,6 +12,8 @@ import {
 import { Worker } from "bullmq"
 import { Redis } from "ioredis"
 import { aiSummary, createAiProvider, createModelProviderFactory } from "./ai-provider"
+import { createClient } from "@supabase/supabase-js"
+import { runDomainChecks } from "./domains"
 import { readWorkerEnv } from "./env"
 import { createMediaResolver } from "./media"
 import { processGeneration } from "./processor"
@@ -45,6 +47,29 @@ const reconcile = async () => {
 }
 const reconcileTimer = setInterval(() => void reconcile(), 60_000)
 void reconcile()
+
+/** Domínios personalizados (DNS) e retenção das métricas dos sites. */
+const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
+const routing = {
+  cname: env.SITES_CNAME_TARGET,
+  ips: env.SITES_A_RECORDS?.split(",").map((ip) => ip.trim()),
+}
+const checkDomains = async () => {
+  try {
+    await runDomainChecks(admin, routing, (msg, extra) => logger.info(extra ?? {}, msg))
+  } catch (err) {
+    logger.error({ err }, "falha na verificação de domínios")
+  }
+}
+const domainsTimer = setInterval(() => void checkDomains(), 30_000)
+void checkDomains()
+const purge = async () => {
+  const { data, error } = await admin.rpc("purge_site_analytics")
+  if (error) logger.error({ err: error }, "falha ao limpar métricas antigas")
+  else if (Number(data) > 0) logger.info({ removed: data }, "métricas antigas removidas")
+}
+const purgeTimer = setInterval(() => void purge(), 6 * 3_600_000)
+void purge()
 
 let worker: Worker<GenerationJobData> | null = null
 if (provider) {
@@ -84,6 +109,8 @@ async function shutdown(signal: string) {
   logger.info({ signal }, "encerrando worker")
   clearInterval(heartbeatTimer)
   clearInterval(reconcileTimer)
+  clearInterval(domainsTimer)
+  clearInterval(purgeTimer)
   try {
     // Aguarda os jobs ativos terminarem (ou chegarem a um checkpoint).
     await worker?.close()
