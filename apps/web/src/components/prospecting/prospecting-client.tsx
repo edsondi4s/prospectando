@@ -8,16 +8,16 @@ import { EmptyState } from "@leadstudio/ui/empty-state"
 import { Field } from "@leadstudio/ui/field"
 import { Input } from "@leadstudio/ui/input"
 import { NativeSelect } from "@leadstudio/ui/select"
-import { Spinner } from "@leadstudio/ui/spinner"
 import { Switch } from "@leadstudio/ui/switch"
 import { toast } from "@leadstudio/ui/toaster"
-import { Download, ExternalLink, Globe, Mail, MapPin, Phone, Search, SearchX, Sparkles } from "lucide-react"
+import { Download, ExternalLink, Globe, Mail, MapPin, Phone, Search, Sparkles } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 import { FormError } from "@/components/form-error"
 import { prospectingSearchSchema, type PlaceInput } from "@/lib/lead-validation"
-import { importLeadsAction, searchPlacesAction, type CepOutcome, type ProspectResult } from "@/server/prospecting-actions"
+import { importLeadsAction, searchPlacesAction, type CepOutcome, type ProspectResult, type SearchOutcome } from "@/server/prospecting-actions"
 import { ScoreBadge } from "../leads/lead-badges"
+import { ProspectingGlobe, type GlobePhase } from "./prospecting-globe"
 import { RegionCombobox } from "./region-combobox"
 
 interface Quota {
@@ -35,6 +35,16 @@ interface SearchState {
   limit: number
   /** Cidade ou estado escolhido na lista; null quando a região é texto livre. */
   place: PlaceInput | null
+}
+
+type SearchArea = NonNullable<SearchOutcome["area"]>
+
+/** Centro da área buscada; sem área, a média dos pontos encontrados. */
+function focusOf(area: SearchArea | null, points: { latitude: number; longitude: number }[]): [number, number] | null {
+  if (area?.kind === "circle") return [area.latitude, area.longitude]
+  if (area?.kind === "bbox") return [(area.south + area.north) / 2, (area.west + area.east) / 2]
+  if (points.length === 0) return null
+  return [points.reduce((s, p) => s + p.latitude, 0) / points.length, points.reduce((s, p) => s + p.longitude, 0) / points.length]
 }
 
 const NICHE_LABELS = NICHE_CATALOG.map((n) => n.label)
@@ -66,7 +76,7 @@ export function ProspectingClient({
   const [lastQuery, setLastQuery] = React.useState<SearchState | null>(null)
   const [results, setResults] = React.useState<ProspectResult[]>([])
   const [searchId, setSearchId] = React.useState<string | null>(null)
-  const [summary, setSummary] = React.useState<{ total: number; regionLabel: string | null } | null>(null)
+  const [summary, setSummary] = React.useState<{ total: number; regionLabel: string | null; area: SearchArea | null } | null>(null)
   const [quota, setQuota] = React.useState(initialQuota)
   const [selected, setSelected] = React.useState<Set<string>>(new Set())
   const [imported, setImported] = React.useState<Record<string, string>>({})
@@ -86,7 +96,7 @@ export function ProspectingClient({
       }
       setQuota(result.data.quota)
       setSearchId(result.data.searchId)
-      setSummary({ total: result.data.total, regionLabel: result.data.regionLabel })
+      setSummary({ total: result.data.total, regionLabel: result.data.regionLabel, area: result.data.area })
       setLastQuery(query)
       setResults(result.data.places)
       setSelected(new Set())
@@ -176,6 +186,30 @@ export function ProspectingClient({
     )
 
   const changeRegionText = (text: string) => setForm((f) => ({ ...f, region: text, place: null, center: null }))
+
+  const globePoints = results.flatMap((p) =>
+    p.latitude != null && p.longitude != null ? [{ latitude: p.latitude, longitude: p.longitude, score: p.score.score }] : [],
+  )
+  const where = lastQuery?.center ? `num raio de ${lastQuery.radiusKm} km de ${lastQuery.region}` : summary?.regionLabel ? `em ${summary.regionLabel}` : ""
+  const phase: GlobePhase = searching ? "searching" : results.length > 0 ? "results" : lastQuery ? "empty" : "idle"
+  const globeText: Record<GlobePhase, { title: string; description: string }> = {
+    idle: {
+      title: "Encontre empresas para prospectar",
+      description: "Escolha o nicho e a região e clique em Buscar empresas. O globo vai até a região e marca cada empresa encontrada.",
+    },
+    searching: {
+      title: `Buscando “${form.keyword.trim() || lastQuery?.keyword || "empresas"}”${form.region.trim() ? ` em ${form.region.trim()}` : ""}…`,
+      description: "Consultando o OpenStreetMap. Pode levar alguns segundos, principalmente em cidades grandes.",
+    },
+    results: {
+      title: `${results.length} empresa${results.length === 1 ? "" : "s"} ${where}`.trim(),
+      description: `${globePoints.length} no mapa. Arraste o globo para girar. A cor de cada ponto mostra o score da oportunidade.`,
+    },
+    empty: {
+      title: "Nenhuma empresa encontrada",
+      description: `Nada para “${lastQuery?.keyword ?? ""}”${where ? ` ${where}` : ""}. Tente outro nicho, uma região maior ou um nicho da lista.`,
+    },
+  }
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
@@ -285,38 +319,25 @@ export function ProspectingClient({
       </Card>
 
       <section aria-labelledby="results-title" aria-busy={searching} className="flex min-w-0 flex-col gap-4">
-      {!lastQuery || results.length === 0 ? (
-        <div className="flex min-h-80 flex-col items-center justify-center rounded-lg border border-dashed border-border bg-surface lg:flex-1">
-          <h2 id="results-title" className="sr-only">
-            Resultados
-          </h2>
-          {searching ? (
-            <EmptyState icon={<Spinner />} title="Buscando empresas…" description="Isso pode levar alguns segundos, principalmente em cidades grandes." />
-          ) : lastQuery ? (
-            <EmptyState
-              icon={<SearchX />}
-              title="Sem resultados"
-              description={`Nenhuma empresa encontrada para “${lastQuery.keyword}”${summary?.regionLabel ? ` em ${summary.regionLabel}` : ""}. Tente outro nicho, uma região maior ou um nicho da lista.`}
-            />
-          ) : (
-            <EmptyState
-              icon={<Search />}
-              title="Sem resultados"
-              description="Escolha o nicho e a região e clique em Buscar empresas. Os resultados aparecem aqui."
-            />
-          )}
-        </div>
-      ) : (
+      <ProspectingGlobe
+        phase={phase}
+        focus={focusOf(summary?.area ?? null, globePoints)}
+        points={globePoints}
+        title={globeText[phase].title}
+        description={globeText[phase].description}
+        compact={phase === "results"}
+      />
+      {phase !== "results" || !lastQuery ? null : (
         <>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 id="results-title" className="text-base font-semibold">
+              <h3 className="text-base font-semibold">
                 {results.length} resultado{results.length === 1 ? "" : "s"}
                 {summary && summary.total > results.length ? (
                   <span className="font-normal text-muted-foreground"> de {summary.total} (os mais promissores)</span>
                 ) : null}
                 <span className="font-normal text-muted-foreground"> · exibindo {visible.length}</span>
-              </h2>
+              </h3>
               <p className="text-sm text-muted-foreground">
                 “{lastQuery.keyword}”{lastQuery.center ? ` num raio de ${lastQuery.radiusKm} km de ${lastQuery.region}` : summary?.regionLabel ? ` em ${summary.regionLabel}` : ""}. Dados ©{" "}
                 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">

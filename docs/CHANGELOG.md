@@ -516,3 +516,10 @@ Migration `20261215000100_share_link_ciphertext` (coluna `token_ciphertext` e RP
 - Quando a primeira seção da página é uma abertura com foto ou vídeo de fundo (camada escura), a foto passa a começar no topo da página, por trás do cabeçalho fixo, que fica transparente e com texto claro. Antes, o cabeçalho ocupava uma faixa sólida acima da foto.
 - Ao rolar a página, o cabeçalho volta à cor escolhida no painel Site, com desfoque. A altura do cabeçalho é medida no navegador (vale para as disposições clássica, centralizada e compacta) e o conteúdo da abertura desce o mesmo tanto, sem ficar por baixo do menu.
 - Aberturas sem foto de fundo e o editor continuam como antes. Conferido no Chromium em 1280 e 390 px, com tema escuro e claro, sem rolagem horizontal.
+
+## Globo 3D na prospecção (2026-12-06)
+
+- A área de resultados da prospecção abre com um globo 3D interativo (WebGL, biblioteca `cobe`, ~6 KB, MIT). Em repouso ele gira devagar mostrando o Brasil; durante a busca acelera com um feixe de varredura; com os resultados, vira até o centro da área buscada (círculo do CEP ou retângulo da cidade/estado), aproxima e marca cada empresa com um ponto na cor do score (alto, médio, baixo), com legenda e contagem.
+- Dá para girar arrastando (mouse ou toque). Quem prefere menos movimento vê o globo parado, indo direto à região. A animação pausa fora da tela e com a aba em segundo plano; sem WebGL, o painel mostra só o texto.
+- Os textos do painel acompanham a busca (título com nicho e região, quantidade encontrada e aviso de nenhum resultado), anunciados a leitores de tela. A tabela de resultados continua abaixo, como antes.
+- Conferido no Chromium em 1280 e 390 px (repouso, buscando e com resultados), sem erros no console e sem rolagem horizontal. O e2e da prospecção passa a checar o painel e roda o axe na página.
