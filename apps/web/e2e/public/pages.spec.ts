@@ -84,7 +84,7 @@ test.describe("formulários de autenticação", () => {
     await page.goto("/signup")
     await page.getByLabel("Nome completo").fill("Ana Souza")
     await page.getByLabel("E-mail de trabalho").fill("ana@example.com")
-    await page.getByLabel("Senha").fill("fraca")
+    await page.getByLabel("Senha", { exact: true }).fill("fraca")
     await page.getByRole("button", { name: "Criar conta" }).click()
     await expect(page.getByText("Use ao menos 12 caracteres.")).toBeVisible()
     await expect(page.getByText("É necessário aceitar os termos.")).toBeVisible()

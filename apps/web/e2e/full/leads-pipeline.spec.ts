@@ -43,7 +43,7 @@ test("cria organização e um lead manual", async ({ page }) => {
 test("nota, tag e mudança de estágio entram no histórico", async ({ page }) => {
   await page.goto("/login")
   await page.getByLabel("E-mail").fill(owner.email)
-  await page.getByLabel("Senha").fill("SenhaForte2026!x")
+  await page.getByLabel("Senha", { exact: true }).fill("SenhaForte2026!x")
   await page.getByRole("button", { name: "Entrar" }).click()
   await expect(page).not.toHaveURL(/\/login/)
 
@@ -68,7 +68,7 @@ test("nota, tag e mudança de estágio entram no histórico", async ({ page }) =
 test("kanban mostra o cartão no estágio e permite mover pelo menu", async ({ page }) => {
   await page.goto("/login")
   await page.getByLabel("E-mail").fill(owner.email)
-  await page.getByLabel("Senha").fill("SenhaForte2026!x")
+  await page.getByLabel("Senha", { exact: true }).fill("SenhaForte2026!x")
   await page.getByRole("button", { name: "Entrar" }).click()
   await expect(page).not.toHaveURL(/\/login/)
 
@@ -90,7 +90,7 @@ test("kanban mostra o cartão no estágio e permite mover pelo menu", async ({ p
 test("dashboard reflete os dados e prospecção sem chave mostra estado não configurado", async ({ page }) => {
   await page.goto("/login")
   await page.getByLabel("E-mail").fill(owner.email)
-  await page.getByLabel("Senha").fill("SenhaForte2026!x")
+  await page.getByLabel("Senha", { exact: true }).fill("SenhaForte2026!x")
   await page.getByRole("button", { name: "Entrar" }).click()
   await expect(page).not.toHaveURL(/\/login/)
 

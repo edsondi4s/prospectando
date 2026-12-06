@@ -3,6 +3,7 @@
 import { Button } from "@leadstudio/ui/button"
 import { Field } from "@leadstudio/ui/field"
 import { Input } from "@leadstudio/ui/input"
+import { PasswordInput } from "@leadstudio/ui/password-input"
 import Link from "next/link"
 import { FormError } from "@/components/form-error"
 import { useActionForm } from "@/lib/use-action-form"
@@ -32,7 +33,7 @@ export function LoginForm({ next }: { next?: string | undefined }) {
           </Link>
         }
       >
-        {(p) => <Input {...p} type="password" autoComplete="current-password" {...form.register("password")} />}
+        {(p) => <PasswordInput {...p} autoComplete="current-password" {...form.register("password")} />}
       </Field>
       <Button type="submit" size="lg" loading={pending} className="w-full">
         Entrar
