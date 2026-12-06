@@ -543,3 +543,30 @@ Migration `20261215000100_share_link_ciphertext` (coluna `token_ciphertext` e RP
 - **Privacidade:** o visitante é um código anônimo que muda todo dia. O IP não é guardado, o texto digitado nunca é enviado, robôs são descartados e a retenção é de 13 meses. A coleta tem limites por IP e por visitante. Os números podem ser forjados por quem enviar eventos falsos (ADR-013).
 - **Testes:** pgTAP (32 novos: publicação, domínios, isolamento, coleta, agregações, heatmap), unitários (hosts, CSP do site, slug, user-agent, scripts, insights, verificação DNS do worker). O roteamento por host foi conferido com curl. O tracker (visita, UTM, cliques, conversões, sem vazar o que é digitado), o card de publicação e o mapa de calor foram conferidos no Chromium.
 - **Não verificado aqui:** a renderização do site publicado de ponta a ponta. A rede do ambiente bloqueia o Supabase a partir do Node.
+
+## Performance, SEO e acessibilidade dos sites publicados (2026-12-06)
+
+Medido com Lighthouse em build de produção (`next build && next start`). O modo `pnpm dev` não minifica o JS, compila cada rota na primeira visita (por isso o `robots.txt` dava tempo esgotado) e adiciona centenas de marcações de depuração do React, então não serve para medir.
+
+- **Menos peso no site do cliente:** o layout raiz ficou mínimo. Fontes do painel (Poppins e Newsreader, ~92 KB pré-carregados), tema, toasts e tooltips foram para `AdminRoot`, usado só nas telas do painel. O site publicado não baixa mais nada disso (−92 KB de fontes e ~30 KB de JS).
+- **Resposta mais rápida:** a leitura do site publicado (`public_site`, via GET) fica 60 s no cache de dados do Next. Publicar, tirar do ar ou remover domínio invalida o cache na hora.
+- **Sem reflow forçado na carga:**
+  - a animação de entrada usa a primeira leitura do IntersectionObserver;
+  - a altura do cabeçalho vem do ResizeObserver;
+  - a rolagem do tracker é medida uma vez por quadro;
+  - a visita é registrada depois da primeira pintura.
+- **Cache de voltar/avançar (bfcache):** o HTML dos sites sai com `Cache-Control: private, no-cache` em vez de `no-store` (sempre revalidado, nonce novo a cada visita), e a coleta deixou de responder `no-store`.
+- **SEO:**
+  - descrição de reserva (nome, ramo e cidade) quando a página não tem uma;
+  - Twitter Card;
+  - `theme-color` com a cor do site (antes, a do painel);
+  - `lang` do documento quando o site não é em português.
+- **Resultado (página inicial de um site do modelo pronto):**
+
+  | Teste | Performance | Acessibilidade | Boas práticas | SEO | Outras métricas |
+  |---|---|---|---|---|---|
+  | Celular, limitação real (DevTools) | 97 | 100 | 100 | 100 | LCP 1,6 s, CLS 0 |
+  | Desktop | 100 | 100 | 100 | 100 | |
+  | Celular, simulação Lantern | 92 | | | | |
+
+  O restante apontado ("JS não usado" ~49 KB e "JS legado" ~13 KB) é o runtime do React/Next.js necessário à hidratação.

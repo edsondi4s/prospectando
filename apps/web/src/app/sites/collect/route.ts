@@ -35,7 +35,8 @@ const eventSchema = z
   .strip()
 const bodySchema = z.object({ s: z.uuid(), e: z.array(z.unknown()).min(1).max(25) })
 
-const noContent = () => new Response(null, { status: 204, headers: { "cache-control": "no-store" } })
+// POST não entra em cache; "no-store" aqui impediria o cache de voltar/avançar (bfcache) da página.
+const noContent = () => new Response(null, { status: 204, headers: { "cache-control": "private, no-cache" } })
 
 export async function POST(request: Request) {
   const h = await headers()

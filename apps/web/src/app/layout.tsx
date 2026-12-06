@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from "next"
-import { headers } from "next/headers"
-import { Providers } from "@/components/providers"
-import { newsreader, poppins } from "./fonts"
+import { connection } from "next/server"
 import "./globals.css"
 
 export const metadata: Metadata = {
@@ -19,13 +17,17 @@ export const viewport: Viewport = {
   ],
 }
 
+/**
+ * Layout raiz mínimo: serve o painel e os sites publicados. Fontes, tema e
+ * provedores do painel ficam em AdminRoot (ver components/admin-root.tsx).
+ */
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const nonce = (await headers()).get("x-nonce") ?? undefined
+  // Toda página é renderizada por requisição: a CSP usa um nonce novo a cada
+  // resposta, e páginas pré-geradas (ex.: 404) sairiam sem ele.
+  await connection()
   return (
-    <html lang="pt-BR" className={`${poppins.variable} ${newsreader.variable}`} suppressHydrationWarning>
-      <body className="min-h-dvh">
-        <Providers nonce={nonce}>{children}</Providers>
-      </body>
+    <html lang="pt-BR" suppressHydrationWarning>
+      <body className="min-h-dvh">{children}</body>
     </html>
   )
 }

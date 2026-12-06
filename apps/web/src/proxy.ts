@@ -38,7 +38,11 @@ function siteResponse(request: NextRequest, site: Exclude<SiteHost, { kind: "app
   const url = request.nextUrl.clone()
   url.pathname = target
   url.search = search
-  return finalize(NextResponse.rewrite(url, { request: { headers } }))
+  const response = NextResponse.rewrite(url, { request: { headers } })
+  // HTML público e sem cookies: sempre revalidado (nonce novo a cada visita),
+  // mas sem "no-store", que tiraria o site do cache de voltar/avançar (bfcache).
+  if (target !== "/sites/collect") response.headers.set("cache-control", "private, no-cache")
+  return finalize(response)
 }
 
 /**

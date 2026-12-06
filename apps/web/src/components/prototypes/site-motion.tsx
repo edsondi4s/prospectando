@@ -13,26 +13,27 @@ export function SiteMotion() {
     const root = ref.current?.parentElement
     if (!root || typeof IntersectionObserver === "undefined") return
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    // A primeira leitura vem do próprio IntersectionObserver (assíncrona, sem
+    // forçar layout): o que já está na tela ao abrir aparece direto (sem piscar
+    // nem atrasar o LCP); só depois disso o CSS esconde o que está abaixo da dobra.
+    let armed = false
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
-          if (e.isIntersecting) {
+          if (e.isIntersecting || (!armed && e.boundingClientRect.top < window.innerHeight)) {
             e.target.classList.add("is-visible")
             io.unobserve(e.target)
           }
         }
+        if (!armed) {
+          armed = true
+          root.classList.add("site-motion")
+        }
       },
       { rootMargin: "0px 0px -8% 0px", threshold: 0.12 },
     )
-    // O que já está na tela ao abrir aparece direto (sem piscar nem atrasar o LCP);
-    // só o conteúdo abaixo da dobra anima ao rolar.
-    const fold = window.innerHeight
-    root.querySelectorAll("[data-anim]").forEach((el) => {
-      if (el.getBoundingClientRect().top < fold) el.classList.add("is-visible")
-    })
     const watch = (scope: ParentNode) => scope.querySelectorAll("[data-anim]:not(.is-visible)").forEach((el) => io.observe(el))
     watch(root)
-    root.classList.add("site-motion")
     // Nós inseridos depois (editor) também animam.
     const mo = new MutationObserver(() => watch(root))
     mo.observe(root, { childList: true, subtree: true })
@@ -148,11 +149,15 @@ export function SiteHeaderOverlay() {
     const root = ref.current?.parentElement
     const header = root?.querySelector<HTMLElement>(":scope > header[data-overlay]")
     if (!root || !header) return
-    const measure = () => root.style.setProperty("--site-header-h", `${Math.round(header.getBoundingClientRect().height)}px`)
+    // A altura vem do ResizeObserver (chamado logo na primeira pintura), sem
+    // ler o layout de forma síncrona na montagem.
+    const observer = new ResizeObserver(([entry]) => {
+      const height = entry?.borderBoxSize?.[0]?.blockSize ?? entry?.contentRect.height ?? 0
+      root.style.setProperty("--site-header-h", `${Math.round(height)}px`)
+    })
+    // O HTML já chega com `data-top` (página no topo); a rolagem atualiza. Sem
+    // leitura na montagem: ler scrollY com o layout pendente força um reflow.
     const onScroll = () => header.toggleAttribute("data-top", window.scrollY < 24)
-    measure()
-    onScroll()
-    const observer = new ResizeObserver(measure)
     observer.observe(header)
     window.addEventListener("scroll", onScroll, { passive: true })
     return () => {

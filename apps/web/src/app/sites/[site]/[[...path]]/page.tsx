@@ -1,5 +1,5 @@
 import { jsonLdScriptContent, localBusinessJsonLd } from "@leadstudio/site-schema"
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import { headers } from "next/headers"
 import { notFound, permanentRedirect } from "next/navigation"
 import { SitePreview } from "@/components/prototypes/site-preview"
@@ -26,6 +26,18 @@ async function resolve(params: Params) {
   return { key, site, page, current }
 }
 
+/** Descrição de reserva (busca e redes sociais) quando a página não tem uma. */
+function fallbackDescription(business: { name: string; category?: string | undefined; city?: string | undefined; state?: string | undefined }): string {
+  const place = business.city ? ` em ${business.city}${business.state ? `/${business.state}` : ""}` : ""
+  return `${business.name}${business.category ? `: ${business.category}` : ""}${place}. Veja serviços, horários e fale direto pelo site.`
+}
+
+/** Cor da barra do navegador no celular: a do fundo do site (não a do painel). */
+export async function generateViewport({ params }: { params: Params }): Promise<Viewport> {
+  const found = await resolve(params)
+  return found ? { themeColor: found.site.document.theme.colors.background } : {}
+}
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const found = await resolve(params)
   if (!found?.page) return { title: { absolute: "Página não encontrada" }, robots: { index: false, follow: false } }
@@ -34,20 +46,27 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const seo = site.settings.seo
   const siteName = seo?.siteName || site.document.business.name
   const url = base ? `${base}${current === "/" ? "" : current}` : undefined
+  const description = page.seo.description || fallbackDescription(site.document.business)
   return {
     ...(base ? { metadataBase: new URL(base) } : {}),
     title: { absolute: page.seo.title || siteName },
-    description: page.seo.description,
+    description,
     ...(url ? { alternates: { canonical: url } } : {}),
     robots: seo?.noindex ? { index: false, follow: false } : { index: true, follow: true },
     openGraph: {
       type: "website",
       siteName,
       title: page.seo.title || siteName,
-      description: page.seo.description,
+      description,
       locale: site.document.language.replace("-", "_"),
       ...(url ? { url } : {}),
       ...(seo?.ogImage ? { images: [{ url: seo.ogImage }] } : {}),
+    },
+    twitter: {
+      card: seo?.ogImage ? "summary_large_image" : "summary",
+      title: page.seo.title || siteName,
+      description,
+      ...(seo?.ogImage ? { images: [seo.ogImage] } : {}),
     },
     ...(seo?.googleVerification ? { verification: { google: seo.googleVerification } } : {}),
   }
@@ -79,18 +98,21 @@ export default async function PublishedSitePage({ params }: { params: Params }) 
           dangerouslySetInnerHTML={{ __html: jsonLdScriptContent(localBusinessJsonLd(doc, site.settings, base ?? undefined)) }}
         />
       ) : null}
-      <SitePreview
-        theme={doc.theme}
-        header={doc.globals.header}
-        footer={doc.globals.footer}
-        root={page.root}
-        mode={{
-          interactive: true,
-          pageHref: (path) => path,
-          reduceMotion: performance?.reduceMotion === true,
-          disableHeroVideo: performance?.disableHeroVideo === true,
-        }}
-      />
+      {/* O <html> é pt-BR; sites em outro idioma declaram o seu (leitores de tela e tradução). */}
+      <div lang={doc.language === "pt-BR" ? undefined : doc.language}>
+        <SitePreview
+          theme={doc.theme}
+          header={doc.globals.header}
+          footer={doc.globals.footer}
+          root={page.root}
+          mode={{
+            interactive: true,
+            pageHref: (path) => path,
+            reduceMotion: performance?.reduceMotion === true,
+            disableHeroVideo: performance?.disableHeroVideo === true,
+          }}
+        />
+      </div>
       <SiteTracker siteId={site.siteId} />
       <SiteIntegrations nonce={nonce} integrations={[]} scripts={site.scripts} placement="body_end" />
     </>

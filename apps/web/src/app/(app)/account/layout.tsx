@@ -3,8 +3,9 @@ import { NavLink } from "@/components/shell/nav-link"
 import { getMyOrganizations, requireUser } from "@/lib/auth"
 import { getMyProfile } from "@/lib/profile"
 import { KeyRound, User } from "lucide-react"
+import { AdminRoot } from "@/components/admin-root"
 
-export default async function AccountLayout({ children }: { children: React.ReactNode }) {
+async function AccountShell({ children }: { children: React.ReactNode }) {
   const user = await requireUser("/account/profile")
   const [organizations, profile] = await Promise.all([getMyOrganizations(), getMyProfile()])
   const current = organizations.find((o) => !o.requireMfa) ?? organizations[0] ?? null
@@ -27,5 +28,14 @@ export default async function AccountLayout({ children }: { children: React.Reac
       </div>
       {children}
     </AppShell>
+  )
+}
+
+/** Painel: fontes, tema e provedores (fora do layout raiz; ver AdminRoot). */
+export default function AccountLayout(props: { children: React.ReactNode }) {
+  return (
+    <AdminRoot>
+      <AccountShell {...props} />
+    </AdminRoot>
   )
 }

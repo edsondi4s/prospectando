@@ -1,8 +1,9 @@
 import { AppShell } from "@/components/shell/app-shell"
 import { requireOrg } from "@/lib/auth"
 import { getMyProfile } from "@/lib/profile"
+import { AdminRoot } from "@/components/admin-root"
 
-export default async function OrgLayout({ children, params }: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
+async function OrgShell({ children, params }: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const ctx = await requireOrg(slug)
   const profile = await getMyProfile()
@@ -14,5 +15,14 @@ export default async function OrgLayout({ children, params }: { children: React.
     >
       {children}
     </AppShell>
+  )
+}
+
+/** Painel: fontes, tema e provedores (fora do layout raiz; ver AdminRoot). */
+export default function OrgLayout(props: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
+  return (
+    <AdminRoot>
+      <OrgShell {...props} />
+    </AdminRoot>
   )
 }

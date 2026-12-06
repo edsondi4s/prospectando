@@ -95,17 +95,33 @@ export function SiteTracker({ siteId }: { siteId: string }) {
     closePage()
     const path = window.location.pathname
     page.current = { path, visibleMs: 0, visibleSince: document.visibilityState === "visible" ? performance.now() : 0, maxScroll: 0, sent: false }
-    push({ k: "pageview", p: path, vw: window.innerWidth, ...attribution() })
-    flush(false)
+    // Depois da primeira pintura: não disputa com o carregamento nem força layout.
+    let timer = 0
+    const frame = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        push({ k: "pageview", p: path, vw: window.innerWidth, ...attribution() })
+        flush(false)
+      }, 0)
+    })
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+    }
   }, [pathname, closePage, push, flush])
 
   React.useEffect(() => {
     if (window.top !== window.self) return
+    // Rolagem medida no máximo uma vez por quadro (sem forçar layout a cada evento).
+    let frame = 0
     const onScroll = () => {
-      const doc = document.documentElement
-      const max = doc.scrollHeight - window.innerHeight
-      const pct = max <= 0 ? 100 : ((window.scrollY + 0) / max) * 100
-      if (pct > page.current.maxScroll) page.current.maxScroll = Math.min(100, pct)
+      if (frame) return
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        const doc = document.documentElement
+        const max = doc.scrollHeight - window.innerHeight
+        const pct = max <= 0 ? 100 : (window.scrollY / max) * 100
+        if (pct > page.current.maxScroll) page.current.maxScroll = Math.min(100, pct)
+      })
     }
     const onVisibility = (e: Event) => {
       const p = page.current
@@ -152,6 +168,7 @@ export function SiteTracker({ siteId }: { siteId: string }) {
     document.addEventListener("submit", onSubmit, { capture: true })
     return () => {
       window.clearInterval(timer)
+      window.cancelAnimationFrame(frame)
       window.removeEventListener("scroll", onScroll)
       document.removeEventListener("visibilitychange", onVisibility)
       window.removeEventListener("pagehide", onVisibility)

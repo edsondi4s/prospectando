@@ -30,6 +30,25 @@ export function anonClient() {
   })
 }
 
+/** Tag do cache das leituras de sites publicados (invalidada ao publicar, tirar do ar ou mudar domínios). */
+export const PUBLISHED_SITES_TAG = "published-sites"
+/** Segundos que uma leitura fica em cache (vale também para a ativação de domínio pelo worker). */
+const SITE_CACHE_SECONDS = 60
+
+/**
+ * Cliente anônimo com cache do Next: a página do site não consulta o banco a
+ * cada visita (menor tempo de resposta). Só para leituras públicas via GET.
+ */
+function cachedAnonClient() {
+  const env = publicEnv()
+  return createSupabaseClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: {
+      fetch: (input, init) => fetch(input, { ...init, next: { revalidate: SITE_CACHE_SECONDS, tags: [PUBLISHED_SITES_TAG] } }),
+    },
+  })
+}
+
 export interface PublishedSite {
   siteId: string
   slug: string | null
@@ -85,7 +104,8 @@ export function snapshotDocument(snapshot: unknown, siteId: string): SiteDocumen
 export const loadPublishedSite = cache(async (key: string): Promise<PublishedSite | null> => {
   const target = parseSiteKey(key)
   if (!target) return null
-  const { data, error } = await anonClient().rpc("public_site", target.slug ? { p_slug: target.slug } : { p_host: target.host })
+  // GET (função `stable`): a resposta entra no cache de dados do Next.
+  const { data, error } = await cachedAnonClient().rpc("public_site", target.slug ? { p_slug: target.slug } : { p_host: target.host }, { get: true })
   if (error) {
     logger.error({ err: error }, "falha ao carregar site publicado")
     throw new Error("Site temporariamente indisponível.")

@@ -4,6 +4,7 @@ import { ArrowRight, Layers, MapPin, ShieldCheck, Sparkles, Wand2, Globe } from 
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Logo } from "@/components/logo"
+import { AdminRoot } from "@/components/admin-root"
 
 const title = "LeadStudio AI — Prospecção inteligente e websites com IA"
 const description =
@@ -60,7 +61,7 @@ const jsonLd = {
   description,
 }
 
-export default function LandingPage() {
+function Landing() {
   return (
     <div className="relative isolate min-h-dvh overflow-hidden">
       <div
@@ -140,5 +141,14 @@ export default function LandingPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
     </div>
+  )
+}
+
+/** Landing: fontes e tema do painel (fora do layout raiz; ver AdminRoot). */
+export default function LandingPage() {
+  return (
+    <AdminRoot>
+      <Landing />
+    </AdminRoot>
   )
 }

@@ -1,11 +1,12 @@
 "use server"
 
 import { dbErrorMessage, toDbErrorCode } from "@leadstudio/db"
-import { revalidatePath } from "next/cache"
+import { revalidatePath, updateTag } from "next/cache"
 import { z } from "zod"
 import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
 import { authorizeOrgAction } from "@/lib/auth"
 import { checkRateLimit } from "@/lib/rate-limit"
+import { PUBLISHED_SITES_TAG } from "@/lib/public-site"
 import { publicSiteUrl } from "@/lib/site-host"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
@@ -51,6 +52,8 @@ export async function publishSiteAction(input: unknown): Promise<ActionResult<{ 
     .eq("prototype_id", parsed.data.prototypeId)
     .eq("status", "active")
     .limit(1)
+  // O site no ar muda na hora (sem esperar o cache das páginas publicadas).
+  updateTag(PUBLISHED_SITES_TAG)
   revalidatePath(`/o/${auth.ctx.org.slug}/prototypes/${parsed.data.prototypeId}`)
   revalidatePath(`/o/${auth.ctx.org.slug}/prototypes`)
   return success(
@@ -69,6 +72,8 @@ export async function unpublishSiteAction(input: unknown): Promise<ActionResult>
   const supabase = await createClient()
   const { error } = await supabase.rpc("unpublish_prototype", { p_prototype: parsed.data.prototypeId })
   if (error) return failure(dbErrorMessage(error), { code: toDbErrorCode(error) })
+  // O site no ar muda na hora (sem esperar o cache das páginas publicadas).
+  updateTag(PUBLISHED_SITES_TAG)
   revalidatePath(`/o/${auth.ctx.org.slug}/prototypes/${parsed.data.prototypeId}`)
   revalidatePath(`/o/${auth.ctx.org.slug}/prototypes`)
   return success(undefined, "Site fora do ar. O endereço continua reservado para republicar.")
@@ -108,6 +113,8 @@ export async function removeDomainAction(input: unknown): Promise<ActionResult> 
   const supabase = await createClient()
   const { error } = await supabase.rpc("remove_prototype_domain", { p_domain: parsed.data.domainId })
   if (error) return failure(dbErrorMessage(error), { code: toDbErrorCode(error) })
+  // O site no ar muda na hora (sem esperar o cache das páginas publicadas).
+  updateTag(PUBLISHED_SITES_TAG)
   revalidatePath(`/o/${auth.ctx.org.slug}/prototypes/${parsed.data.prototypeId}`)
   return success(undefined, "Domínio removido.")
 }

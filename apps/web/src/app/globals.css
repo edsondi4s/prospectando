@@ -9,8 +9,9 @@
   transition:
     opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--anim-delay, 0ms),
     transform 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--anim-delay, 0ms);
-  will-change: opacity, transform;
 }
+/* Camada de composição só enquanto o elemento ainda vai animar. */
+.site-motion [data-anim]:not(.is-visible) { will-change: opacity, transform; }
 .site-motion [data-anim="slide-up"] { transform: translateY(28px); }
 .site-motion [data-anim="slide-left"] { transform: translateX(28px); }
 .site-motion [data-anim="scale"] { transform: scale(0.96); }

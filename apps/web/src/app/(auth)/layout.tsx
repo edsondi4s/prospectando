@@ -1,7 +1,8 @@
 import Link from "next/link"
 import { Logo } from "@/components/logo"
+import { AdminRoot } from "@/components/admin-root"
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1fr_minmax(0,560px)]">
       <aside className="relative hidden overflow-hidden border-r border-border bg-surface lg:flex lg:flex-col lg:justify-between lg:p-10">
@@ -31,5 +32,14 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center">{children}</div>
       </main>
     </div>
+  )
+}
+
+/** Painel: fontes, tema e provedores (fora do layout raiz; ver AdminRoot). */
+export default function AuthLayout(props: { children: React.ReactNode }) {
+  return (
+    <AdminRoot>
+      <AuthShell {...props} />
+    </AdminRoot>
   )
 }

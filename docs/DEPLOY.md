@@ -59,6 +59,8 @@ Os sites publicados saem do mesmo app web, separados pelo host (ADR-013).
 
 **Worker**: verifica o DNS dos domínios pendentes a cada 30 s (`_leadstudio.<domínio>` TXT) e apaga métricas com mais de 13 meses a cada 6 h. Ele precisa da `SUPABASE_SECRET_KEY`.
 
+**Medir performance**: sempre em build de produção (`pnpm --filter @leadstudio/web build && pnpm --filter @leadstudio/web start`, com `SITES_ROOT_DOMAIN` e `REDIS_URL` definidos). Em `pnpm dev` o Lighthouse mede código sem minificar e a compilação das rotas.
+
 **Métricas**: a coleta chega em `/ls-collect`, no próprio domínio do site. A cidade dos visitantes depende de a borda enviar a geolocalização (`x-vercel-ip-city` ou `cf-ipcity`); sem isso, o painel mostra "Localização indisponível".
 
 ## 3. CI (GitHub Actions — `.github/workflows/ci.yml`)
