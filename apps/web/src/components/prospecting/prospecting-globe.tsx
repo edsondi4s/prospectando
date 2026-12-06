@@ -30,7 +30,7 @@ function shortest(from: number, to: number): number {
 }
 
 const SCORE_COLORS: Record<"high" | "mid" | "low", [number, number, number]> = {
-  high: [0.25, 0.85, 0.55],
+  high: [0.77, 1, 0.24],
   mid: [1, 0.74, 0.25],
   low: [0.65, 0.7, 0.82],
 }
@@ -81,7 +81,7 @@ export function ProspectingGlobe({
 
   const markers = React.useMemo<Marker[]>(() => {
     const list: Marker[] = points.slice(0, 300).map((p) => ({ location: [p.latitude, p.longitude], size: 0.022, color: SCORE_COLORS[tier(p.score)] }))
-    if (focus && phase === "results" && list.length === 0) list.push({ location: focus, size: 0.05, color: [0.55, 0.6, 1] })
+    if (focus && phase === "results" && list.length === 0) list.push({ location: focus, size: 0.05, color: [0.77, 1, 0.24] })
     return list
   }, [points, focus, phase])
   const markersRef = React.useRef(markers)
@@ -124,9 +124,9 @@ export function ProspectingGlobe({
         scale: anim.current.scale,
         mapSamples: 16000,
         mapBrightness: 5,
-        baseColor: [0.22, 0.25, 0.34],
+        baseColor: [0.24, 0.3, 0.14],
         markerColor: SCORE_COLORS.low,
-        glowColor: [0.32, 0.36, 0.75],
+        glowColor: [0.42, 0.56, 0.1],
         markers: markersRef.current,
         markerElevation: 0.01,
       })
@@ -207,13 +207,13 @@ export function ProspectingGlobe({
         "relative isolate grid overflow-hidden rounded-lg border border-white/10 text-white transition-[min-height] duration-500",
         compact ? "min-h-64 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" : "min-h-96 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:flex-1",
       )}
-      style={{ background: "radial-gradient(120% 90% at 75% 50%, #1a1f3a 0%, #0c0e18 55%, #07080d 100%)" }}
+      style={{ background: "radial-gradient(120% 90% at 75% 50%, #1c2410 0%, #0d1009 55%, #080907 100%)" }}
     >
       <div className="relative z-10 flex flex-col justify-center gap-3 p-6 sm:p-8">
         <p className="flex items-center gap-2 text-xs font-medium tracking-[0.18em] text-white/60 uppercase">
           <span
             aria-hidden
-            className={cn("size-2 rounded-full", phase === "searching" ? "animate-pulse bg-amber-300" : phase === "results" ? "bg-emerald-400" : "bg-indigo-300")}
+            className={cn("size-2 rounded-full", phase === "searching" ? "animate-pulse bg-amber-300" : phase === "results" ? "bg-[#c5ff3d]" : "bg-[#c5ff3d]/70")}
           />
           {phase === "searching" ? "Prospectando" : phase === "results" ? "Busca concluída" : "Prospecção"}
         </p>
@@ -224,7 +224,7 @@ export function ProspectingGlobe({
         {phase === "results" && points.length > 0 ? (
           <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/75" aria-label="Legenda dos pontos no globo">
             <li className="flex items-center gap-1.5">
-              <span aria-hidden className="size-2 rounded-full bg-emerald-400" /> Score alto ({counts.high})
+              <span aria-hidden className="size-2 rounded-full bg-[#c5ff3d]" /> Score alto ({counts.high})
             </li>
             <li className="flex items-center gap-1.5">
               <span aria-hidden className="size-2 rounded-full bg-amber-300" /> Médio ({counts.mid})
@@ -240,7 +240,7 @@ export function ProspectingGlobe({
           <span
             aria-hidden
             className="pointer-events-none absolute aspect-square animate-spin rounded-full opacity-60 [animation-duration:2.4s]"
-            style={{ width: size * 0.92, background: "conic-gradient(from 0deg, transparent 0deg, rgb(129 140 248 / 0.35) 50deg, transparent 90deg)" }}
+            style={{ width: size * 0.92, background: "conic-gradient(from 0deg, transparent 0deg, rgb(197 255 61 / 0.3) 50deg, transparent 90deg)" }}
           />
         ) : null}
         <div

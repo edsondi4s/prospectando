@@ -523,3 +523,4 @@ Migration `20261215000100_share_link_ciphertext` (coluna `token_ciphertext` e RP
 - Dá para girar arrastando (mouse ou toque). Quem prefere menos movimento vê o globo parado, indo direto à região. A animação pausa fora da tela e com a aba em segundo plano; sem WebGL, o painel mostra só o texto.
 - Os textos do painel acompanham a busca (título com nicho e região, quantidade encontrada e aviso de nenhum resultado), anunciados a leitores de tela. A tabela de resultados continua abaixo, como antes.
 - Conferido no Chromium em 1280 e 390 px (repouso, buscando e com resultados), sem erros no console e sem rolagem horizontal. O e2e da prospecção passa a checar o painel e roda o axe na página.
+- Cores do globo na identidade do sistema: continentes, brilho, varredura e fundo em verde-limão (a cor principal do app); score alto em limão, médio em âmbar e baixo em cinza.
