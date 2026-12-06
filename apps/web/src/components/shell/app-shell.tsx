@@ -77,12 +77,12 @@ function SidebarContent({ current, organizations, user, onNavigate }: Omit<Shell
 export function AppShell({ children, ...props }: ShellProps) {
   const [open, setOpen] = React.useState(false)
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
-      <aside className="sticky top-0 hidden h-dvh border-r border-border bg-surface/60 lg:block">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr] print:block">
+      <aside className="sticky top-0 hidden h-dvh border-r border-border bg-surface/60 lg:block print:hidden">
         <SidebarContent {...props} />
       </aside>
 
-      <div className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur lg:hidden">
+      <div className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur lg:hidden print:hidden">
         <Button variant="ghost" size="icon-sm" aria-label="Abrir menu" onClick={() => setOpen(true)}>
           <Menu />
         </Button>
@@ -102,7 +102,7 @@ export function AppShell({ children, ...props }: ShellProps) {
       </Dialog>
 
       <main id="conteudo" className="min-w-0">
-        <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 sm:py-10">{children}</div>
+        <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 sm:py-10 print:max-w-none print:p-0">{children}</div>
       </main>
     </div>
   )

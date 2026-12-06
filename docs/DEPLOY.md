@@ -33,6 +33,34 @@
 - `SIGTERM` aguarda os jobs ativos; jobs interrompidos são retomados pelo reconciliador a partir do último checkpoint.
 - Orçamento mensal de IA por organização: `organizations.ai_monthly_budget_micros` (padrão US$ 20; alterar via SQL/service role).
 
+## 2.2 Sites publicados e domínios dos clientes
+Os sites publicados saem do mesmo app web, separados pelo host (ADR-013).
+
+**Variáveis**
+- `SITES_ROOT_DOMAIN` (app web): domínio raiz dos subdomínios, por exemplo `meusites.com.br`. Precisa ser um domínio registrável **diferente** do painel. Sem essa variável em produção, a publicação fica indisponível. Em desenvolvimento, o padrão é `localhost`, e o site abre em `http://<endereco>.localhost:3000`.
+- `SITES_CNAME_TARGET` e `SITES_A_RECORDS` (app web e worker, opcionais): destino do apontamento, mostrado ao usuário e conferido na verificação. Use um CNAME, como `sites.meusites.com.br`, e/ou IPs separados por vírgula para domínios sem `www`.
+
+**DNS do domínio dos sites**: crie um registro curinga `*.meusites.com.br` apontando para o app web.
+
+**SSL dos domínios dos clientes**
+- **Caddy (self-hosted)**: on-demand TLS com `ask`. O Caddy só emite certificado para endereços publicados e domínios verificados.
+  ```
+  {
+    on_demand_tls {
+      ask http://127.0.0.1:3000/api/tls/allowed
+    }
+  }
+  https:// {
+    tls { on_demand }
+    reverse_proxy 127.0.0.1:3000
+  }
+  ```
+- **Vercel ou Cloudflare for SaaS**: adicione o domínio do cliente no projeto (Domains API ou Custom Hostnames) depois que ele for verificado no LeadStudio.
+
+**Worker**: verifica o DNS dos domínios pendentes a cada 30 s (`_leadstudio.<domínio>` TXT) e apaga métricas com mais de 13 meses a cada 6 h. Ele precisa da `SUPABASE_SECRET_KEY`.
+
+**Métricas**: a coleta chega em `/ls-collect`, no próprio domínio do site. A cidade dos visitantes depende de a borda enviar a geolocalização (`x-vercel-ip-city` ou `cf-ipcity`); sem isso, o painel mostra "Localização indisponível".
+
 ## 3. CI (GitHub Actions — `.github/workflows/ci.yml`)
 - `quality`: lint, typecheck, testes unitários, build e e2e públicos.
 - `database`: migrations + pgTAP (RLS e isolamento multi-tenant) em Postgres 16.

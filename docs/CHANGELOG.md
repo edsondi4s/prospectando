@@ -524,3 +524,22 @@ Migration `20261215000100_share_link_ciphertext` (coluna `token_ciphertext` e RP
 - Os textos do painel acompanham a busca (título com nicho e região, quantidade encontrada e aviso de nenhum resultado), anunciados a leitores de tela. A tabela de resultados continua abaixo, como antes.
 - Conferido no Chromium em 1280 e 390 px (repouso, buscando e com resultados), sem erros no console e sem rolagem horizontal. O e2e da prospecção passa a checar o painel e roda o axe na página.
 - Cores do globo na identidade do sistema: continentes, brilho, varredura e fundo em verde-limão (a cor principal do app); score alto em limão, médio em âmbar e baixo em cinza.
+
+## Publicação, domínio próprio e métricas dos sites (2026-12-06)
+
+- **Publicar:** o card "Publicação", na página do protótipo, coloca o site no ar num endereço (`endereco.<domínio dos sites>`; em desenvolvimento, `endereco.localhost:3000`). O site publicado é uma cópia congelada: mudanças no editor só vão ao ar ao publicar de novo, e o card avisa quando há alterações pendentes. Também é possível tirar o site do ar.
+- **Domínio próprio:** até 5 domínios por site. O card mostra o TXT de verificação e, se configurado, o CNAME ou A, com botão de copiar. O worker confere o DNS e marca o domínio como ativo. Com um domínio ativo, o subdomínio redireciona para ele (301). `/api/tls/allowed` responde ao `ask` do Caddy para emitir SSL só para o que está publicado.
+- **Site publicado:**
+  - servido pelo mesmo app, em outro domínio, sem cookies e com CSP própria (nonce);
+  - pixels e scripts aprovados rodam só ali;
+  - SEO com canonical, Open Graph, JSON-LD, `robots.txt` e `sitemap.xml` por site, além do `noindex` quando configurado.
+- **Métricas próprias (sem cookies):** a página "Métricas do site" mostra:
+  - pessoas no site agora, atualizado a cada 30 s;
+  - visitantes, páginas vistas, contatos gerados, taxa de contato, tempo médio e saídas sem interação, comparados com o período anterior (7, 30 ou 90 dias);
+  - visitantes por dia;
+  - origem (Google, Instagram, WhatsApp, anúncios via UTM/gclid/fbclid, direto…), contatos por canal (WhatsApp, ligação, e-mail, mapa, formulário, botões), páginas, aparelhos, cidades, campanhas, dias da semana, horários de pico, elementos mais clicados, navegadores e novos × recorrentes;
+  - mapa de calor de cliques por página e aparelho, sobre a página publicada, com linhas de rolagem ("82% chegam até aqui");
+  - um "Resumo para o cliente" em linguagem simples e o botão "Imprimir relatório" (layout de impressão sem o menu).
+- **Privacidade:** o visitante é um código anônimo que muda todo dia. O IP não é guardado, o texto digitado nunca é enviado, robôs são descartados e a retenção é de 13 meses. A coleta tem limites por IP e por visitante. Os números podem ser forjados por quem enviar eventos falsos (ADR-013).
+- **Testes:** pgTAP (32 novos: publicação, domínios, isolamento, coleta, agregações, heatmap), unitários (hosts, CSP do site, slug, user-agent, scripts, insights, verificação DNS do worker). O roteamento por host foi conferido com curl. O tracker (visita, UTM, cliques, conversões, sem vazar o que é digitado), o card de publicação e o mapa de calor foram conferidos no Chromium.
+- **Não verificado aqui:** a renderização do site publicado de ponta a ponta. A rede do ambiente bloqueia o Supabase a partir do Node.

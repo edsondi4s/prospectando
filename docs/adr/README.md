@@ -16,3 +16,4 @@ Formato: contexto → alternativas → decisão → consequências. Status: `pro
 | 010 | Scripts de terceiros tipados + custom restrito | proposto (SECURITY §4) |
 | [011](./011-prospeccao-openstreetmap.md) | Prospecção e mapa com OpenStreetMap (sem chave) | aceito (2026-12-02) |
 | 012 | Fontes auto-hospedadas em catálogo curado | proposto |
+| [013](./013-publicacao-metricas.md) | Publicação por host no mesmo app e métricas próprias | aceito (2026-12-06) |

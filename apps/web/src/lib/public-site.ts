@@ -60,6 +60,27 @@ function list<T>(value: unknown, schema: z.ZodType<T>): T[] {
   })
 }
 
+/**
+ * Documento do site a partir do snapshot de uma publicação (que também traz
+ * configurações, pixels e scripts — ignorados aqui).
+ */
+export function snapshotDocument(snapshot: unknown, siteId: string): SiteDocument | null {
+  const s = snapshot && typeof snapshot === "object" ? (snapshot as Record<string, unknown>) : {}
+  const doc = parseSiteDocument({
+    schemaVersion: s.schemaVersion,
+    language: s.language,
+    business: s.business,
+    theme: s.theme,
+    globals: s.globals,
+    pages: s.pages,
+  })
+  if (!doc.ok) {
+    logger.error({ issues: doc.issues.slice(0, 5), siteId }, "snapshot publicado inválido")
+    return null
+  }
+  return doc.document
+}
+
 /** Site publicado pela chave interna da rota (subdomínio ou domínio). Uma leitura por requisição. */
 export const loadPublishedSite = cache(async (key: string): Promise<PublishedSite | null> => {
   const target = parseSiteKey(key)
@@ -73,25 +94,14 @@ export const loadPublishedSite = cache(async (key: string): Promise<PublishedSit
   const parsed = resultSchema.safeParse(data)
   if (!parsed.success) return null
   const { snapshot } = parsed.data
-  // O snapshot traz o documento + configurações, pixels e scripts da publicação.
-  const doc = parseSiteDocument({
-    schemaVersion: snapshot.schemaVersion,
-    language: snapshot.language,
-    business: snapshot.business,
-    theme: snapshot.theme,
-    globals: snapshot.globals,
-    pages: snapshot.pages,
-  })
-  if (!doc.ok) {
-    logger.error({ issues: doc.issues.slice(0, 5), siteId: parsed.data.siteId }, "snapshot publicado inválido")
-    return null
-  }
+  const document = snapshotDocument(snapshot, parsed.data.siteId)
+  if (!document) return null
   return {
     siteId: parsed.data.siteId,
     slug: parsed.data.slug,
     primaryHost: parsed.data.primaryHost,
     publishedAt: parsed.data.publishedAt,
-    document: doc.document,
+    document,
     settings: parseSiteSettings(snapshot.settings),
     integrations: list(snapshot.integrations, integrationSchema).filter((i) => validIntegrationId(i.provider, i.id)),
     scripts: list(snapshot.scripts, scriptSchema),
