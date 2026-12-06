@@ -25,6 +25,8 @@ export type ConsentStatusEnum = "unknown" | "granted" | "denied"
 export type GenerationStatusEnum = "queued" | "running" | "succeeded" | "failed" | "canceled"
 export type PrototypeStatusEnum = "generating" | "draft" | "published" | "archived"
 export type IntegrationProvider = "ga4" | "gtm" | "google_ads" | "meta_pixel" | "tiktok_pixel" | "clarity" | "hotjar"
+export type DomainStatus = "pending" | "verifying" | "active" | "failed"
+export type SiteConversion = "whatsapp" | "phone" | "email" | "form" | "cta" | "map"
 export type TagColor = "neutral" | "primary" | "success" | "warning" | "danger" | "violet"
 
 type Rel<Name extends string, Col extends string, Ref extends string, One extends boolean = false> = {
@@ -431,6 +433,9 @@ export interface Database {
           business: Json
           language: "pt-BR" | "en-US" | "es-ES"
           settings: Json
+          site_slug: string | null
+          published_version_id: string | null
+          published_at: string | null
           created_by: string | null
           deleted_at: string | null
           created_at: string
@@ -439,6 +444,58 @@ export interface Database {
         Insert: never
         Update: never
         Relationships: [Rel<"prototypes_organization_id_lead_id_fkey", "lead_id", "leads">]
+      }
+      prototype_domains: {
+        Row: {
+          id: string
+          organization_id: string
+          prototype_id: string
+          hostname: string
+          status: DomainStatus
+          verification_token: string
+          verified_at: string | null
+          last_checked_at: string | null
+          last_error: string | null
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [Rel<"prototype_domains_organization_id_prototype_id_fkey", "prototype_id", "prototypes">]
+      }
+      site_events: {
+        Row: {
+          id: number
+          organization_id: string
+          prototype_id: string
+          occurred_at: string
+          kind: "pageview" | "engagement" | "click" | "conversion"
+          visitor: string
+          path: string
+          source: string | null
+          referrer_host: string | null
+          utm_source: string | null
+          utm_medium: string | null
+          utm_campaign: string | null
+          device: "mobile" | "tablet" | "desktop" | null
+          browser: string | null
+          os: string | null
+          country: string | null
+          region: string | null
+          city: string | null
+          viewport_w: number | null
+          duration_ms: number | null
+          scroll_pct: number | null
+          x: number | null
+          y: number | null
+          page_h: number | null
+          target: string | null
+          conversion: SiteConversion | null
+        }
+        Insert: never
+        Update: never
+        Relationships: [Rel<"site_events_organization_id_prototype_id_fkey", "prototype_id", "prototypes">]
       }
       prototype_assets: {
         Row: {
@@ -709,6 +766,25 @@ export interface Database {
         Returns: number
       }
       create_prototype_version: { Args: { p_prototype: string }; Returns: number }
+      site_slug_available: { Args: { p_slug: string; p_prototype?: string | null }; Returns: boolean }
+      publish_prototype: {
+        Args: { p_prototype: string; p_slug: string }
+        Returns: { version_number: number; site_slug: string; published_at: string }[]
+      }
+      unpublish_prototype: { Args: { p_prototype: string }; Returns: undefined }
+      add_prototype_domain: {
+        Args: { p_prototype: string; p_hostname: string }
+        Returns: { domain_id: string; hostname: string; verification_token: string }[]
+      }
+      remove_prototype_domain: { Args: { p_domain: string }; Returns: undefined }
+      request_domain_check: { Args: { p_domain: string }; Returns: undefined }
+      set_domain_check_result: { Args: { p_domain: string; p_ok: boolean; p_error?: string | null }; Returns: DomainStatus | null }
+      public_site: { Args: { p_slug?: string | null; p_host?: string | null }; Returns: Json }
+      domain_is_served: { Args: { p_host: string }; Returns: boolean }
+      track_site_events: { Args: { p_site: string; p_ip: string; p_ua: string; p_ctx: Json; p_events: Json }; Returns: number }
+      site_insights: { Args: { p_prototype: string; p_days?: number; p_tz?: string }; Returns: Json }
+      site_heatmap: { Args: { p_prototype: string; p_path: string; p_device: string; p_days?: number }; Returns: Json }
+      purge_site_analytics: { Args: Record<never, never>; Returns: number }
       register_prototype_asset: { Args: { p_path: string; p_width: number; p_height: number }; Returns: string }
       set_prototype_integration: {
         Args: { p_prototype: string; p_provider: IntegrationProvider; p_id: string | null; p_enabled?: boolean }

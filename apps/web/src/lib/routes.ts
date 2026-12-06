@@ -24,3 +24,8 @@ export function isIndexable(pathname: string): boolean {
 export function allowsPendingMfa(pathname: string): boolean {
   return matches(pathname, "/mfa")
 }
+
+/** Rotas que renderizam os sites publicados: só pelos domínios dos sites. */
+export function isSiteInternalPath(pathname: string): boolean {
+  return matches(pathname, "/sites")
+}

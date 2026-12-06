@@ -52,3 +52,33 @@ export function generateNonce(): string {
   crypto.getRandomValues(bytes)
   return btoa(String.fromCharCode(...bytes))
 }
+
+/**
+ * CSP dos sites publicados (domínio do cliente, sem sessão do painel).
+ * Scripts: só os com nonce (inclui os snippets das integrações e os scripts
+ * aprovados) e o que eles carregarem ('strict-dynamic'). Imagens, conexões e
+ * iframes https liberados para pixels, mapas e vídeos incorporados.
+ */
+export function buildSiteCsp(options: { nonce: string; dev: boolean }): string {
+  const { nonce, dev } = options
+  const directives: Record<string, string[]> = {
+    "default-src": ["'self'"],
+    // 'unsafe-inline' e https: só valem em navegadores antigos (ignorados com nonce + strict-dynamic).
+    "script-src": ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", "'unsafe-inline'", "https:", ...(dev ? ["'unsafe-eval'"] : [])],
+    "style-src": ["'self'", "'unsafe-inline'", "https:"],
+    "img-src": ["'self'", "data:", "blob:", "https:"],
+    "media-src": ["'self'", "blob:", "https:"],
+    "font-src": ["'self'", "data:", "https:"],
+    "connect-src": ["'self'", "https:", "wss:", ...(dev ? ["ws:"] : [])],
+    "frame-src": ["https:"],
+    "frame-ancestors": ["'self'"],
+    "object-src": ["'none'"],
+    "base-uri": ["'self'"],
+    "form-action": ["'self'", "https:"],
+    "worker-src": ["'self'", "blob:"],
+  }
+  const csp = Object.entries(directives)
+    .map(([k, v]) => `${k} ${v.join(" ")}`)
+    .join("; ")
+  return dev ? csp : `${csp}; upgrade-insecure-requests`
+}

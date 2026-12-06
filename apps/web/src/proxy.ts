@@ -1,9 +1,45 @@
 import { type Database } from "@leadstudio/db"
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
-import { buildAdminCsp, generateNonce } from "./lib/csp"
+import { buildAdminCsp, buildSiteCsp, generateNonce } from "./lib/csp"
 import { readPublicEnv } from "./lib/env"
-import { allowsPendingMfa, isAuthPage, isIndexable, isProtectedPath } from "./lib/routes"
+import { allowsPendingMfa, isAuthPage, isIndexable, isProtectedPath, isSiteInternalPath } from "./lib/routes"
+import { classifyHost, readHostConfig, SITE_COLLECT_PATH, siteKey, type SiteHost } from "./lib/site-host"
+
+/**
+ * Requisição de um site publicado (subdomínio ou domínio personalizado):
+ * reescreve para a rota interna /sites/<chave>/..., sem sessão do painel
+ * (nenhum cookie é lido ou gravado) e com a CSP própria dos sites.
+ */
+function siteResponse(request: NextRequest, site: Exclude<SiteHost, { kind: "app" }>, nonce: string, requestId: string, dev: boolean) {
+  const { pathname, search } = request.nextUrl
+  const csp = buildSiteCsp({ nonce, dev })
+  const finalize = (response: NextResponse) => {
+    response.headers.set("content-security-policy", csp)
+    response.headers.set("x-request-id", requestId)
+    return response
+  }
+  if (site.kind === "unknown") {
+    const response = new NextResponse("Site não encontrado.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } })
+    response.headers.set("x-robots-tag", "noindex, nofollow")
+    return finalize(response)
+  }
+  const headers = new Headers(request.headers)
+  headers.set("x-nonce", nonce)
+  headers.set("x-request-id", requestId)
+  headers.set("content-security-policy", csp)
+  // Cookies do navegador nunca chegam às rotas do site.
+  headers.delete("cookie")
+  const key = siteKey(site)
+  let target: string
+  if (pathname === SITE_COLLECT_PATH) target = "/sites/collect"
+  else if (pathname === "/robots.txt" || pathname === "/sitemap.xml") target = `/sites/${key}${pathname}`
+  else target = `/sites/${key}${pathname === "/" ? "" : pathname}`
+  const url = request.nextUrl.clone()
+  url.pathname = target
+  url.search = search
+  return finalize(NextResponse.rewrite(url, { request: { headers } }))
+}
 
 /**
  * Proxy (antigo middleware): renova a sessão Supabase, protege rotas,
@@ -15,6 +51,9 @@ export async function proxy(request: NextRequest) {
   const dev = process.env.NODE_ENV !== "production"
   const nonce = generateNonce()
   const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID()
+  const site = classifyHost(request.headers.get("host"), readHostConfig())
+  if (site.kind !== "app") return siteResponse(request, site, nonce, requestId, dev)
+
   const envStatus = readPublicEnv()
   const csp = buildAdminCsp({
     nonce,
@@ -32,6 +71,11 @@ export async function proxy(request: NextRequest) {
     response.headers.set("x-request-id", requestId)
     if (!isIndexable(pathname)) response.headers.set("x-robots-tag", "noindex, nofollow")
     return response
+  }
+
+  // Rotas internas dos sites só existem nos domínios dos sites.
+  if (isSiteInternalPath(pathname)) {
+    return finalize(new NextResponse("Página não encontrada.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } }))
   }
 
   // Sem configuração do Supabase: exibe a página de configuração necessária.
@@ -90,7 +134,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Exclui assets estáticos e imagens otimizadas.
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|woff2?)$).*)",
+    // Exclui assets estáticos e imagens otimizadas. robots.txt e sitemap.xml
+    // passam pelo proxy: nos domínios dos sites, são os do site.
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|woff2?)$).*)",
   ],
 }

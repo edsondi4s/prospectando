@@ -26,6 +26,8 @@ export const LIMITS = {
   autocomplete: { limit: 120, windowMs: 60_000 },
   generation: { limit: 10, windowMs: 10 * 60_000 },
   shareView: { limit: 120, windowMs: 60_000 },
+  siteView: { limit: 300, windowMs: 60_000 },
+  siteCollect: { limit: 240, windowMs: 60_000 },
 } as const
 
 export type LimitName = keyof typeof LIMITS

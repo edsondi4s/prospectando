@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildAdminCsp, generateNonce } from "./csp"
+import { buildAdminCsp, buildSiteCsp, generateNonce } from "./csp"
 
 describe("buildAdminCsp", () => {
   it("inclui nonce, Supabase e bloqueia framing", () => {
@@ -21,5 +21,16 @@ describe("buildAdminCsp", () => {
   })
   it("gera nonces distintos", () => {
     expect(generateNonce()).not.toBe(generateNonce())
+  })
+})
+
+describe("buildSiteCsp", () => {
+  it("só executa scripts com nonce e não herda conexões do painel", () => {
+    const csp = buildSiteCsp({ nonce: "n1", dev: false })
+    expect(csp).toContain("script-src 'self' 'nonce-n1' 'strict-dynamic'")
+    expect(csp).toContain("object-src 'none'")
+    expect(csp).toContain("base-uri 'self'")
+    expect(csp).not.toContain("unsafe-eval")
+    expect(csp).not.toContain("supabase")
   })
 })
