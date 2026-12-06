@@ -41,6 +41,13 @@ test("seleciona e exclui vários protótipos e vários leads", async ({ page }) 
 
   // Protótipos: exclui dois de três; os leads continuam.
   await page.goto(`/o/${slug}/prototypes`)
+  // Busca pelo cliente (sem acento e maiúsculas) e volta à lista completa.
+  await page.getByRole("searchbox", { name: "Buscar protótipos" }).fill("alfa paes")
+  await expect(page).toHaveURL(/q=alfa\+paes/)
+  await expect(page.getByRole("checkbox", { name: /Selecionar .*Beta Motos/ })).toHaveCount(0)
+  await expect(page.getByRole("checkbox", { name: /Selecionar .*Alfa Pães/ })).toBeVisible()
+  await page.getByRole("button", { name: "Limpar filtros" }).click()
+  await expect(page.getByRole("checkbox", { name: /Selecionar .*Beta Motos/ })).toBeVisible()
   // O nome do protótipo inclui o nome do negócio.
   await page.getByRole("checkbox", { name: /Selecionar .*Alfa Pães/ }).check()
   await page.getByRole("checkbox", { name: /Selecionar .*Beta Motos/ }).check()

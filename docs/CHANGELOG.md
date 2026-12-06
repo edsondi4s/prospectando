@@ -503,3 +503,10 @@ Migration `20261215000100_share_link_ciphertext` (coluna `token_ciphertext` e RP
 - **Sem foto, sem buraco:** se o banco de mídia não trouxer a imagem, o modelo escolhido vira um equivalente tipográfico (abertura "Tipográfico", sobre "Editorial", chamada centralizada; vídeo vira foto de fundo quando só há foto). O vídeo de fundo é buscado quando a abertura escolhida é vídeo ou foto de fundo.
 - **Home como vitrine:** a estrutura das páginas (prompt v4) pede de 5 a 8 seções na página inicial, sempre com serviços, e de 2 a 5 nas demais.
 - Saídas antigas (sem modelo por seção) continuam usando o padrão do layout do tema.
+
+## Filtros na página de protótipos (2026-12-06)
+
+- Busca por cliente, nome do protótipo, nicho ou cidade, sem diferenciar acentos e maiúsculas, enquanto digita.
+- Filtros por nicho e cidade (só os que existem na organização, com contagem), origem (gerado com IA ou modelo pronto), status e ordenação (mais recentes, mais antigos, cliente A–Z). Tudo fica na URL, então dá para compartilhar ou voltar com o histórico.
+- A tabela ganhou as colunas Nicho, Cidade e Origem; paginação de 50 em 50 e aviso quando nenhum protótipo atende aos filtros. A seleção em lote continua valendo para os itens filtrados.
+- Testes de unidade da busca e dos filtros; o e2e de exclusão em lote também busca pelo cliente antes de excluir.
