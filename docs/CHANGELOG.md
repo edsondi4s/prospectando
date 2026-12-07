@@ -649,3 +649,4 @@ Antes, mesmo com referência, os sites mudavam só cores, fontes e textos: rótu
   - Os sites publicados não herdam mais o ícone do LeadStudio (o ícone do painel virou `/leadstudio-icon.svg`).
 - Carregamento do site no servidor compartilhado entre editor e configurações (`lib/site-workspace.ts`).
 - **Testes:** título, descrição, imagem social, ícones, robots, manifesto e validação do favicon/imagem social.
+- **Correção**: miniaturas dos modelos de seção (e a pré-visualização do editor) apareciam vazias em sites com o efeito de rolagem "Revelar": a animação ligada à rolagem usava o painel do editor como referência e deixava o conteúdo transparente. Os efeitos de rolagem agora só valem no site de verdade.

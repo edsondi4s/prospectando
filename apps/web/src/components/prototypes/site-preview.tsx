@@ -981,6 +981,9 @@ export function SitePreview({
   return (
     <div
       {...themeAttrs(theme)}
+      // Efeitos de rolagem (view timeline) só no site de verdade: nas miniaturas e no editor
+      // a referência seria o painel com rolagem e o conteúdo ficaria invisível.
+      data-scroll={mode.interactive ? theme.look?.scroll : undefined}
       className={cn("@container break-words antialiased", mode.interactive ? "min-h-dvh overflow-x-clip" : "overflow-clip rounded-lg border border-border")}
       style={{ ...vars, background: "var(--site-background)", color: "var(--site-text)", fontFamily: "var(--site-font-body)" }}
     >
