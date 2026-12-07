@@ -56,14 +56,17 @@ export function classifyHost(rawHost: string | null | undefined, config: HostCon
   const host = normalizeHost(rawHost)
   // Sem host, IP ou o próprio painel: painel (health checks e acesso interno incluídos).
   if (!host || host === config.appHost || host === "localhost" || IPV4.test(host) || host.startsWith("[")) return { kind: "app" }
+  // Endereços da própria Vercel (produção e previews de cada deploy) são sempre o painel.
+  if (host.endsWith(".vercel.app")) return { kind: "app" }
   const root = config.sitesRoot
   if (root && host.endsWith(`.${root}`)) {
     const sub = host.slice(0, -(root.length + 1))
     return SITE_SLUG.test(sub) ? { kind: "slug", slug: sub } : { kind: "unknown" }
   }
   if (root && host === root) return { kind: "unknown" }
-  // Domínios personalizados só valem com o domínio dos sites configurado.
-  return root ? { kind: "domain", host } : { kind: "app" }
+  // Qualquer outro host é um domínio personalizado (só abre se estiver verificado no banco).
+  // Sem host do painel conhecido, não há como separar: fica o painel.
+  return root || config.appHost ? { kind: "domain", host } : { kind: "app" }
 }
 
 /** Segmento interno da rota do site (`/sites/<chave>/...`). */

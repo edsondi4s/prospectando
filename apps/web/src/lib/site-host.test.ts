@@ -23,9 +23,11 @@ describe("roteamento por host", () => {
     expect(classifyHost("meusites.com.br", prod)).toEqual({ kind: "unknown" })
   })
 
-  it("trata os demais hosts como domínio personalizado só com o domínio dos sites configurado", () => {
+  it("trata os demais hosts como domínio personalizado (endereços da Vercel são o painel)", () => {
     expect(classifyHost("www.padaria.com.br", prod)).toEqual({ kind: "domain", host: "www.padaria.com.br" })
-    expect(classifyHost("www.padaria.com.br", { appHost: "app.x.com", sitesRoot: null })).toEqual({ kind: "app" })
+    expect(classifyHost("www.padaria.com.br", { appHost: "app.x.com", sitesRoot: null })).toEqual({ kind: "domain", host: "www.padaria.com.br" })
+    expect(classifyHost("www.padaria.com.br", { appHost: null, sitesRoot: null })).toEqual({ kind: "app" })
+    expect(classifyHost("prospectando-web-git-main-x.vercel.app", { appHost: "prospectando-web.vercel.app", sitesRoot: "meusites.com.br" })).toEqual({ kind: "app" })
   })
 
   it("usa localhost para os sites em desenvolvimento", () => {

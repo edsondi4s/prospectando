@@ -32,7 +32,7 @@
 1. O domínio `*.vercel.app` não aceita subdomínios curinga: os sites precisam de um domínio seu, diferente do painel (ex.: `meusites.com.br`).
 2. Na Vercel, em *Settings → Domains*, adicione `meusites.com.br` e `*.meusites.com.br`. O curinga exige os nameservers da Vercel no domínio (`ns1.vercel-dns.com`, `ns2.vercel-dns.com`), que emitem o SSL de cada subdomínio.
 3. Defina `SITES_ROOT_DOMAIN=meusites.com.br` e faça um novo deploy. Os sites passam a abrir em `https://<endereco>.meusites.com.br`.
-4. Domínios dos clientes: adicione cada um também em *Settings → Domains* (a Vercel só serve e emite SSL para domínios cadastrados) e use `SITES_CNAME_TARGET=cname.vercel-dns.com` e `SITES_A_RECORDS=76.76.21.21` nas instruções de DNS.
+4. Domínios dos clientes (funcionam mesmo sem o passo 3): o `NEXT_PUBLIC_APP_URL` precisa ser o endereço do painel, porque todo outro host (exceto `*.vercel.app`) é tratado como site de cliente. Adicione cada um também em *Settings → Domains* (a Vercel só serve e emite SSL para domínios cadastrados) e use `SITES_CNAME_TARGET=cname.vercel-dns.com` e `SITES_A_RECORDS=76.76.21.21` nas instruções de DNS.
 
 ## 2.1 Worker de IA (Railway ou similar, processo Node contínuo)
 - Build: `pnpm install --frozen-lockfile && pnpm --filter @leadstudio/worker build`; start: `pnpm --filter @leadstudio/worker start` (Node 22).
