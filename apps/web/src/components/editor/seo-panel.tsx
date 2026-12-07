@@ -182,15 +182,6 @@ export function SeoPanel({ editor, pageId, onPage }: { editor: EditorApi; pageId
             onChange={(e) => setSeo({ siteName: e.target.value.trim() || undefined }, "seo:siteName")} />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="og-image" className="text-xs">Imagem de compartilhamento (URL https)</Label>
-          <Input id="og-image" defaultValue={seoSettings.ogImage ?? ""} maxLength={2000} placeholder="https://…"
-            onChange={(e) => {
-              const v = e.target.value.trim()
-              if (!v || /^https:\/\/\S+$/.test(v)) setSeo({ ogImage: v || undefined }, "seo:og")
-            }} />
-          <p className="text-xs text-muted-foreground">Aparece ao compartilhar o link no WhatsApp e redes sociais. Ideal 1200×630.</p>
-        </div>
-        <div className="grid gap-1.5">
           <Label htmlFor="gsc" className="text-xs">Verificação do Google Search Console</Label>
           <Input id="gsc" defaultValue={seoSettings.googleVerification ?? ""} maxLength={100} placeholder="código da meta tag google-site-verification"
             onChange={(e) => {

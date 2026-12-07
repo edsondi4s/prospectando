@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { ASSET_PATH } from "./media"
 
 /**
  * Configurações do site guardadas fora do documento (`prototypes.settings`):
@@ -7,6 +8,12 @@ import { z } from "zod"
  * tabelas próprias (com RBAC e auditoria) — ver catálogo abaixo.
  */
 
+/** Imagem enviada usada nas configurações (mesmo caminho validado das fotos do site). */
+const siteImageSchema = z
+  .object({ path: z.string().regex(ASSET_PATH, "Caminho de imagem inválido."), width: z.number().int().min(1).max(10_000), height: z.number().int().min(1).max(10_000) })
+  .strict()
+export type SiteImage = z.infer<typeof siteImageSchema>
+
 const plain = (max: number) => z.string().max(max).transform((v) => v.trim())
 
 export const siteSettingsSchema = z
@@ -14,7 +21,13 @@ export const siteSettingsSchema = z
     seo: z
       .object({
         siteName: plain(120).optional(),
-        /** Imagem de compartilhamento (Open Graph), https. */
+        /** Descrição padrão (páginas sem descrição própria e compartilhamento). */
+        description: plain(200).optional(),
+        /** Favicon e ícone de atalho do celular: imagem enviada (quadrada, ≥ 192 px de preferência). */
+        favicon: siteImageSchema.optional(),
+        /** Imagem de compartilhamento enviada (1200×630 ideal). Tem prioridade sobre `ogImage`. */
+        ogImageAsset: siteImageSchema.optional(),
+        /** Imagem de compartilhamento (Open Graph) por link https. */
         ogImage: z.url({ protocol: /^https$/ }).max(2000).optional(),
         /** Token da meta tag google-site-verification. */
         googleVerification: z.string().regex(/^[A-Za-z0-9_-]{10,100}$/).optional(),

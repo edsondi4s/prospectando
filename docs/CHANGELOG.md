@@ -636,3 +636,16 @@ Antes, mesmo com referência, os sites mudavam só cores, fontes e textos: rótu
 - **Testes:** conversão do SVG (herança, classes, descarte de script/imagem/texto/eventos, limite de formas, cores) e schemas da tela de carregamento e do vidro.
 - **Não verificado aqui:** o vídeo real do YouTube e o comportamento no celular de verdade (a rede bloqueia o YouTube; o tempo foi testado com player simulado).
 - **Menu minimalista animado**: o painel em tela cheia abre de cima para baixo e os links entram em sequência (subindo com desfoque), seguidos do botão. Os links ganham número (01, 02…). Ao passar o mouse ou focar pelo teclado, os outros links apagam e o atual avança, sublinha e mostra uma seta. Com movimento reduzido, só um fade curto.
+
+## Configurações do site separadas do editor + SEO completo (2026-12-07)
+- **Editor visual enxuto**: só Seções, Tema e Logotipo. Com o site no ar, aparece o botão "Configurações".
+- **Nova página "Configurações do site"** (`/o/<org>/prototypes/<id>/settings`), liberada só depois da primeira publicação: Publicação e domínio (endereço, domínio próprio, DNS), Negócio, Páginas e SEO, Ícone e compartilhamento, Velocidade, Pixels e scripts. Salvamento automático com controle de revisão (igual ao editor) e botão "Publicar alterações", que grava o que estiver pendente antes de publicar. Seção por âncora (`#seo`, `#tracking`…).
+- Na página do protótipo, o cartão de publicação não mostra mais os domínios (foram para as configurações) e ganhou o atalho "Configurações do site".
+- **SEO do site publicado**:
+  - Favicon enviado (quadrado, otimizado no navegador) ou gerado com a inicial na cor da marca (`/site-icon`, 32 a 512 px, `/favicon.ico`, ícone Apple 180 px).
+  - Meta description padrão do site (usada nas páginas sem descrição própria) com reserva gerada por nome, categoria e cidade.
+  - Imagem de compartilhamento enviada, por link ou gerada automaticamente (1200×630, `/og-image`, nome, página, cidade e cores da marca). Prévias do WhatsApp/redes e do Google no painel.
+  - Título "Página · Site" nas páginas internas sem título SEO; canônico; Open Graph e Twitter `summary_large_image`; `max-image-preview:large`; `noindex` por página respeitado também no sitemap; manifesto (`/manifest.webmanifest`) para o atalho no celular.
+  - Os sites publicados não herdam mais o ícone do LeadStudio (o ícone do painel virou `/leadstudio-icon.svg`).
+- Carregamento do site no servidor compartilhado entre editor e configurações (`lib/site-workspace.ts`).
+- **Testes:** título, descrição, imagem social, ícones, robots, manifesto e validação do favicon/imagem social.

@@ -6,17 +6,14 @@ import { Button } from "@leadstudio/ui/button"
 import { cn } from "@leadstudio/ui/cn"
 import { NativeSelect } from "@leadstudio/ui/select"
 import { toast } from "@leadstudio/ui/toaster"
-import { ArrowLeft, Check, ChevronDown, CloudOff, History, Layers, Loader2, Monitor, Palette, Redo2, Search, Settings2, Smartphone, Tablet, Tags, Undo2, Zap } from "lucide-react"
+import { ArrowLeft, Check, ChevronDown, CloudOff, History, ImageIcon, Layers, Loader2, Monitor, Palette, Redo2, Settings2, Smartphone, Tablet, Undo2 } from "lucide-react"
 import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { SitePreview } from "@/components/prototypes/site-preview"
 import { createVersionAction } from "@/server/editor-actions"
-import { PerformancePanel } from "./performance-panel"
 import { SectionInspector } from "./section-inspector"
 import { SectionsPanel } from "./sections-panel"
-import { SeoPanel } from "./seo-panel"
 import { SitePanel, ThemePanel } from "./theme-panel"
-import { TrackingPanel, type IntegrationRow, type ScriptRow } from "./tracking-panel"
 import { useEditor, type SaveStatus } from "./use-editor"
 
 export interface SiteEditorProps {
@@ -28,21 +25,17 @@ export interface SiteEditorProps {
   settings: SiteSettings
   revision: number
   assets: AssetImage[]
-  integrations: IntegrationRow[]
-  scripts: ScriptRow[]
-  permissions: { integrations: boolean; scripts: boolean; approveScripts: boolean }
+  /** Configurações do site (domínio, SEO, pixels…): só depois de publicado. */
+  settingsHref?: string
 }
 
-type Tab = "sections" | "theme" | "site" | "seo" | "speed" | "tracking"
+type Tab = "sections" | "theme" | "logo"
 type Device = "desktop" | "tablet" | "mobile"
 
 const TABS: { id: Tab; label: string; icon: typeof Layers }[] = [
   { id: "sections", label: "Seções", icon: Layers },
   { id: "theme", label: "Tema", icon: Palette },
-  { id: "site", label: "Negócio", icon: Settings2 },
-  { id: "seo", label: "Páginas e SEO", icon: Search },
-  { id: "speed", label: "Velocidade", icon: Zap },
-  { id: "tracking", label: "Pixels e scripts", icon: Tags },
+  { id: "logo", label: "Logotipo", icon: ImageIcon },
 ]
 
 const DEVICES: { id: Device; label: string; icon: typeof Monitor; width: number | null }[] = [
@@ -51,7 +44,7 @@ const DEVICES: { id: Device; label: string; icon: typeof Monitor; width: number 
   { id: "mobile", label: "Celular", icon: Smartphone, width: 390 },
 ]
 
-function StatusLabel({ status, onRetry }: { status: SaveStatus; onRetry: () => void }) {
+export function StatusLabel({ status, onRetry }: { status: SaveStatus; onRetry: () => void }) {
   switch (status) {
     case "saved":
       return <span className="flex items-center gap-1 text-xs text-muted-foreground"><Check aria-hidden className="size-3.5" /> Salvo</span>
@@ -170,6 +163,13 @@ export function SiteEditor(props: SiteEditorProps) {
         <div className="flex items-center gap-1">
           <Button size="icon-sm" variant="ghost" aria-label="Desfazer (Ctrl+Z)" title="Desfazer (Ctrl+Z)" disabled={!editor.canUndo} onClick={editor.undo}><Undo2 /></Button>
           <Button size="icon-sm" variant="ghost" aria-label="Refazer (Ctrl+Shift+Z)" title="Refazer (Ctrl+Shift+Z)" disabled={!editor.canRedo} onClick={editor.redo}><Redo2 /></Button>
+          {props.settingsHref ? (
+            <Button size="sm" variant="ghost" asChild title="Domínio, páginas e SEO, ícone, velocidade, pixels e scripts">
+              <Link href={props.settingsHref} onClick={() => void editor.save()}>
+                <Settings2 /> <span className="sr-only xl:not-sr-only">Configurações</span>
+              </Link>
+            </Button>
+          ) : null}
           <Button size="sm" variant="secondary" disabled={versioning || editor.status === "conflict"} onClick={createVersion} title="Guarda uma cópia deste estado no histórico de versões">
             <History /> Criar versão
           </Button>
@@ -224,13 +224,7 @@ export function SiteEditor(props: SiteEditorProps) {
                   >
                     {t.id === "sections" && page ? <SectionsPanel editor={editor} pageId={page.id} selectedId={selectedId} onSelect={select} /> : null}
                     {t.id === "theme" ? <ThemePanel editor={editor} /> : null}
-                    {t.id === "site" ? <SitePanel editor={editor} orgId={props.orgId} prototypeId={props.prototypeId} assets={assets} onAssetAdded={(a) => setAssets((list) => [a, ...list])} /> : null}
-                    {t.id === "seo" && page ? <SeoPanel editor={editor} pageId={page.id} onPage={(id) => { setPageId(id); setSelectedId(null) }} /> : null}
-                    {t.id === "speed" ? <PerformancePanel editor={editor} /> : null}
-                    {t.id === "tracking" ? (
-                      <TrackingPanel orgId={props.orgId} prototypeId={props.prototypeId} integrations={props.integrations} scripts={props.scripts}
-                        canIntegrations={props.permissions.integrations} canScripts={props.permissions.scripts} canApprove={props.permissions.approveScripts} />
-                    ) : null}
+                    {t.id === "logo" ? <SitePanel part="logo" editor={editor} orgId={props.orgId} prototypeId={props.prototypeId} assets={assets} onAssetAdded={(a) => setAssets((list) => [a, ...list])} /> : null}
                   </div>
                 ) : null}
               </section>

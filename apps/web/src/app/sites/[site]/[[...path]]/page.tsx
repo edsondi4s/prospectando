@@ -6,6 +6,7 @@ import { SitePreview } from "@/components/prototypes/site-preview"
 import { SiteIntegrations } from "@/components/sites/site-integrations"
 import { SiteTracker } from "@/components/sites/site-tracker"
 import { loadPublishedSite, pagePath } from "@/lib/public-site"
+import { publishedPageMetadata } from "@/lib/site-seo"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { parseSiteKey, publicSiteUrl } from "@/lib/site-host"
 
@@ -26,12 +27,6 @@ async function resolve(params: Params) {
   return { key, site, page, current }
 }
 
-/** Descrição de reserva (busca e redes sociais) quando a página não tem uma. */
-function fallbackDescription(business: { name: string; category?: string | undefined; city?: string | undefined; state?: string | undefined }): string {
-  const place = business.city ? ` em ${business.city}${business.state ? `/${business.state}` : ""}` : ""
-  return `${business.name}${business.category ? `: ${business.category}` : ""}${place}. Veja serviços, horários e fale direto pelo site.`
-}
-
 /** Cor da barra do navegador no celular: a do fundo do site (não a do painel). */
 export async function generateViewport({ params }: { params: Params }): Promise<Viewport> {
   const found = await resolve(params)
@@ -41,35 +36,8 @@ export async function generateViewport({ params }: { params: Params }): Promise<
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const found = await resolve(params)
   if (!found?.page) return { title: { absolute: "Página não encontrada" }, robots: { index: false, follow: false } }
-  const { site, page, current } = found
-  const base = publicSiteUrl({ slug: site.slug, primaryHost: site.primaryHost })
-  const seo = site.settings.seo
-  const siteName = seo?.siteName || site.document.business.name
-  const url = base ? `${base}${current === "/" ? "" : current}` : undefined
-  const description = page.seo.description || fallbackDescription(site.document.business)
-  return {
-    ...(base ? { metadataBase: new URL(base) } : {}),
-    title: { absolute: page.seo.title || siteName },
-    description,
-    ...(url ? { alternates: { canonical: url } } : {}),
-    robots: seo?.noindex ? { index: false, follow: false } : { index: true, follow: true },
-    openGraph: {
-      type: "website",
-      siteName,
-      title: page.seo.title || siteName,
-      description,
-      locale: site.document.language.replace("-", "_"),
-      ...(url ? { url } : {}),
-      ...(seo?.ogImage ? { images: [{ url: seo.ogImage }] } : {}),
-    },
-    twitter: {
-      card: seo?.ogImage ? "summary_large_image" : "summary",
-      title: page.seo.title || siteName,
-      description,
-      ...(seo?.ogImage ? { images: [seo.ogImage] } : {}),
-    },
-    ...(seo?.googleVerification ? { verification: { google: seo.googleVerification } } : {}),
-  }
+  const { site, page } = found
+  return publishedPageMetadata({ doc: site.document, settings: site.settings, page, base: publicSiteUrl({ slug: site.slug, primaryHost: site.primaryHost }) })
 }
 
 export default async function PublishedSitePage({ params }: { params: Params }) {

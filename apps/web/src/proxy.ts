@@ -82,6 +82,9 @@ export async function proxy(request: NextRequest) {
     return finalize(new NextResponse("Página não encontrada.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } }))
   }
 
+  // Painel: /favicon.ico (pedido automático dos navegadores) aponta para o ícone, sem consultar a sessão.
+  if (pathname === "/favicon.ico") return finalize(NextResponse.redirect(new URL("/leadstudio-icon.svg", request.url), 308))
+
   // Sem configuração do Supabase: exibe a página de configuração necessária.
   if (!envStatus.ok) {
     if (pathname === "/setup" || pathname === "/") {
@@ -140,6 +143,6 @@ export const config = {
   matcher: [
     // Exclui assets estáticos e imagens otimizadas. robots.txt e sitemap.xml
     // passam pelo proxy: nos domínios dos sites, são os do site.
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|woff2?)$).*)",
+    "/((?!_next/static|_next/image|leadstudio-icon.svg|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|woff2?)$).*)",
   ],
 }

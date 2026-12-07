@@ -228,8 +228,10 @@ export function ThemePanel({ editor }: { editor: EditorApi }) {
 }
 
 /** Dados do negócio, cabeçalho e rodapé. */
-export function SitePanel({ editor, orgId, prototypeId, assets, onAssetAdded }: {
+export function SitePanel({ editor, orgId, prototypeId, assets, onAssetAdded, part = "all" }: {
   editor: EditorApi
+  /** "business": só dados do negócio (configurações do site); "logo": só o logotipo (editor visual). */
+  part?: "all" | "business" | "logo"
   orgId: string
   prototypeId: string
   assets: AssetImage[]
@@ -257,7 +259,7 @@ export function SitePanel({ editor, orgId, prototypeId, assets, onAssetAdded }: 
   )
   return (
     <div>
-      <Group title="Dados do negócio" description="Usados nos botões de contato, WhatsApp, rodapé e dados estruturados (SEO local). Aplicados ao sair do campo.">
+      {part !== "logo" ? <Group title="Dados do negócio" description="Usados nos botões de contato, WhatsApp, rodapé e dados estruturados (SEO local). Aplicados ao sair do campo.">
         {field("name", "Nome", 120)}
         {field("category", "Categoria", 120)}
         {field("phone", "Telefone / WhatsApp", 40, "Com DDD. Sem telefone, os botões levam ao contato.")}
@@ -267,8 +269,8 @@ export function SitePanel({ editor, orgId, prototypeId, assets, onAssetAdded }: 
           {field("city", "Cidade", 120)}
           {field("state", "UF", 80)}
         </div>
-      </Group>
-      {header ? (
+      </Group> : null}
+      {header && part !== "business" ? (
         <Group title="Logotipo" description="Aparece no menu e, se quiser, no rodapé.">
           <div className="grid gap-2">
             <Label className="text-xs">Logotipo</Label>

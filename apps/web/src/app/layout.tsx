@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   description: "Prospecção inteligente e criação de websites premium com IA.",
   // Painel privado: não indexável por padrão. Páginas públicas sobrescrevem.
   robots: { index: false, follow: false },
+  // Ícone do painel por configuração (não por arquivo em app/): assim os sites
+  // publicados, que definem o próprio ícone, não herdam o do LeadStudio.
+  icons: { icon: [{ url: "/leadstudio-icon.svg", type: "image/svg+xml" }] },
 }
 
 export const viewport: Viewport = {

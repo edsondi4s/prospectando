@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@lead
 import { Field } from "@leadstudio/ui/field"
 import { Input } from "@leadstudio/ui/input"
 import { toast } from "@leadstudio/ui/toaster"
-import { BarChart3, Copy, ExternalLink, Globe, Plus, RefreshCw, Rocket, Trash2, Undo2 } from "lucide-react"
+import { BarChart3, Copy, ExternalLink, Globe, Plus, RefreshCw, Rocket, Settings2, Trash2, Undo2 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import * as React from "react"
@@ -108,7 +108,28 @@ function DnsSteps({ domain, cnameTarget, aRecords }: { domain: DomainView; cname
   )
 }
 
-export function PublishCard({ orgId, prototypeId, insightsHref, canPublish, view }: { orgId: string; prototypeId: string; insightsHref: string; canPublish: boolean; view: PublishView }) {
+export function PublishCard({
+  orgId,
+  prototypeId,
+  insightsHref,
+  canPublish,
+  view,
+  settingsHref,
+  showDomains = true,
+  beforePublish,
+}: {
+  orgId: string
+  prototypeId: string
+  insightsHref: string
+  canPublish: boolean
+  view: PublishView
+  /** Link para as configurações do site (só aparece com o site no ar). */
+  settingsHref?: string
+  /** Domínio próprio (fica nas configurações do site). */
+  showDomains?: boolean
+  /** Antes de publicar (ex.: gravar alterações pendentes). false cancela. */
+  beforePublish?: () => Promise<boolean>
+}) {
   const router = useRouter()
   const [pending, start] = React.useTransition()
   const [slug, setSlug] = React.useState(view.slug ?? view.suggestedSlug)
@@ -130,6 +151,7 @@ export function PublishCard({ orgId, prototypeId, insightsHref, canPublish, view
   const publish = () => {
     setSlugError(null)
     start(async () => {
+      if (beforePublish && !(await beforePublish())) return
       const res = await publishSiteAction({ orgId, prototypeId, slug })
       if (res.ok) {
         toast.success(res.message ?? "Site publicado.")
@@ -166,7 +188,7 @@ export function PublishCard({ orgId, prototypeId, insightsHref, canPublish, view
         <CardDescription>
           {view.published
             ? `Publicado em ${view.publishedAt ? dateTime.format(new Date(view.publishedAt)) : "—"}. Mudanças no editor só vão ao ar quando você publicar de novo.`
-            : "Coloque o site no ar num endereço próprio, com métricas de visitas e mapa de calor."}
+            : "Coloque o site no ar num endereço próprio. Depois de publicado, liberamos as configurações: domínio, SEO, ícone, pixels e velocidade."}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 pt-5">
@@ -182,10 +204,17 @@ export function PublishCard({ orgId, prototypeId, insightsHref, canPublish, view
                 <BarChart3 aria-hidden /> Métricas
               </Link>
             </Button>
+            {settingsHref ? (
+              <Button size="sm" asChild>
+                <Link href={settingsHref}>
+                  <Settings2 aria-hidden /> Configurações do site
+                </Link>
+              </Button>
+            ) : null}
           </div>
         ) : null}
         {view.published && view.outdated ? (
-          <p className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-xs">Há alterações salvas no editor que ainda não estão no ar.</p>
+          <p className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-xs">Há alterações salvas (no editor ou nas configurações) que ainda não estão no ar.</p>
         ) : null}
 
         {canPublish ? (
@@ -227,7 +256,7 @@ export function PublishCard({ orgId, prototypeId, insightsHref, canPublish, view
           </form>
         ) : null}
 
-        <section className="grid gap-3 border-t border-border pt-4" aria-labelledby="domains-title">
+        {showDomains ? <section className="grid gap-3 border-t border-border pt-4" aria-labelledby="domains-title">
           <h3 id="domains-title" className="flex items-center gap-1.5 text-sm font-semibold">
             <Globe aria-hidden className="size-4" /> Domínio próprio
           </h3>
@@ -295,7 +324,7 @@ export function PublishCard({ orgId, prototypeId, insightsHref, canPublish, view
               </Button>
             </form>
           ) : null}
-        </section>
+        </section> : null}
       </CardContent>
     </Card>
   )

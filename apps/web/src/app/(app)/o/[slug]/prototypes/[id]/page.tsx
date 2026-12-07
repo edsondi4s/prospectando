@@ -5,7 +5,7 @@ import { Alert } from "@leadstudio/ui/alert"
 import { Badge } from "@leadstudio/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@leadstudio/ui/card"
 import { buttonVariants } from "@leadstudio/ui/button"
-import { ArrowLeft, PencilRuler } from "lucide-react"
+import { ArrowLeft, PencilRuler, Settings2 } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -17,8 +17,7 @@ import { fontLabel, SitePreview } from "@/components/prototypes/site-preview"
 import { requireOrg } from "@/lib/auth"
 import { publicEnv, serverEnv } from "@/lib/env"
 import { decryptShareToken, shareKey } from "@/lib/share-token"
-import { publicSiteUrl } from "@/lib/site-host"
-import { suggestSiteSlug } from "@/lib/site-slug"
+import { loadPublishView } from "@/lib/site-workspace"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
 import { DeletePrototypeButton } from "@/components/prototypes/delete-prototypes"
@@ -82,14 +81,14 @@ export default async function PrototypePage({
 
   const { data: proto } = await supabase
     .from("prototypes")
-    .select("id, name, status, theme, globals, created_at, updated_at, lead_id, current_version_id, site_slug, published_version_id, published_at, lead:leads(name)")
+    .select("id, name, status, theme, globals, created_at, lead_id, current_version_id, lead:leads(name)")
     .eq("organization_id", ctx.org.id)
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle()
   if (!proto) notFound()
 
-  const [pages, versions, job, shareLinks, domains] = await Promise.all([
+  const [pages, versions, job, shareLinks] = await Promise.all([
     supabase.from("prototype_pages").select("id, path, title, position, content, seo").eq("prototype_id", id).order("position"),
     supabase.from("prototype_versions").select("id, number, reason, created_at").eq("prototype_id", id).order("number", { ascending: false }),
     supabase.from("generation_jobs").select("cost_micros, steps, finished_at, engine, guidelines").eq("prototype_id", id).maybeSingle(),
@@ -100,12 +99,6 @@ export default async function PrototypePage({
       .eq("prototype_id", id)
       .order("created_at", { ascending: false })
       .limit(20),
-    supabase
-      .from("prototype_domains")
-      .select("id, hostname, status, verification_token, last_error, last_checked_at, verified_at")
-      .eq("organization_id", ctx.org.id)
-      .eq("prototype_id", id)
-      .order("created_at"),
   ])
 
   const canShareLinks = can(ctx.role, "generation.request")
@@ -115,31 +108,9 @@ export default async function PrototypePage({
     const token = linkKey && ciphertext ? decryptShareToken(ciphertext, linkId, linkKey) : null
     return token ? `${publicEnv().NEXT_PUBLIC_APP_URL}/p/${token}` : null
   }
-  const env = serverEnv()
-  const domainRows = domains.data ?? []
-  const activeHost = domainRows.filter((d) => d.status === "active").sort((a, b) => (a.verified_at ?? "").localeCompare(b.verified_at ?? ""))[0]?.hostname ?? null
-  const published = proto.published_version_id !== null
-  const sample = publicSiteUrl({ slug: "x" })
-  const publishView = {
-    slug: proto.site_slug,
-    suggestedSlug: suggestSiteSlug(proto.lead?.name ?? proto.name),
-    published,
-    publishedAt: proto.published_at,
-    url: published ? publicSiteUrl({ slug: proto.site_slug, primaryHost: activeHost }) : null,
-    subdomainSuffix: sample ? sample.replace(/^https?:\/\/x/, "") : null,
-    // O rascunho mudou depois da publicação (salvar no editor atualiza o protótipo).
-    outdated: published && proto.published_at !== null && new Date(proto.updated_at).getTime() > new Date(proto.published_at).getTime() + 1000,
-    domains: domainRows.map((d) => ({
-      id: d.id,
-      hostname: d.hostname,
-      status: d.status,
-      verificationToken: d.verification_token,
-      lastError: d.last_error,
-      lastCheckedAt: d.last_checked_at,
-    })),
-    cnameTarget: env.SITES_CNAME_TARGET ?? null,
-    aRecords: env.SITES_A_RECORDS?.split(",").map((ip) => ip.trim()) ?? [],
-  }
+  const publishView = await loadPublishView(supabase, ctx.org.id, id)
+  if (!publishView) notFound()
+  const published = publishView.published
   const theme = themeSchema.safeParse(proto.theme)
   const appliedGuidelines = guidelinesUsed(job.data)
   const globals = z.object({ header: z.unknown(), footer: z.unknown() }).safeParse(proto.globals)
@@ -164,6 +135,11 @@ export default async function PrototypePage({
           <span className="ml-auto flex items-center gap-2">
             {can(ctx.role, "prototypes.delete") ? (
               <DeletePrototypeButton orgId={ctx.org.id} prototypeId={id} name={proto.name} slug={ctx.org.slug} />
+            ) : null}
+            {published && can(ctx.role, "prototypes.edit") ? (
+              <Link href={`${base}/prototypes/${id}/settings`} className={buttonVariants({ size: "sm", variant: "secondary" })}>
+                <Settings2 aria-hidden /> Configurações
+              </Link>
             ) : null}
             {can(ctx.role, "prototypes.edit") ? (
               <Link href={`${base}/prototypes/${id}/edit`} className={buttonVariants({ size: "sm" })}>
@@ -202,8 +178,8 @@ export default async function PrototypePage({
             </nav>
           ) : null}
           <Alert tone="info">
-            Pré-visualização do rascunho. Para trocar textos, modelos de seção, fotos, cores, fontes, SEO e pixels, use “Editar site”; para colocar no ar,
-            use “Publicação”.
+            Pré-visualização do rascunho. Textos, seções, fotos, cores e fontes ficam em “Editar site”. Depois de publicar, domínio, SEO, ícone, pixels e
+            velocidade ficam em “Configurações do site”.
           </Alert>
           {theme.success && root ? (
             <SitePreview theme={theme.data} header={header} footer={footer} root={root} />
@@ -219,6 +195,8 @@ export default async function PrototypePage({
             insightsHref={`${base}/prototypes/${id}/insights`}
             canPublish={can(ctx.role, "prototypes.publish")}
             view={publishView}
+            showDomains={false}
+            settingsHref={published && can(ctx.role, "prototypes.edit") ? `${base}/prototypes/${id}/settings` : undefined}
           />
           <ShareCard
             orgId={ctx.org.id}
