@@ -495,9 +495,11 @@ function SiteHeader({ node, ctx, className, css }: { node: HeaderNode; ctx: Ctx;
         links={links}
         cta={cta}
         menu={menu}
-        panelLinks={node.props.links.map((l) => (
-          <MaybeLink key={`p-${l.href}-${l.label}`} href={l.href} mode={mode} className="w-fit py-1 opacity-90 transition-opacity hover:opacity-100">
-            {l.label}
+        panelLinks={node.props.links.map((l, i) => (
+          <MaybeLink key={`p-${l.href}-${l.label}`} href={l.href} mode={mode} className="site-menu-link" style={{ "--i": i } as React.CSSProperties}>
+            <span aria-hidden className="site-menu-num">{String(i + 1).padStart(2, "0")}</span>
+            <span className="site-menu-label">{l.label}</span>
+            <ArrowRight aria-hidden className="site-menu-arrow" />
           </MaybeLink>
         ))}
         panelCta={node.props.cta ? (

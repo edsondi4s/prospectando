@@ -502,3 +502,48 @@ html:has(.site-loader:not([data-contained]):not([data-state="out"])) { overflow:
     backdrop-filter: none !important;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Menu minimalista (painel em tela cheia): entrada e hover            */
+/* ------------------------------------------------------------------ */
+.site-menu[open] .site-menu-full { animation: site-menu-panel 0.7s cubic-bezier(0.76, 0, 0.24, 1) both; }
+.site-menu-link {
+  position: relative;
+  display: flex;
+  width: fit-content;
+  align-items: baseline;
+  gap: 0.9rem;
+  padding-block: 0.15rem;
+  transition: opacity 0.35s ease, translate 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.site-menu[open] .site-menu-link,
+.site-menu[open] .site-menu-full-cta {
+  animation: site-menu-item 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(0.28s + var(--i, 0) * 0.07s);
+}
+.site-menu-num { font-family: var(--site-font-body); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.1em; opacity: 0.45; translate: 0 -0.9em; font-variant-numeric: tabular-nums; }
+.site-menu-label {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0% 3px no-repeat;
+  transition: background-size 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  padding-bottom: 0.05em;
+}
+.site-menu-arrow { width: 0.6em; height: 0.6em; align-self: center; opacity: 0; translate: -0.5em 0; transition: opacity 0.3s ease, translate 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+/* Ao passar o mouse: os outros links apagam, o atual avança, sublinha e mostra a seta. */
+.site-menu-full-nav:hover .site-menu-link:not(:hover) { opacity: 0.32; }
+.site-menu-link:hover,
+.site-menu-link:focus-visible { translate: 0.6rem 0; }
+.site-menu-link:hover .site-menu-label,
+.site-menu-link:focus-visible .site-menu-label { background-size: 100% 3px; }
+.site-menu-link:hover .site-menu-arrow,
+.site-menu-link:focus-visible .site-menu-arrow { opacity: 1; translate: 0 0; }
+.site-menu-link:hover .site-menu-num { opacity: 0.9; }
+.site-menu-full-cta > * { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease; }
+.site-menu-full-cta > *:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 14px 34px -14px color-mix(in srgb, var(--site-background) 60%, transparent); }
+
+@keyframes site-menu-panel { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes site-menu-item { from { opacity: 0; translate: 0 1.2em; filter: blur(6px); } to { opacity: 1; translate: 0 0; filter: blur(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .site-menu[open] .site-menu-full, .site-menu[open] .site-menu-link, .site-menu[open] .site-menu-full-cta { animation: site-fade-in 0.2s ease both; animation-delay: 0s; }
+  .site-menu-link:hover, .site-menu-link:focus-visible { translate: none; }
+}

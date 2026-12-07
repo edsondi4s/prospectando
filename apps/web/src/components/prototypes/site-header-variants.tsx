@@ -96,13 +96,13 @@ export function ExtraHeader({
                 <span className="hidden group-open/menu:inline">Fechar</span>
               </summary>
               <div
-                className={cn("z-[60] flex flex-col justify-center gap-2 px-8 py-24 @3xl:px-20", interactive ? "fixed inset-0" : "absolute inset-x-0 top-0 min-h-[440px]")}
+                className={cn("site-menu-full z-[60] flex flex-col justify-center gap-2 px-8 py-24 @3xl:px-20", interactive ? "fixed inset-0" : "absolute inset-x-0 top-0 min-h-[440px]")}
                 style={{ background: "var(--site-text)", color: "var(--site-background)" }}
               >
-                <nav aria-label="Principal" className="grid gap-1 text-4xl font-semibold tracking-tight @3xl:text-6xl" style={{ fontFamily: "var(--site-font-heading)" }}>
+                <nav aria-label="Principal" className="site-menu-full-nav grid gap-1 text-4xl font-semibold tracking-tight @3xl:text-6xl" style={{ fontFamily: "var(--site-font-heading)" }}>
                   {panelLinks}
                 </nav>
-                {panelCta ? <div className="mt-8">{panelCta}</div> : null}
+                {panelCta ? <div className="site-menu-full-cta mt-8" style={{ "--i": panelLinks.length } as React.CSSProperties}>{panelCta}</div> : null}
               </div>
             </details>
           ) : null}
