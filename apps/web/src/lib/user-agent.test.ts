@@ -23,7 +23,9 @@ describe("resumo do user agent", () => {
 
   it("lê a localização dos cabeçalhos da borda", () => {
     const h = new Headers({ "x-vercel-ip-country": "br", "x-vercel-ip-city": "S%C3%A3o%20Paulo", "x-vercel-ip-country-region": "SP" })
-    expect(geoFromHeaders(h)).toEqual({ country: "BR", region: "SP", city: "São Paulo" })
-    expect(geoFromHeaders(new Headers({ "cf-ipcountry": "XX" }))).toEqual({ country: null, region: null, city: null })
+    expect(geoFromHeaders(h)).toEqual({ country: "BR", region: "SP", city: "São Paulo", lat: null, lon: null })
+    expect(geoFromHeaders(new Headers({ "x-vercel-ip-latitude": "-3.7319", "x-vercel-ip-longitude": "-38.5267" }))).toMatchObject({ lat: "-3.7319", lon: "-38.5267" })
+    expect(geoFromHeaders(new Headers({ "x-vercel-ip-latitude": "95", "x-vercel-ip-longitude": "abc" }))).toMatchObject({ lat: null, lon: null })
+    expect(geoFromHeaders(new Headers({ "cf-ipcountry": "XX" }))).toEqual({ country: null, region: null, city: null, lat: null, lon: null })
   })
 })

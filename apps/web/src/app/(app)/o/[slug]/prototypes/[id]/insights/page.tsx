@@ -11,6 +11,8 @@ import { z } from "zod"
 import { BarList, DailyColumns } from "@/components/dashboard/charts"
 import { Heatmap, type HeatmapDevice } from "@/components/sites/heatmap"
 import { LiveRefresh, PrintButton } from "@/components/sites/insights-client"
+import { VisitorGlobe } from "@/components/sites/visitor-globe"
+import { parsePlaces } from "@/lib/geo-places"
 import { requireOrg } from "@/lib/auth"
 import { snapshotDocument } from "@/lib/public-site"
 import { publicSiteUrl } from "@/lib/site-host"
@@ -112,13 +114,15 @@ export default async function SiteInsightsPage({
     .maybeSingle()
   if (!proto) notFound()
 
-  const [insightsRes, versionRes, domainsRes] = await Promise.all([
+  const [insightsRes, versionRes, domainsRes, placesRes] = await Promise.all([
     supabase.rpc("site_insights", { p_prototype: id, p_days: days, p_tz: TZ }),
     proto.published_version_id
       ? supabase.from("prototype_versions").select("snapshot").eq("prototype_id", id).eq("id", proto.published_version_id).maybeSingle()
       : Promise.resolve({ data: null }),
     supabase.from("prototype_domains").select("hostname, verified_at").eq("prototype_id", id).eq("status", "active").order("verified_at").limit(1),
+    supabase.rpc("site_places", { p_prototype: id, p_days: days }),
   ])
+  const places = placesRes.error ? [] : parsePlaces(placesRes.data)
   const insights = insightsRes.error ? null : parseInsights(insightsRes.data)
   const doc = versionRes.data ? snapshotDocument(versionRes.data.snapshot, id) : null
   const pages = doc?.pages ?? []
@@ -253,6 +257,14 @@ export default async function SiteInsightsPage({
               </CardContent>
             </Card>
           )}
+
+          <Section title="Mapa de acessos" description="De onde as pessoas estão abrindo o site. Pontos maiores = mais visitantes; verdes = no site agora.">
+            {places.length > 0 ? (
+              <VisitorGlobe places={places} />
+            ) : (
+              <p className="text-sm text-muted-foreground">Localização indisponível no período (depende da hospedagem informar a cidade do visitante).</p>
+            )}
+          </Section>
 
           <Section title="Visitantes por dia" description={`Pessoas diferentes que abriram o site, por dia (${days} dias).`}>
             <DailyColumns label="Visitantes por dia" data={insights.daily.map((d) => ({ day: d.day, value: d.visitors }))} />

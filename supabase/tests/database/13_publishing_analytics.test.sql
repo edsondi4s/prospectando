@@ -1,7 +1,7 @@
 -- Publicação, domínios personalizados e métricas próprias dos sites.
 begin;
 \ir _helpers.psql
-select plan(32);
+select plan(35);
 
 create temp table ids (k text primary key, v uuid) on commit drop;
 grant all on ids to authenticated, anon, service_role;
@@ -79,7 +79,7 @@ select is(public.domain_is_served('outro.com.br'), false, 'e negado para os dema
 
 -- ------------------------------------------------------ Métricas
 select is(public.track_site_events((select v from ids where k = 'proto'), '203.0.113.7', 'Mozilla/5.0',
-  '{"device": "mobile", "browser": "Chrome", "os": "Android", "country": "br", "city": "Fortaleza"}'::jsonb,
+  '{"device": "mobile", "browser": "Chrome", "os": "Android", "country": "br", "city": "Fortaleza", "lat": "-3.73191", "lon": "-38.52674"}'::jsonb,
   '[{"k": "pageview", "p": "/", "r": "www.instagram.com", "vw": 390},
     {"k": "click", "p": "/", "x": 0.5, "y": 820, "h": 3200, "t": "Pedir no WhatsApp"},
     {"k": "conversion", "p": "/", "c": "whatsapp", "t": "Pedir no WhatsApp"},
@@ -92,6 +92,9 @@ reset role;
 select tests.authenticate_as((select v from ids where k = 'admin'));
 select is((select source from public.site_events where kind = 'pageview'), 'instagram', 'classifica a origem pelo referer');
 select ok((select bool_and(visitor ~ '^[0-9a-f]{16}$') from public.site_events), 'visitante vira hash, sem IP');
+select is((select array[lat, lon] from public.site_events where kind = 'pageview'), array[-3.7::real, -38.5::real], 'coordenadas arredondadas (~11 km)');
+select is(jsonb_array_length(public.site_places((select v from ids where k = 'proto'), 30)), 1, 'globo agrupa os acessos por local');
+select is((public.site_places((select v from ids where k = 'proto'), 30))->0->>'city', 'Fortaleza', 'globo traz a cidade');
 select is(((public.site_insights((select v from ids where k = 'proto'), 30))->'totals'->'current'->>'conversions')::int, 1, 'insights contam conversões');
 select is(((public.site_heatmap((select v from ids where k = 'proto'), '/', 'mobile', 30))->>'total')::int, 1, 'mapa de calor traz o clique');
 select public.unpublish_prototype((select v from ids where k = 'proto'));

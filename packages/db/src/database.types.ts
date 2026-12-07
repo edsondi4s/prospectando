@@ -484,6 +484,8 @@ export interface Database {
           country: string | null
           region: string | null
           city: string | null
+          lat: number | null
+          lon: number | null
           viewport_w: number | null
           duration_ms: number | null
           scroll_pct: number | null
@@ -783,6 +785,7 @@ export interface Database {
       domain_is_served: { Args: { p_host: string }; Returns: boolean }
       track_site_events: { Args: { p_site: string; p_ip: string; p_ua: string; p_ctx: Json; p_events: Json }; Returns: number }
       site_insights: { Args: { p_prototype: string; p_days?: number; p_tz?: string }; Returns: Json }
+      site_places: { Args: { p_prototype: string; p_days?: number }; Returns: Json }
       site_heatmap: { Args: { p_prototype: string; p_path: string; p_device: string; p_days?: number }; Returns: Json }
       purge_site_analytics: { Args: Record<never, never>; Returns: number }
       register_prototype_asset: { Args: { p_path: string; p_width: number; p_height: number }; Returns: string }

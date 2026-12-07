@@ -50,7 +50,12 @@ export function summarizeUserAgent(ua: string): AgentSummary {
  * Localização aproximada pelos cabeçalhos da borda (Vercel ou Cloudflare).
  * Sem esses cabeçalhos, fica em branco — nunca há consulta de IP a terceiros.
  */
-export function geoFromHeaders(h: Headers): { country: string | null; region: string | null; city: string | null } {
+function coord(v: string | null, max: number): string | null {
+  if (!v || !/^-?\d{1,3}(\.\d+)?$/.test(v)) return null
+  return Math.abs(Number(v)) <= max ? v : null
+}
+
+export function geoFromHeaders(h: Headers): { country: string | null; region: string | null; city: string | null; lat: string | null; lon: string | null } {
   const read = (...names: string[]) => {
     for (const name of names) {
       const v = h.get(name)
@@ -69,5 +74,8 @@ export function geoFromHeaders(h: Headers): { country: string | null; region: st
     country: country && /^[A-Za-z]{2}$/.test(country) && country.toUpperCase() !== "XX" ? country.toUpperCase() : null,
     region: read("x-vercel-ip-country-region", "cf-region-code"),
     city: read("x-vercel-ip-city", "cf-ipcity"),
+    // Coordenadas aproximadas da cidade (o banco arredonda para ~11 km).
+    lat: coord(read("x-vercel-ip-latitude", "cf-iplatitude"), 90),
+    lon: coord(read("x-vercel-ip-longitude", "cf-iplongitude"), 180),
   }
 }
