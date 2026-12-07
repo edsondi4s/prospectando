@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 import { signUpAndConfirm } from "./helpers"
 
 /**
@@ -8,6 +8,13 @@ import { signUpAndConfirm } from "./helpers"
  * script com aprovação e conflito de revisão entre duas abas.
  */
 test.describe.configure({ mode: "serial" })
+
+/** Abre um painel do acordeão do editor (clicar no que já está aberto o fecharia). */
+async function openPanel(page: Page, name: string) {
+  const trigger = page.getByRole("complementary", { name: "Painéis do editor" }).getByRole("button", { name, exact: true })
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click()
+  await expect(trigger).toHaveAttribute("aria-expanded", "true")
+}
 
 const run = `${Date.now().toString(36)}ed`
 const slug = `ed-${run}`
@@ -49,7 +56,7 @@ test("edita, salva e recarrega o site; conflito entre abas é detectado", async 
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible({ timeout: 15_000 })
 
   // Nova seção a partir de modelo.
-  await page.getByRole("tab", { name: "Seções" }).click()
+  await openPanel(page, "Seções")
   await page.getByRole("button", { name: "Adicionar seção" }).click()
   const add = page.getByRole("dialog", { name: "Adicionar seção" })
   await add.getByRole("button", { name: /Perguntas frequentes/ }).click()
@@ -57,7 +64,7 @@ test("edita, salva e recarrega o site; conflito entre abas é detectado", async 
   await expect(preview.getByRole("heading", { name: "Perguntas frequentes" })).toBeVisible()
 
   // SEO automático.
-  await page.getByRole("tab", { name: "Páginas e SEO" }).click()
+  await openPanel(page, "Páginas e SEO")
   await page.getByLabel("Título no Google").fill("x")
   await page.getByRole("button", { name: "Corrigir automaticamente" }).click()
   await expect(page.getByLabel("Título no Google")).toHaveValue(/Oficina Central/)
@@ -67,15 +74,15 @@ test("edita, salva e recarrega o site; conflito entre abas é detectado", async 
   await page.reload()
   await expect(preview.getByRole("heading", { name: "Nossa oficina no bairro" })).toBeVisible()
   await expect(preview.getByRole("heading", { name: "Perguntas frequentes" })).toBeVisible()
-  await page.getByRole("tab", { name: "Seções" }).click()
+  await openPanel(page, "Seções")
   await expect(page.getByRole("list", { name: "Seções da página" }).getByText("Só texto")).toBeVisible()
 
   // Pixel por ID e script com aprovação (admin).
-  await page.getByRole("tab", { name: "Pixels e scripts" }).click()
+  await openPanel(page, "Pixels e scripts")
   await page.getByLabel("Google Analytics 4").fill("<script>")
   await expect(page.getByText(/Formato inválido/).first()).toBeVisible()
   await page.getByLabel("Google Analytics 4").fill("G-E2E12345")
-  await page.getByRole("tabpanel").getByRole("button", { name: "Salvar" }).first().click()
+  await page.getByRole("region", { name: "Pixels e scripts" }).getByRole("button", { name: "Salvar" }).first().click()
   await expect(page.getByText("Integração salva.")).toBeVisible()
   await page.getByRole("button", { name: "Novo script" }).click()
   const scriptDialog = page.getByRole("dialog", { name: "Novo script" })
@@ -96,7 +103,7 @@ test("edita, salva e recarrega o site; conflito entre abas é detectado", async 
   await expect(other.getByText("Salvo", { exact: true })).toBeVisible({ timeout: 15_000 })
   await other.close()
 
-  await page.getByRole("tab", { name: "Seções" }).click()
+  await openPanel(page, "Seções")
   await preview.locator("[data-section-id]").first().click()
   await page.getByRole("complementary", { name: "Seção selecionada" }).getByLabel("Título principal").fill("Título desta aba")
   await expect(page.getByText("Conflito de edição")).toBeVisible({ timeout: 15_000 })

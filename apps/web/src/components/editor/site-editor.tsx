@@ -6,7 +6,7 @@ import { Button } from "@leadstudio/ui/button"
 import { cn } from "@leadstudio/ui/cn"
 import { NativeSelect } from "@leadstudio/ui/select"
 import { toast } from "@leadstudio/ui/toaster"
-import { ArrowLeft, Check, CloudOff, History, Layers, Loader2, Monitor, Palette, Redo2, Search, Settings2, Smartphone, Tablet, Tags, Undo2, Zap } from "lucide-react"
+import { ArrowLeft, Check, ChevronDown, CloudOff, History, Layers, Loader2, Monitor, Palette, Redo2, Search, Settings2, Smartphone, Tablet, Tags, Undo2, Zap } from "lucide-react"
 import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { SitePreview } from "@/components/prototypes/site-preview"
@@ -73,7 +73,8 @@ function StatusLabel({ status, onRetry }: { status: SaveStatus; onRetry: () => v
 export function SiteEditor(props: SiteEditorProps) {
   const editor = useEditor({ orgId: props.orgId, prototypeId: props.prototypeId, doc: props.document, settings: props.settings, revision: props.revision })
   const { doc } = editor
-  const [tab, setTab] = useState<Tab>("sections")
+  // Painel aberto no acordeão (um por vez; null = todos fechados).
+  const [tab, setTab] = useState<Tab | null>("sections")
   const [device, setDevice] = useState<Device>("desktop")
   const [pageId, setPageId] = useState(doc.pages[0]?.id ?? "")
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -189,27 +190,52 @@ export function SiteEditor(props: SiteEditorProps) {
 
       <div className={cn("relative grid min-h-0 grid-cols-[minmax(240px,300px)_minmax(0,1fr)]", selected && "xl:grid-cols-[300px_minmax(0,1fr)_340px]")}>
         {/* Painel esquerdo */}
-        <aside aria-label="Painéis do editor" className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] border-r border-border bg-surface">
-          <div role="tablist" aria-label="Painéis" className="grid grid-cols-3 gap-0.5 border-b border-border p-1.5">
-            {TABS.map((t) => (
-              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-                className="flex flex-col items-center gap-0.5 rounded-md px-1 py-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-surface-2 aria-selected:bg-primary-soft aria-selected:text-primary-text">
-                <t.icon aria-hidden className="size-4" />
-                {t.label}
-              </button>
-            ))}
-          </div>
-          <div role="tabpanel" className="min-h-0 overflow-y-auto">
-            {page && tab === "sections" ? <SectionsPanel editor={editor} pageId={page.id} selectedId={selectedId} onSelect={select} /> : null}
-            {tab === "theme" ? <ThemePanel editor={editor} /> : null}
-            {tab === "site" ? <SitePanel editor={editor} orgId={props.orgId} prototypeId={props.prototypeId} assets={assets} onAssetAdded={(a) => setAssets((list) => [a, ...list])} /> : null}
-            {page && tab === "seo" ? <SeoPanel editor={editor} pageId={page.id} onPage={(id) => { setPageId(id); setSelectedId(null) }} /> : null}
-            {tab === "speed" ? <PerformancePanel editor={editor} /> : null}
-            {tab === "tracking" ? (
-              <TrackingPanel orgId={props.orgId} prototypeId={props.prototypeId} integrations={props.integrations} scripts={props.scripts}
-                canIntegrations={props.permissions.integrations} canScripts={props.permissions.scripts} canApprove={props.permissions.approveScripts} />
-            ) : null}
-          </div>
+        <aside aria-label="Painéis do editor" className="min-h-0 overflow-y-auto border-r border-border bg-surface">
+          {TABS.map((t) => {
+            const open = tab === t.id
+            return (
+              <section key={t.id} className="border-b border-border">
+                <h2>
+                  <button
+                    type="button"
+                    id={`editor-trigger-${t.id}`}
+                    aria-expanded={open}
+                    aria-controls={`editor-panel-${t.id}`}
+                    onClick={() => setTab(open ? null : t.id)}
+                    className={cn(
+                      "flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:relative focus-visible:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                      // O título do painel aberto fica preso no topo ao rolar (dá para fechar de qualquer ponto).
+                      open && "sticky top-0 z-10 border-b border-border bg-surface text-foreground",
+                    )}
+                  >
+                    <span className={cn("grid size-7 shrink-0 place-items-center rounded-md bg-surface-2", open && "bg-primary-soft text-primary-text")}>
+                      <t.icon aria-hidden className="size-4" />
+                    </span>
+                    <span className="flex-1">{t.label}</span>
+                    <ChevronDown aria-hidden className={cn("size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} />
+                  </button>
+                </h2>
+                {open ? (
+                  <div
+                    id={`editor-panel-${t.id}`}
+                    role="region"
+                    aria-labelledby={`editor-trigger-${t.id}`}
+                    className="animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none"
+                  >
+                    {t.id === "sections" && page ? <SectionsPanel editor={editor} pageId={page.id} selectedId={selectedId} onSelect={select} /> : null}
+                    {t.id === "theme" ? <ThemePanel editor={editor} /> : null}
+                    {t.id === "site" ? <SitePanel editor={editor} orgId={props.orgId} prototypeId={props.prototypeId} assets={assets} onAssetAdded={(a) => setAssets((list) => [a, ...list])} /> : null}
+                    {t.id === "seo" && page ? <SeoPanel editor={editor} pageId={page.id} onPage={(id) => { setPageId(id); setSelectedId(null) }} /> : null}
+                    {t.id === "speed" ? <PerformancePanel editor={editor} /> : null}
+                    {t.id === "tracking" ? (
+                      <TrackingPanel orgId={props.orgId} prototypeId={props.prototypeId} integrations={props.integrations} scripts={props.scripts}
+                        canIntegrations={props.permissions.integrations} canScripts={props.permissions.scripts} canApprove={props.permissions.approveScripts} />
+                    ) : null}
+                  </div>
+                ) : null}
+              </section>
+            )
+          })}
         </aside>
 
         {/* Pré-visualização */}
