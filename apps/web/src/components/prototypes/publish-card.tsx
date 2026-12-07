@@ -229,7 +229,7 @@ export function PublishCard({
               id="site-slug"
               label="Endereço"
               error={slugError ?? undefined}
-              description={view.subdomainSuffix ? `${slug || "endereco"}${view.subdomainSuffix}` : "Defina SITES_ROOT_DOMAIN para usar subdomínios."}
+              description={view.subdomainSuffix ? `${slug || "endereco"}${view.subdomainSuffix}` : "Sem domínio para os sites: configure SITES_ROOT_DOMAIN (um domínio seu com subdomínio curinga) para o site ter endereço público. Ver docs/DEPLOY.md."}
             >
               {(p) => (
                 <Input

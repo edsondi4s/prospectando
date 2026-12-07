@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { resolveAppUrl } from "./app-url"
 
 /**
  * Validação centralizada das variáveis de ambiente.
@@ -55,7 +56,7 @@ export type EnvStatus = { ok: true; env: PublicEnv } | { ok: false; missing: str
 
 export function readPublicEnv(source: Record<string, string | undefined> = process.env): EnvStatus {
   const parsed = publicSchema.safeParse({
-    NEXT_PUBLIC_APP_URL: source.NEXT_PUBLIC_APP_URL,
+    NEXT_PUBLIC_APP_URL: resolveAppUrl(source),
     NEXT_PUBLIC_SUPABASE_URL: source.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: source.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
   })

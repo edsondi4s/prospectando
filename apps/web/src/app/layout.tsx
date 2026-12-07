@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next"
 import { connection } from "next/server"
+import { resolveAppUrl } from "@/lib/app-url"
 import "./globals.css"
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(resolveAppUrl() ?? "http://localhost:3000"),
   title: { default: "LeadStudio AI", template: "%s · LeadStudio AI" },
   description: "Prospecção inteligente e criação de websites premium com IA.",
   // Painel privado: não indexável por padrão. Páginas públicas sobrescrevem.

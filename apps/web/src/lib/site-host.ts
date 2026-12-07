@@ -1,3 +1,5 @@
+import { resolveAppUrl } from "./app-url"
+
 /**
  * Sites publicados são servidos por este mesmo app, mas em outro domínio:
  * - o host do painel (NEXT_PUBLIC_APP_URL) continua sendo o painel;
@@ -39,7 +41,8 @@ export function normalizeHost(raw: string | null | undefined): string | null {
 export function readHostConfig(env: Record<string, string | undefined> = process.env): HostConfig {
   let appHost: string | null = null
   try {
-    appHost = env.NEXT_PUBLIC_APP_URL ? new URL(env.NEXT_PUBLIC_APP_URL).hostname.toLowerCase() : null
+    const appUrl = resolveAppUrl(env)
+    appHost = appUrl ? new URL(appUrl).hostname.toLowerCase() : null
   } catch {
     appHost = null
   }
@@ -95,7 +98,7 @@ export function publicSiteUrl(
   let protocol = "https:"
   let port = ""
   try {
-    const app = new URL(env.NEXT_PUBLIC_APP_URL ?? "")
+    const app = new URL(resolveAppUrl(env) ?? "")
     if (sitesRoot === "localhost" || app.hostname === "localhost") {
       protocol = app.protocol
       port = app.port ? `:${app.port}` : ""

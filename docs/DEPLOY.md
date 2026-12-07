@@ -26,6 +26,13 @@
 - **Fotos dos sites**: opcionais e gratuitas. `UNSPLASH_ACCESS_KEY` + `UNSPLASH_APP_NAME`, no app web (modelo pronto e editor) e no worker (geração por IA). Sem chave, as imagens ficam como placeholder. O vídeo de fundo da abertura vem de um link do YouTube colado no editor (sem chave). `PEXELS_API_KEY` não é mais usada e pode ser apagada. (O Pixabay também foi removido; o bucket `stock-media` da migration `20261214000100_stock_media` só guarda cópias antigas.)
 - **Mapa**: não exige configuração. Usa tiles públicos do OpenStreetMap, sujeitos à política de uso justo (operations.osmfoundation.org/policies/tiles). Com volume alto, troque `TILE_URL` em `apps/web/src/components/prospecting/prospect-map.tsx` por um provedor de tiles e ajuste a CSP em `src/lib/csp.ts`. Exiba sempre a atribuição do OpenStreetMap (ODbL).
 - Domínio do painel separado do domínio dos sites publicados (ADR-007/008).
+- **`NEXT_PUBLIC_APP_URL`**: a URL pública do painel (ex.: `https://prospectando-web.vercel.app`). Não importe o valor do `.env.local` (`http://localhost:3000`). Se ficar vazio ou com localhost, na Vercel o app usa o domínio de produção informado pela própria Vercel (`VERCEL_PROJECT_PRODUCTION_URL`), para os links de convite, compartilhamento e e-mail não apontarem para localhost.
+
+**Sites publicados na Vercel (passo a passo)**
+1. O domínio `*.vercel.app` não aceita subdomínios curinga: os sites precisam de um domínio seu, diferente do painel (ex.: `meusites.com.br`).
+2. Na Vercel, em *Settings → Domains*, adicione `meusites.com.br` e `*.meusites.com.br`. O curinga exige os nameservers da Vercel no domínio (`ns1.vercel-dns.com`, `ns2.vercel-dns.com`), que emitem o SSL de cada subdomínio.
+3. Defina `SITES_ROOT_DOMAIN=meusites.com.br` e faça um novo deploy. Os sites passam a abrir em `https://<endereco>.meusites.com.br`.
+4. Domínios dos clientes: adicione cada um também em *Settings → Domains* (a Vercel só serve e emite SSL para domínios cadastrados) e use `SITES_CNAME_TARGET=cname.vercel-dns.com` e `SITES_A_RECORDS=76.76.21.21` nas instruções de DNS.
 
 ## 2.1 Worker de IA (Railway ou similar, processo Node contínuo)
 - Build: `pnpm install --frozen-lockfile && pnpm --filter @leadstudio/worker build`; start: `pnpm --filter @leadstudio/worker start` (Node 22).
