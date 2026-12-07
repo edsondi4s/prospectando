@@ -12,7 +12,6 @@ import {
   siteSettingsSchema,
   validIntegrationId,
   type StockImage,
-  type StockVideo,
 } from "@leadstudio/site-schema"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
@@ -147,8 +146,7 @@ const toHit = (h: PhotoHit | VideoHit): StockHit => ({
   ...("previewVideo" in h && h.previewVideo ? { previewVideo: h.previewVideo } : {}),
 })
 
-const choices = (sources: StockSource[], videos: boolean): StockChoice[] =>
-  sources.filter((s) => !videos || s.hasVideos).map((s) => ({ provider: s.provider, label: s.label }))
+const choices = (sources: StockSource[]): StockChoice[] => sources.map((s) => ({ provider: s.provider, label: s.label }))
 
 function mediaFailure(err: unknown, what: "fotos" | "vídeos", label: string) {
   logger.warn({ err, provider: label }, `banco de ${what}: falha`)
@@ -167,11 +165,11 @@ export async function searchStockPhotosAction(input: unknown): Promise<ActionRes
   const sources = webStockSources()
   const source = sourceFor(sources, parsed.data.provider)
   if (!source) {
-    return failure("Nenhum banco de fotos configurado no servidor (PEXELS_API_KEY ou UNSPLASH_ACCESS_KEY). Envie suas próprias imagens.", { code: "not_configured" })
+    return failure("Nenhum banco de fotos configurado no servidor (UNSPLASH_ACCESS_KEY). Envie suas próprias imagens.", { code: "not_configured" })
   }
   try {
     const photos = await source.searchPhotos(parsed.data.query, { perPage: 15, locale: "pt-BR" })
-    return success({ provider: source.provider, providers: choices(sources, false), hits: photos.map(toHit) })
+    return success({ provider: source.provider, providers: choices(sources), hits: photos.map(toHit) })
   } catch (err) {
     return mediaFailure(err, "fotos", source.label)
   }
@@ -192,38 +190,6 @@ export async function pickStockPhotoAction(input: unknown): Promise<ActionResult
     return success({ photo: await source.pickPhoto(parsed.data.id, { orgId: parsed.data.orgId }) })
   } catch (err) {
     return mediaFailure(err, "fotos", source.label)
-  }
-}
-
-/** Busca vídeos de fundo no banco licenciado (chaves só no servidor). */
-export async function searchStockVideosAction(input: unknown): Promise<ActionResult<{ provider: string; providers: StockChoice[]; hits: StockHit[] }>> {
-  const parsed = parseInput(searchSchema, input)
-  if (!parsed.ok) return parsed.result
-  const g = await guard(parsed.data.orgId, "prototypes.edit")
-  if (!g.ok) return g.result
-  const sources = webStockSources()
-  const source = sourceFor(sources, parsed.data.provider, true)
-  if (!source?.hasVideos) return failure("Nenhum banco de vídeos configurado no servidor (PEXELS_API_KEY).", { code: "not_configured" })
-  try {
-    const videos = await source.searchVideos(parsed.data.query, { perPage: 12, locale: "pt-BR" })
-    return success({ provider: source.provider, providers: choices(sources, true), hits: videos.map(toHit) })
-  } catch (err) {
-    return mediaFailure(err, "vídeos", source.label)
-  }
-}
-
-/** Vídeo escolhido (refeito no servidor pelo id). */
-export async function pickStockVideoAction(input: unknown): Promise<ActionResult<{ video: StockVideo }>> {
-  const parsed = parseInput(pickSchema, input)
-  if (!parsed.ok) return parsed.result
-  const g = await guard(parsed.data.orgId, "prototypes.edit")
-  if (!g.ok) return g.result
-  const source = webStockSources(120_000).find((s) => s.provider === parsed.data.provider && s.hasVideos)
-  if (!source) return failure("Este banco de vídeos não está configurado no servidor.", { code: "not_configured" })
-  try {
-    return success({ video: await source.pickVideo(parsed.data.id, { orgId: parsed.data.orgId }) })
-  } catch (err) {
-    return mediaFailure(err, "vídeos", source.label)
   }
 }
 

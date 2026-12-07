@@ -21,8 +21,6 @@ const schema = z.object({
   /** `openrouter/free` escolhe um modelo gratuito; ou um id como `fornecedor/modelo:free`. */
   OPENROUTER_MODEL: z.string().regex(/^[A-Za-z0-9._:/-]{3,80}$/).default("openrouter/free"),
   OPENROUTER_MAX_TOKENS: z.coerce.number().int().min(1000).max(64000).default(16000),
-  /** Fotos e vídeos de banco licenciado (pexels.com/api, gratuito). Vazio = imagens como placeholder. */
-  PEXELS_API_KEY: optional(z.string().min(20).max(200)),
   /** Fotos do Unsplash (unsplash.com/developers → Access Key). */
   UNSPLASH_ACCESS_KEY: optional(z.string().min(20).max(200)),
   /** Nome do app cadastrado no Unsplash (vai no crédito das fotos). */

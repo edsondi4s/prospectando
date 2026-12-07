@@ -25,7 +25,6 @@ Cada chave vai **só** nos arquivos `.env.local`. Esses arquivos ficam fora do G
 | `OPENROUTER_API_KEY` (grátis) | openrouter.ai → entrar → Keys → Create Key. Não precisa de cartão para os modelos gratuitos. |
 | `ANTHROPIC_API_KEY` (pago) | console.anthropic.com → API Keys |
 | `UNSPLASH_ACCESS_KEY` (grátis, opcional) | unsplash.com/developers → Your apps → New Application → Access Key. Só fotos; no modo demonstração, 50 buscas por hora. Preencha `UNSPLASH_APP_NAME` com o nome do app. |
-| `PEXELS_API_KEY` (grátis, opcional) | pexels.com → criar conta → pexels.com/api → Your API Key. Fotos e vídeos. |
 
 Basta **uma** das chaves de IA. `apps/worker/.env.local` (copie de `apps/worker/.env.example`) para testar de graça:
 
@@ -38,7 +37,7 @@ GEMINI_MODEL=gemini-flash-latest
 UNSPLASH_ACCESS_KEY=...
 ```
 
-Configure um ou mais bancos (ordem de uso: Pexels, Unsplash; se um falhar, o próximo assume). Sem nenhum, as imagens ficam como placeholder. Para o **modelo pronto** (sem IA) e a busca de fotos/vídeos do **editor**, coloque as mesmas chaves em `apps/web/.env.local`. `pnpm worker:diagnose` confere cada chave.
+Sem a chave do Unsplash, as imagens ficam como placeholder. Para o **modelo pronto** (sem IA) e a busca de fotos do **editor**, coloque a mesma chave em `apps/web/.env.local`. `pnpm worker:diagnose` confere a chave. O vídeo de fundo da abertura é um link do YouTube colado no editor (não precisa de chave).
 
 Com várias chaves, o provedor padrão é o primeiro desta ordem: Anthropic, Gemini, OpenRouter (para forçar outro, use `AI_PROVIDER=gemini` ou `openrouter`). Com Gemini **e** OpenRouter preenchidos, os dois aparecem na escolha de modelo.
 

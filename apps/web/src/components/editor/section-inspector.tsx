@@ -14,6 +14,7 @@ import {
   updateNodeProps,
   updateSection,
   walk,
+  youtubeThumbUrl,
   type AssetImage,
   type Photo,
   type SectionContent,
@@ -199,8 +200,8 @@ function ImagesGroup({ editor, pageId, section, src, orgId, prototypeId, assets,
         <div className="flex items-center gap-3">
           <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-surface-2">
             {heroVideo ? (
-              // eslint-disable-next-line @next/next/no-img-element -- capa do vídeo servida pela CDN do banco
-              <img src={stockSrc(heroVideo.poster.url, 200)} alt="" className="size-full object-cover" />
+              // eslint-disable-next-line @next/next/no-img-element -- capa do vídeo (miniatura do YouTube ou CDN do banco)
+              <img src={heroVideo.provider === "youtube" ? youtubeThumbUrl(heroVideo.id) : stockSrc(heroVideo.poster.url, 200)} alt="" className="size-full object-cover" />
             ) : (
               <Video aria-hidden className="size-5 text-muted-foreground" />
             )}
@@ -208,18 +209,17 @@ function ImagesGroup({ editor, pageId, section, src, orgId, prototypeId, assets,
           <div className="grid min-w-0 flex-1 gap-1">
             <span className="truncate text-sm font-medium">Vídeo de fundo</span>
             <span className="text-xs text-muted-foreground">
-              {heroVideo ? `${STOCK_PROVIDER_LABEL[heroVideo.provider]} · ${heroVideo.credit.name}${showsVideo ? "" : " · não exibido neste modelo"}` : "Sem vídeo: aparece a foto (ou as cores da marca)"}
+              {heroVideo ? `${heroVideo.provider === "youtube" ? "YouTube" : `${STOCK_PROVIDER_LABEL[heroVideo.provider]} · ${heroVideo.credit.name}`}${showsVideo ? "" : " · não exibido neste modelo"}` : "Sem vídeo: aparece a foto (ou as cores da marca)"}
             </span>
             <span className="flex gap-1">
-              {showsVideo ? <Button size="sm" variant="secondary" onClick={() => setPickingVideo(true)}>{heroVideo ? "Trocar" : "Escolher vídeo"}</Button> : null}
+              {showsVideo ? <Button size="sm" variant="secondary" onClick={() => setPickingVideo(true)}>{heroVideo ? "Trocar" : "Colar link do YouTube"}</Button> : null}
               {heroVideo ? <Button size="sm" variant="ghost" onClick={() => editor.apply((d) => setSectionMediaExtra(d, pageId, section.id, { heroVideo: null }))}>Remover</Button> : null}
             </span>
           </div>
         </div>
       ) : null}
       {pickingVideo ? (
-        <VideoPicker open onOpenChange={setPickingVideo} orgId={orgId}
-          initialQuery={(src.content as SectionContent<"hero">).imageDescription}
+        <VideoPicker open onOpenChange={setPickingVideo} initial={heroVideo?.provider === "youtube" ? heroVideo : undefined}
           onPick={(video) => editor.apply((d) => setSectionMediaExtra(d, pageId, section.id, { heroVideo: video }))} />
       ) : null}
       {picking ? (

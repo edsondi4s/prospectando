@@ -1,10 +1,9 @@
 import type { MediaLibrary, StockImage } from "@leadstudio/site-schema"
 import { MediaError, type PhotoHit, type StockSource } from "./media-core"
-import { PexelsClient } from "./media-pexels"
 import { UnsplashClient } from "./media-unsplash"
 
 /**
- * Fotos e vídeos de bancos licenciados (Pexels e Unsplash), só pelas
+ * Fotos de bancos licenciados (Unsplash), só pelas
  * APIs oficiais e com a chave do servidor, nunca exposta ao navegador.
  *
  * A resolução é "melhor esforço": qualquer falha (sem chave, limite, rede)
@@ -13,20 +12,17 @@ import { UnsplashClient } from "./media-unsplash"
  */
 
 export * from "./media-core"
-export * from "./media-pexels"
 export * from "./media-unsplash"
 
 export interface StockKeys {
-  PEXELS_API_KEY?: string | undefined
   UNSPLASH_ACCESS_KEY?: string | undefined
   UNSPLASH_APP_NAME?: string | undefined
 }
 
-/** Bancos configurados, na ordem de preferência: Pexels, Unsplash. */
+/** Bancos configurados (hoje só o Unsplash). */
 export function createStockSources(keys: StockKeys, options: { timeoutMs?: number; fetch?: typeof fetch } = {}): StockSource[] {
   const common = { ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}), ...(options.fetch ? { fetch: options.fetch } : {}) }
   const sources: StockSource[] = []
-  if (keys.PEXELS_API_KEY) sources.push(new PexelsClient({ apiKey: keys.PEXELS_API_KEY, ...common }))
   if (keys.UNSPLASH_ACCESS_KEY) sources.push(new UnsplashClient({ accessKey: keys.UNSPLASH_ACCESS_KEY, appName: keys.UNSPLASH_APP_NAME, ...common }))
   return sources
 }

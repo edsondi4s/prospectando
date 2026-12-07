@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { pixabayMirrorPath, stockImageSchema, stockImageUrl, stockMirrorUrl, stockVideoSchema, stockVideoUrl, type MediaLibrary, type StockImage } from "./media"
+import { backdropSchema, heroVideoSchema, parseYouTubeUrl, pixabayMirrorPath, stockImageSchema, stockImageUrl, stockMirrorUrl, stockVideoSchema, stockVideoUrl, youtubeEmbedUrl, type MediaLibrary, type StockImage } from "./media"
 import type { SiteNode } from "./node"
 import { composeSection, type ComposeContext } from "./sections"
 import { LAYOUT_DEFAULTS, type Layout } from "./tokens"
@@ -132,5 +132,48 @@ describe("mídia de banco licenciado", () => {
   it("chamada final usa foto de fundo com camada da marca", () => {
     const cta = composeSection("cta", { headline: "Peça hoje", text: "Encomendas pelo WhatsApp.", cta: { label: "Pedir", target: "whatsapp" as const } }, ctx({}))
     expect(cta.type === "section" ? cta.props.backdrop?.overlay : null).toBe("brand")
+  })
+})
+
+describe("vídeo do YouTube", () => {
+  const ID = "dQw4w9WgXcQ"
+  it.each([
+    [`https://www.youtube.com/watch?v=${ID}`, undefined],
+    [`youtube.com/watch?v=${ID}&list=PL123&t=90`, 90],
+    [`https://youtu.be/${ID}?t=1m30s`, 90],
+    [`https://m.youtube.com/shorts/${ID}`, undefined],
+    [`https://www.youtube.com/embed/${ID}?start=12`, 12],
+    [`https://www.youtube-nocookie.com/embed/${ID}`, undefined],
+    [`https://www.youtube.com/live/${ID}`, undefined],
+    [` ${ID} `, undefined],
+  ])("lê %s", (url, start) => {
+    expect(parseYouTubeUrl(url)).toEqual({ provider: "youtube", id: ID, ...(start ? { start } : {}) })
+  })
+
+  it.each([
+    "https://vimeo.com/123456",
+    `https://evil.example/watch?v=${ID}`,
+    `https://youtube.com.evil.example/watch?v=${ID}`,
+    `javascript:alert('${ID}')`,
+    "https://www.youtube.com/watch?v=curto",
+    "https://www.youtube.com/@canal",
+    "",
+  ])("recusa %s", (url) => {
+    expect(parseYouTubeUrl(url)).toBeNull()
+  })
+
+  it("monta o player sem cookies, mudo e em loop", () => {
+    const src = youtubeEmbedUrl({ provider: "youtube", id: ID, start: 30 })
+    const url = new URL(src)
+    expect(url.origin).toBe("https://www.youtube-nocookie.com")
+    expect(url.pathname).toBe(`/embed/${ID}`)
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ autoplay: "1", mute: "1", loop: "1", playlist: ID, controls: "0", start: "30" })
+  })
+
+  it("o schema aceita o vídeo do YouTube e recusa ID ou campos estranhos", () => {
+    expect(heroVideoSchema.safeParse({ provider: "youtube", id: ID }).success).toBe(true)
+    expect(heroVideoSchema.safeParse({ provider: "youtube", id: "../x" }).success).toBe(false)
+    expect(heroVideoSchema.safeParse({ provider: "youtube", id: ID, url: "https://evil.example" }).success).toBe(false)
+    expect(backdropSchema.safeParse({ overlay: "dark", video: { provider: "youtube", id: ID, start: 10 } }).success).toBe(true)
   })
 })

@@ -609,3 +609,13 @@ Antes, mesmo com referência, os sites mudavam só cores, fontes e textos: rótu
 - Referência visual detecta esses estilos (etiqueta/sem traço, cards e botões, menu em pílula, ticker, carrossel, sticky, granulado, títulos compactos ou em degradê).
 - Editor: grupo "Estilo visual" no tema; menus novos no painel Site; formulário da faixa animada.
 - O H1 vai para a primeira seção com título (a faixa animada não tem). Seções na cor da marca passam a herdar a cor de contraste no texto.
+
+## Vídeo do YouTube na abertura; Pexels removido (2026-12-07)
+**Implementado**
+- Abertura com vídeo de fundo: no editor, Imagens → "Colar link do YouTube". Aceita links de vídeo, Shorts, youtu.be, embed e live, com `?t=` para o ponto de início; mostra prévia antes de usar.
+- O documento guarda só `{ provider: "youtube", id, start? }` (`heroVideoSchema`). O renderer monta o player sem cookies (`youtube-nocookie.com`), sem som, em loop e sem controles. Ele cobre a seção como uma foto (`object-cover` com unidades de container) e aparece com fade depois de carregar. Sem foto escolhida, a miniatura do vídeo fica por baixo enquanto carrega.
+- Movimento reduzido ou economia de dados: o player não é carregado, fica só a foto. No editor o vídeo continua desligado.
+- CSP do painel: `frame-src https://www.youtube-nocookie.com` e `img-src https://i.ytimg.com` (prévia).
+- **Pexels removido**: cliente, `PEXELS_API_KEY` (web e worker), busca e escolha de vídeos no editor, diagnóstico e documentação. As fotos automáticas vêm só do Unsplash. Fotos e vídeos do Pexels já gravados em sites continuam aparecendo (schema e CSP mantêm os hosts só para leitura).
+- **Testes:** leitura de links do YouTube (8 formatos aceitos; hosts falsos, `javascript:` e IDs inválidos recusados), URL do player, schema; `resolveMedia` com banco falso; CSP.
+- **Não verificado aqui:** o vídeo tocando de verdade. A rede deste ambiente bloqueia o YouTube; o enquadramento foi conferido com um player simulado (computador e celular).

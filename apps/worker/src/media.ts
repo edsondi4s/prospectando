@@ -7,13 +7,13 @@ type MediaFn = NonNullable<PipelineDeps["media"]>
 /** Busca de mídia para a organização do job. */
 export type MediaResolverFor = (orgId: string) => MediaFn
 
-/** Bancos configurados na ordem de preferência (Pexels, Unsplash). */
+/** Bancos de fotos configurados (hoje, o Unsplash). */
 export function stockSources(env: WorkerEnv): StockSource[] {
   return createStockSources(env)
 }
 
 /**
- * Busca de fotos e vídeo nos bancos configurados (opcional). Sem nenhuma
+ * Busca de fotos nos bancos configurados (opcional). Sem nenhuma
  * chave, os sites saem com placeholders descritivos, como antes.
  */
 export function createMediaResolver(env: WorkerEnv, onWarning?: (message: string, error: unknown) => void): MediaResolverFor | undefined {

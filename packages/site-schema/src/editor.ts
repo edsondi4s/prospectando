@@ -1,5 +1,5 @@
 import type { SiteDocument, SitePage } from "./document"
-import type { AssetImage, MediaLibrary, Photo, StockVideo } from "./media"
+import type { AssetImage, HeroVideo, MediaLibrary, Photo } from "./media"
 import { PROPS_SCHEMAS, walk, type PropsOf, type SiteNode } from "./node"
 import {
   type FooterTone,
@@ -296,7 +296,7 @@ export function setSectionMediaExtra(
   doc: Doc,
   pageId: string,
   sectionId: string,
-  patch: { ctaImage?: Photo | null; heroVideo?: StockVideo | null },
+  patch: { ctaImage?: Photo | null; heroVideo?: HeroVideo | null },
 ): Doc {
   const node = findSection(doc, pageId, sectionId)
   const src = node ? sectionSource(node) : null

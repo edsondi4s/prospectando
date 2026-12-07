@@ -1,7 +1,7 @@
 import type { StockImage, StockProvider, StockVideo } from "@leadstudio/site-schema"
 
 /**
- * Contrato comum dos bancos de mídia licenciada (Pexels e Unsplash).
+ * Contrato comum dos bancos de mídia licenciada (hoje, o Unsplash).
  * Só APIs oficiais, com a chave do servidor; nada de scraping.
  *
  * A busca devolve "candidatos" (prévia temporária para mostrar ao usuário).
@@ -32,7 +32,7 @@ interface HitBase {
 }
 
 export interface PhotoHit extends HitBase {
-  /** Mídia final já montada a partir da busca (Pexels e Unsplash). */
+  /** Mídia final já montada a partir da busca. */
   ready?: StockImage | undefined
   /** Uso interno do servidor: endereço de aviso de download do Unsplash. */
   track?: string | undefined

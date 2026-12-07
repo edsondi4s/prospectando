@@ -25,7 +25,6 @@ const serverSchema = z.object({
    * Bancos de fotos e vídeos licenciados (opcionais; só no servidor). Usados
    * no site por modelo pronto e na busca do editor, nesta ordem de preferência.
    */
-  PEXELS_API_KEY: z.string().min(20).max(200).optional().or(z.literal("").transform(() => undefined)),
   UNSPLASH_ACCESS_KEY: z.string().min(20).max(200).optional().or(z.literal("").transform(() => undefined)),
   UNSPLASH_APP_NAME: z.string().regex(/^[a-z0-9_-]{1,40}$/i).default("leadstudio"),
   /**

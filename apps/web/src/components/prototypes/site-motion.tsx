@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 
 /**
  * Revelação ao rolar: ativa as animações declaradas nos nós (`data-anim`) do
@@ -81,6 +81,33 @@ export function BackdropVideo({ src, poster }: { src: string; poster: string }) 
     >
       <source src={src} type="video/mp4" />
     </video>
+  )
+}
+
+/**
+ * Vídeo do YouTube como fundo (player sem cookies, sem som e sem controles).
+ * Cobre a seção como `object-cover`: a área é um container de tamanho e o
+ * iframe 16:9 cresce até sobrar nas duas direções. Aparece com fade só depois
+ * de carregar, para não piscar preto por cima da foto.
+ */
+export function BackdropYouTube({ src }: { src: string }) {
+  const enabled = useSyncExternalStore(subscribeMotion, videoAllowed, () => false)
+  const [ready, setReady] = useState(false)
+  if (!enabled) return null
+  return (
+    <div aria-hidden className="site-backdrop-video pointer-events-none absolute inset-0 overflow-hidden" style={{ containerType: "size" }}>
+      <iframe
+        src={src}
+        title="Vídeo de fundo"
+        tabIndex={-1}
+        allow="autoplay; encrypted-media; picture-in-picture"
+        referrerPolicy="strict-origin-when-cross-origin"
+        loading="eager"
+        onLoad={() => setTimeout(() => setReady(true), 900)}
+        className="absolute top-1/2 left-1/2 border-0 transition-opacity duration-700"
+        style={{ width: "max(100cqw, 177.78cqh)", height: "max(100cqh, 56.25cqw)", transform: "translate(-50%, -50%)", opacity: ready ? 1 : 0 }}
+      />
+    </div>
   )
 }
 

@@ -14,6 +14,8 @@ import {
   type StockImage,
   type Style,
   type Theme,
+  youtubeEmbedUrl,
+  youtubeThumbUrl,
 } from "@leadstudio/site-schema"
 import { cn } from "@leadstudio/ui/cn"
 import {
@@ -28,7 +30,7 @@ import { SiteCarousel } from "./site-carousel"
 import { SiteLightbox } from "./site-lightbox"
 import { ExtraHeader, isExtraHeaderVariant } from "./site-header-variants"
 import { SiteMarquee, SiteMarqueeMedia } from "./site-marquee"
-import { BackdropVideo, SiteAnchors, SiteHeaderOverlay, SiteMotion } from "./site-motion"
+import { BackdropVideo, BackdropYouTube, SiteAnchors, SiteHeaderOverlay, SiteMotion } from "./site-motion"
 
 /**
  * Renderiza o SiteDocument (catálogo fechado de componentes com os tokens do
@@ -308,7 +310,17 @@ function BackdropLayer({ backdrop, hero, video }: { backdrop: Backdrop; hero: bo
           className={cn("absolute inset-0 size-full object-cover", hero && "site-hero-media")}
         />
       ) : null}
-      {video && backdrop.video ? <BackdropVideo src={stockVideoSrc(backdrop.video.url)} poster={stockSrc(backdrop.video.poster.url, 1600)} /> : null}
+      {!backdrop.image && backdrop.video?.provider === "youtube" ? (
+        // eslint-disable-next-line @next/next/no-img-element -- miniatura pública do vídeo enquanto o player carrega
+        <img src={youtubeThumbUrl(backdrop.video.id)} alt="" loading={hero ? "eager" : "lazy"} decoding="async" className="absolute inset-0 size-full scale-110 object-cover" />
+      ) : null}
+      {video && backdrop.video ? (
+        backdrop.video.provider === "youtube" ? (
+          <BackdropYouTube src={youtubeEmbedUrl(backdrop.video)} />
+        ) : (
+          <BackdropVideo src={stockVideoSrc(backdrop.video.url)} poster={stockSrc(backdrop.video.poster.url, 1600)} />
+        )
+      ) : null}
       {OVERLAY[backdrop.overlay] ? <div className="absolute inset-0" style={{ background: OVERLAY[backdrop.overlay] }} /> : null}
     </div>
   )
@@ -666,7 +678,7 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
             <div className={cn("w-full", hero && ctx.overlayHeader && "pt-[var(--site-header-h,4rem)] @3xl:pt-[var(--site-header-h,5rem)]")}>
               {node.children?.map((c) => <Node key={c.id} node={c} ctx={inner} />)}
             </div>
-            {showVideo && backdrop.video ? (
+            {showVideo && backdrop.video && backdrop.video.provider !== "youtube" ? (
               <span className="absolute right-3 bottom-2 text-[10px] text-white/70">Vídeo: {backdrop.video.credit.name} / {STOCK_PROVIDER_LABEL[backdrop.video.provider]}</span>
             ) : backdrop.image?.kind === "stock" ? (
               <span className="absolute right-3 bottom-2 text-[10px] text-white/70">Foto: {backdrop.image.credit.name} / {STOCK_PROVIDER_LABEL[backdrop.image.provider]}</span>

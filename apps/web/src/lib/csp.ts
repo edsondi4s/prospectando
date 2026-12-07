@@ -11,9 +11,10 @@ export function buildAdminCsp(options: {
   const { nonce, supabaseUrl, dev } = options
   const supabase = supabaseUrl ? new URL(supabaseUrl) : null
   const connect = ["'self'"]
-  // Fotos e vídeos de banco licenciado usados nos sites gerados: Pexels e
-  // Unsplash pela CDN deles (cópias antigas do Pixabay vêm do Supabase).
-  const img = ["'self'", "data:", "blob:", "https://images.pexels.com", "https://images.unsplash.com"]
+  // Fotos de banco licenciado usadas nos sites gerados: Unsplash pela CDN
+  // (Pexels e cópias do Pixabay no Supabase só para sites antigos) e a
+  // miniatura do vídeo do YouTube da abertura.
+  const img = ["'self'", "data:", "blob:", "https://images.pexels.com", "https://images.unsplash.com", "https://i.ytimg.com"]
   const media = ["'self'", "https://videos.pexels.com"]
   if (supabase) {
     connect.push(supabase.origin, `${supabase.protocol === "https:" ? "wss" : "ws"}://${supabase.host}`)
@@ -32,7 +33,8 @@ export function buildAdminCsp(options: {
     "media-src": media,
     "font-src": font,
     "connect-src": connect,
-    "frame-src": ["'none'"],
+    // Só o player do YouTube sem cookies (vídeo de fundo da abertura na prévia).
+    "frame-src": ["https://www.youtube-nocookie.com"],
     "frame-ancestors": ["'none'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],

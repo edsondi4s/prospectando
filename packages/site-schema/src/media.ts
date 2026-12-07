@@ -15,7 +15,7 @@ export const STOCK_PROVIDERS = ["pexels", "unsplash", "pixabay"] as const
 export type StockProvider = (typeof STOCK_PROVIDERS)[number]
 export const STOCK_PROVIDER_LABEL: Record<StockProvider, string> = { pexels: "Pexels", unsplash: "Unsplash", pixabay: "Pixabay" }
 /** Bancos em que a busca e a escolha estão ativas (o Pixabay só existe nos documentos antigos). */
-export const SEARCHABLE_STOCK_PROVIDERS = ["pexels", "unsplash"] as const satisfies readonly StockProvider[]
+export const SEARCHABLE_STOCK_PROVIDERS = ["unsplash"] as const satisfies readonly StockProvider[]
 
 export const STOCK_IMAGE_HOST = "images.pexels.com"
 export const STOCK_VIDEO_HOST = "videos.pexels.com"
@@ -114,6 +114,89 @@ export const stockVideoSchema = z
   })
 export type StockVideo = z.infer<typeof stockVideoSchema>
 
+/** ID de vídeo do YouTube (11 caracteres). */
+export const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/
+
+/**
+ * Vídeo do YouTube como fundo da abertura: guarda só o ID (e o segundo de
+ * início). O player é montado no cliente, sem som e sem controles, pelo
+ * domínio youtube-nocookie.com.
+ */
+export const youtubeVideoSchema = z
+  .object({
+    provider: z.literal("youtube"),
+    id: z.string().regex(YOUTUBE_ID, "ID de vídeo do YouTube inválido."),
+    start: z.number().int().min(0).max(86_400).optional(),
+  })
+  .strict()
+export type YouTubeVideo = z.infer<typeof youtubeVideoSchema>
+
+/** Vídeo de fundo da abertura: link do YouTube ou vídeo de banco (sites antigos). */
+export const heroVideoSchema = z.union([youtubeVideoSchema, stockVideoSchema])
+export type HeroVideo = z.infer<typeof heroVideoSchema>
+
+const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtube-nocookie.com", "youtube-nocookie.com"])
+
+/** "90", "90s", "1m30s", "1h2m3s" → segundos. */
+function parseStart(raw: string | null): number | undefined {
+  if (!raw) return undefined
+  const plain = /^(\d{1,6})s?$/.exec(raw)
+  if (plain) return Math.min(Number(plain[1]), 86_400)
+  const m = /^(?:(\d{1,2})h)?(?:(\d{1,4})m)?(?:(\d{1,6})s)?$/.exec(raw)
+  if (!m || (!m[1] && !m[2] && !m[3])) return undefined
+  return Math.min(Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0), 86_400)
+}
+
+/**
+ * Lê um link do YouTube (watch, youtu.be, shorts, embed, live) ou um ID solto.
+ * Devolve null quando não reconhece.
+ */
+export function parseYouTubeUrl(input: string): YouTubeVideo | null {
+  const text = input.trim()
+  if (YOUTUBE_ID.test(text)) return { provider: "youtube", id: text }
+  let url: URL
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`)
+  } catch {
+    return null
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null
+  const host = url.hostname.toLowerCase()
+  if (!YOUTUBE_HOSTS.has(host)) return null
+  const parts = url.pathname.split("/").filter(Boolean)
+  let id: string | null | undefined
+  if (host === "youtu.be") id = parts[0]
+  else if (parts[0] === "watch") id = url.searchParams.get("v")
+  else if (parts[0] && ["shorts", "embed", "live", "v"].includes(parts[0])) id = parts[1]
+  if (!id || !YOUTUBE_ID.test(id)) return null
+  const start = parseStart(url.searchParams.get("t") ?? url.searchParams.get("start"))
+  return { provider: "youtube", id, ...(start ? { start } : {}) }
+}
+
+/** Endereço do player de fundo (sem som, em loop, sem controles). */
+export function youtubeEmbedUrl(video: YouTubeVideo): string {
+  const q = new URLSearchParams({
+    autoplay: "1",
+    mute: "1",
+    loop: "1",
+    playlist: video.id,
+    controls: "0",
+    playsinline: "1",
+    rel: "0",
+    modestbranding: "1",
+    disablekb: "1",
+    iv_load_policy: "3",
+    fs: "0",
+  })
+  if (video.start) q.set("start", String(video.start))
+  return `https://www.youtube-nocookie.com/embed/${video.id}?${q.toString()}`
+}
+
+/** Miniatura pública do vídeo (usada como capa enquanto o player carrega). */
+export function youtubeThumbUrl(id: string): string {
+  return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
+}
+
 /** Caminho de imagem enviada no editor: org/{org}/prototypes/{protótipo}/{uuid}.{webp|jpg|png}. */
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 export const ASSET_PATH = new RegExp(`^org/${UUID}/prototypes/${UUID}/${UUID}\\.(?:webp|jpg|png)$`)
@@ -146,7 +229,7 @@ export const backdropSchema = z
   .object({
     /** Sem foto: fundo em degradê com as cores da marca. */
     image: photoSchema.optional(),
-    video: stockVideoSchema.optional(),
+    video: heroVideoSchema.optional(),
     /** dark = camada escura e texto claro; brand = camada na cor da marca; none = foto limpa (o texto fica num card). */
     overlay: z.enum(["dark", "brand", "none"]),
   })
@@ -159,7 +242,7 @@ export type Backdrop = z.infer<typeof backdropSchema>
  */
 export interface MediaLibrary {
   images: Record<string, Photo>
-  heroVideo?: StockVideo | undefined
+  heroVideo?: HeroVideo | undefined
   /** Foto de fundo da chamada final (camada na cor da marca). */
   ctaImage?: Photo | undefined
 }
@@ -167,7 +250,7 @@ export interface MediaLibrary {
 export const mediaLibrarySchema = z
   .object({
     images: z.record(z.string().max(200), photoSchema),
-    heroVideo: stockVideoSchema.optional(),
+    heroVideo: heroVideoSchema.optional(),
     ctaImage: photoSchema.optional(),
   })
   .strict()

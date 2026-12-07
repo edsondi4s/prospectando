@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { MediaError, PexelsClient, UnsplashClient, createStockSources, resolveMedia } from "./media"
+import { MediaError, UnsplashClient, createStockSources, resolveMedia } from "./media"
 
 const ORG = "0b9c2c51-4a0e-4b7a-9d55-2f1b6c1e7a10"
 
@@ -62,24 +62,19 @@ describe("Unsplash", () => {
   })
 })
 
-describe("vários bancos", () => {
-  it("Pexels com chave inválida: o Unsplash assume", async () => {
-    const { fn, calls } = fakeFetch((url) => {
-      if (url.hostname === "api.pexels.com") return { status: 401 }
-      if (url.pathname.endsWith("/download")) return { body: {} }
-      return { body: { results: [unsplashPhoto("a1"), unsplashPhoto("b2"), unsplashPhoto("c3")] } }
-    })
-    const sources = createStockSources({ PEXELS_API_KEY: "p".repeat(30), UNSPLASH_ACCESS_KEY: "u".repeat(30) }, { fetch: fn })
-    const lib = await resolveMedia(sources, { descriptions: ["Pães", "Bolo"], keywords: ["bakery"] }, { orgId: ORG })
-    expect(calls.filter((c) => c.url.hostname === "api.pexels.com")).toHaveLength(1)
-    expect(Object.values(lib.images).map((p) => (p.kind === "stock" ? p.provider : null))).toEqual(["unsplash", "unsplash"])
-    expect(lib.ctaImage).toBeDefined()
-  })
-
-  it("Unsplash não tem vídeo; Pexels tem", () => {
+describe("bancos configurados", () => {
+  it("só o Unsplash, e só com chave", () => {
+    expect(createStockSources({})).toEqual([])
     const sources = createStockSources({ UNSPLASH_ACCESS_KEY: "u".repeat(30) })
     expect(sources.map((s) => [s.provider, s.hasVideos])).toEqual([["unsplash", false]])
     expect(sources[0]).toBeInstanceOf(UnsplashClient)
-    expect(new PexelsClient({ apiKey: "x" }).hasVideos).toBe(true)
+  })
+
+  it("chave do Unsplash inválida: biblioteca vazia, sem erro", async () => {
+    const { fn, calls } = fakeFetch(() => ({ status: 401 }))
+    const sources = createStockSources({ UNSPLASH_ACCESS_KEY: "u".repeat(30) }, { fetch: fn })
+    const lib = await resolveMedia(sources, { descriptions: ["Pães", "Bolo"], keywords: ["bakery"] }, { orgId: ORG })
+    expect(calls).toHaveLength(1)
+    expect(lib.images).toEqual({})
   })
 })

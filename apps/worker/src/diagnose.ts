@@ -3,7 +3,7 @@
  *
  * Verifica, sem alterar dados: variáveis de ambiente, Redis (fila), Supabase
  * (chave secreta e RPCs do worker) e o provedor de IA escolhido (Anthropic ou
- * OpenRouter: chave e modelo) e a chave opcional do Pexels (fotos e vídeos).
+ * OpenRouter: chave e modelo) e a chave opcional do Unsplash (fotos).
  * Nunca imprime valores de chaves.
  *
  * Com `pnpm worker:diagnose --gerar-teste`, executa o pipeline completo com um lead de exemplo,
@@ -199,7 +199,7 @@ async function checkMedia(env: WorkerEnv) {
     report(
       "warn",
       "Nenhum banco de fotos configurado: os sites saem com placeholders no lugar das fotos",
-      "Gratuito, escolha um ou mais (em apps/worker/.env.local):\n- UNSPLASH_ACCESS_KEY (unsplash.com/developers, só fotos);\n- PEXELS_API_KEY (pexels.com/api, fotos e vídeos).",
+      "Gratuito: UNSPLASH_ACCESS_KEY em apps/worker/.env.local (unsplash.com/developers).",
     )
     return
   }
