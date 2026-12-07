@@ -9,8 +9,10 @@ import {
   parseSiteDocument,
   STARTER_TEMPLATE_IDS,
   starterMediaRequest,
+  visualReferenceSchema,
   type MediaLibrary,
   type StarterTemplateId,
+  type VisualReference,
 } from "@leadstudio/site-schema"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
@@ -68,12 +70,14 @@ const requestSchema = z.object({
   model: modelSchema.optional(),
   /** Gerada no cliente por abertura do formulário: clique duplo não cria dois jobs. */
   idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,80}$/),
+  /** Estilo de um site de referência (só tokens do catálogo), aplicado pelo worker ao site gerado. */
+  reference: visualReferenceSchema.optional(),
 })
 
 export async function requestGenerationAction(input: unknown): Promise<ActionResult<{ jobId: string; created: boolean }>> {
   const parsed = parseInput(requestSchema, input)
   if (!parsed.ok) return parsed.result
-  const { orgId, leadId, instructions, model, idempotencyKey } = parsed.data
+  const { orgId, leadId, instructions, model, idempotencyKey, reference } = parsed.data
 
   const ctx = await authorizeOrgAction(orgId, "generation.request")
   if (!ctx) return FORBIDDEN
@@ -89,7 +93,7 @@ export async function requestGenerationAction(input: unknown): Promise<ActionRes
   const { data, error } = await supabase.rpc("request_site_generation", {
     p_org: orgId,
     p_lead: leadId,
-    p_input: { ...(instructions ? { instructions } : {}), ...(chosen ? { model: chosen } : {}) },
+    p_input: { ...(instructions ? { instructions } : {}), ...(chosen ? { model: chosen } : {}), ...(reference ? { reference } : {}) },
     p_idempotency_key: idempotencyKey,
   })
   const row = data?.[0]
@@ -182,11 +186,12 @@ async function starterMedia(
   orgId: string,
   lead: Parameters<typeof starterMediaRequest>[0],
   templateId: StarterTemplateId,
+  reference?: VisualReference,
 ): Promise<MediaLibrary | undefined> {
   const sources = webStockSources()
   if (sources.length === 0) return undefined
   try {
-    return await resolveMedia(sources, starterMediaRequest(lead, templateId), {
+    return await resolveMedia(sources, starterMediaRequest(lead, templateId, reference), {
       orgId,
       onWarning: (message, err) => logger.warn({ err }, message),
     })
@@ -202,6 +207,8 @@ const starterSchema = z.object({
   idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,80}$/),
   /** Modelo visual escolhido na galeria (padrão: essencial). */
   templateId: z.enum(STARTER_TEMPLATE_IDS).default("essencial"),
+  /** Estilo lido de um site de referência (só tokens do catálogo); substitui o modelo. */
+  reference: visualReferenceSchema.optional(),
 })
 
 /**
@@ -212,7 +219,7 @@ const starterSchema = z.object({
 export async function createStarterSiteAction(input: unknown): Promise<ActionResult<{ jobId: string; prototypeId: string }>> {
   const parsed = parseInput(starterSchema, input)
   if (!parsed.ok) return parsed.result
-  const { orgId, leadId, idempotencyKey, templateId } = parsed.data
+  const { orgId, leadId, idempotencyKey, templateId, reference } = parsed.data
 
   const ctx = await authorizeOrgAction(orgId, "generation.request")
   if (!ctx) return FORBIDDEN
@@ -228,8 +235,8 @@ export async function createStarterSiteAction(input: unknown): Promise<ActionRes
     .maybeSingle()
   if (!lead) return failure("Lead não encontrado.", { code: "not_found" })
 
-  const media = await starterMedia(supabase, orgId, lead, templateId)
-  const checked = parseSiteDocument(JSON.parse(JSON.stringify(buildStarterSite(lead, undefined, media, templateId))))
+  const media = await starterMedia(supabase, orgId, lead, templateId, reference)
+  const checked = parseSiteDocument(JSON.parse(JSON.stringify(buildStarterSite(lead, undefined, media, templateId, reference))))
   if (!checked.ok) {
     logger.error({ leadId, issues: checked.issues }, "modelo pronto gerou documento inválido")
     return failure("Não foi possível montar o site a partir do modelo.", { code: "validation_failed" })

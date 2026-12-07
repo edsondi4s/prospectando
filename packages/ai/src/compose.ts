@@ -67,7 +67,7 @@ export function mediaRequestFor(state: PipelineState): MediaRequest {
     }
   }
   const heroVariant = visual.sections?.hero ?? visual.layout?.hero
-  const wantsVideo = heroVariant === "immersive" || heroVariant === "video"
+  const wantsVideo = state.input.reference ? state.input.reference.heroVideo : heroVariant === "immersive" || heroVariant === "video"
   return {
     descriptions: [...primary, ...secondary],
     keywords: visual.imagery?.keywords ?? [],

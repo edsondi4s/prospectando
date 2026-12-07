@@ -9,6 +9,7 @@ import {
   SECTION_KINDS,
   SECTION_VARIANTS,
   sectionKindSchema,
+  visualReferenceSchema,
   type SectionKind,
 } from "@leadstudio/site-schema"
 
@@ -71,6 +72,8 @@ export const generationInputSchema = z
     language: z.enum(["pt-BR", "en-US", "es-ES"]).optional(),
     /** Modelo do OpenRouter escolhido para este job (ex.: "google/gemini-2.5-flash"). Ignorado com a Anthropic. */
     model: z.string().regex(OPENROUTER_MODEL_ID).optional(),
+    /** Estilo de um site de referência (só tokens do catálogo), aplicado ao documento final. */
+    reference: visualReferenceSchema.optional(),
   })
   .strict()
 export type GenerationInput = z.infer<typeof generationInputSchema>

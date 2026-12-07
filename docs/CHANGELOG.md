@@ -576,3 +576,23 @@ Medido com Lighthouse em build de produção (`next build && next start`). O mod
 - **Pixabay removido:** busca, cliente da API, cópia para o Storage, `PIXABAY_API_KEY` (web e worker), hosts do Pixabay na CSP do painel, diagnóstico e documentação. Os bancos ativos são Pexels e Unsplash. A busca e a escolha no editor aceitam só esses dois.
 - **Sites existentes continuam iguais:** fotos e vídeos do Pixabay já escolhidos foram copiados para o bucket `stock-media` e o documento guarda esse caminho. O schema continua aceitando essas cópias (só leitura), para nenhum documento ficar inválido nem site publicado sair do ar. O bucket e a migration não mudaram.
 - **Grade da busca de fotos/vídeos:** as miniaturas se sobrepunham no modal. Agora há uma área de rolagem própria, separada da grade (2 colunas no celular, 3 a partir de `sm`), com quadros de proporção fixa 4:3, crédito sobre um degradê e foco visível.
+
+## Site a partir de um site de referência (2026-12-07)
+
+- **Criar com o visual de outro site:** no "modelo pronto" e no "Gerar com IA", o usuário cola a URL de um site. O servidor lê aquela página e as folhas de estilo dela e mostra o que encontrou antes de criar:
+  - cores e fontes;
+  - menu (disposição, transparente sobre a abertura, cor);
+  - animações de entrada (AOS, Animate.css, Elementor, Webflow, Framer, GSAP), velocidade, efeito ao passar o mouse e parallax;
+  - formato dos botões;
+  - modelo da abertura e das seções, e quais seções existem.
+
+  O site é montado com esse estilo e com os dados do cliente. Textos, fotos, logotipo e marca da referência não são usados (ADR-014).
+- **Tema:** novos `theme.motion` (entrada: suave, surgir, subida, zoom, desfoque, lateral ou nenhuma; velocidade; efeito de mouse; parallax ou zoom lento na abertura) e `theme.buttons` (reto, arredondado ou pílula; preenchido ou só contorno; maiúsculas). Ambos são editáveis no editor em Tema → "Animações e botões". Todos respeitam "reduzir movimento".
+- **Fontes:** +10 fontes de licença aberta, auto-hospedadas: Manrope, Plus Jakarta Sans, Space Grotesk, Outfit, Sora, Figtree, Archivo, Cormorant Garamond, Fraunces e Libre Baskerville. Fontes comerciais da referência viram a mais parecida do catálogo, e a troca é explicada ao usuário.
+- **Segurança:** busca protegida contra SSRF (IP conferido no socket, redirecionamentos rechecados), limites de tamanho e tempo, robots.txt e rate limit (SECURITY §2.1).
+- **Testes:**
+  - analisador: páginas no estilo WordPress/Elementor/AOS e Framer, página vazia de SPA, cores (hex/rgb/hsl/oklch) e fontes;
+  - SSRF: 25 casos de IP e URL; redirecionamento para metadados e para host interno; bomba de compressão; tempo esgotado;
+  - robots.txt;
+  - montagem do site com referência e aplicação em site gerado pela IA (conteúdo inalterado).
+- **Não verificado aqui:** a leitura de sites reais. A rede deste ambiente bloqueia sites externos, então a calibragem foi feita com páginas de teste que imitam os construtores mais comuns.

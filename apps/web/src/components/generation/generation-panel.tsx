@@ -17,6 +17,8 @@ import { useRouter } from "next/navigation"
 import * as React from "react"
 import { createClient } from "@/lib/supabase/client"
 import { cancelGenerationAction, requestGenerationAction, retryGenerationAction } from "@/server/generation-actions"
+import type { ReferenceResult } from "@/server/reference-actions"
+import { ReferencePicker } from "./reference-picker"
 import { StarterTemplatePicker } from "./starter-template-picker"
 import { formatUsd, isActive, STATUS_LABELS, STATUS_TONES, toJobView, type JobRowLike, type JobView } from "./job-view"
 
@@ -224,6 +226,7 @@ function RequestDialog({
 }) {
   const [open, setOpen] = React.useState(false)
   const [instructions, setInstructions] = React.useState("")
+  const [reference, setReference] = React.useState<ReferenceResult | null>(null)
   const [model, setModel] = React.useState("")
   const [modelError, setModelError] = React.useState<string | undefined>()
   const [error, setError] = React.useState<string | undefined>()
@@ -249,7 +252,14 @@ function RequestDialog({
       return
     }
     startTransition(async () => {
-      const result = await requestGenerationAction({ orgId, leadId, instructions: instructions.trim() || undefined, model: chosen || undefined, idempotencyKey: key })
+      const result = await requestGenerationAction({
+        orgId,
+        leadId,
+        instructions: instructions.trim() || undefined,
+        model: chosen || undefined,
+        idempotencyKey: key,
+        ...(reference ? { reference: reference.reference } : {}),
+      })
       if (!result.ok) {
         if (result.fieldErrors?.model) setModelError(result.fieldErrors.model)
         else setError(result.fieldErrors?.instructions ?? result.error)
@@ -259,6 +269,7 @@ function RequestDialog({
       toast.success(result.message ?? "Geração iniciada.")
       setOpen(false)
       setInstructions("")
+      setReference(null)
       router.refresh()
     })
   }
@@ -270,7 +281,7 @@ function RequestDialog({
           <Sparkles aria-hidden /> {label}
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>Gerar protótipo de site</DialogTitle>
@@ -285,6 +296,7 @@ function RequestDialog({
             )}
           </Field>
           {modelChoice ? <ModelPicker choice={modelChoice} value={model} onChange={(v) => { setModel(v); setModelError(undefined) }} error={modelError} /> : null}
+          <ReferencePicker orgId={orgId} result={reference} selected={reference !== null} onResult={setReference} onSelect={() => undefined} />
           <p className="flex items-start gap-2 text-xs text-muted-foreground">
             <BookOpenText aria-hidden className="mt-px size-3.5 shrink-0" />
             <span>

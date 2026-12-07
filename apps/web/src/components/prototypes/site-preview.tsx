@@ -81,6 +81,17 @@ function fontStack(id: FontId): string {
 /** Raio dos cards/imagens e dos botões a partir do token do tema. */
 const CARD_RADIUS: Record<Theme["radius"], string> = { none: "0px", sm: "4px", md: "8px", lg: "16px", full: "24px" }
 const BUTTON_RADIUS: Record<Theme["radius"], string> = { none: "0px", sm: "4px", md: "8px", lg: "12px", full: "9999px" }
+const BUTTON_SHAPE: Record<NonNullable<Theme["buttons"]>["shape"], string> = { square: "0px", rounded: "8px", pill: "9999px" }
+
+/** Movimento e botões do tema viram atributos na raiz; o CSS (globals.css) aplica. */
+function themeAttrs(theme: Theme): Record<string, string> {
+  const m = theme.motion
+  const b = theme.buttons
+  return {
+    ...(m ? { "data-motion": m.entrance, "data-speed": m.speed, "data-hover": m.hover, "data-hero-fx": m.hero } : {}),
+    ...(b ? { "data-btn-fill": b.fill, "data-btn-text": b.text } : {}),
+  }
+}
 const SHADOWS: Record<string, string | undefined> = {
   none: undefined,
   soft: "0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.06)",
@@ -102,16 +113,17 @@ function linkProps(href: string, mode: RenderMode): { href: string; target?: str
 }
 
 /** Link no modo público; texto simples na pré-visualização. */
-function MaybeLink({ href, mode, className, style, children }: { href?: string | undefined; mode: RenderMode; className?: string; style?: React.CSSProperties; children: React.ReactNode }) {
+function MaybeLink({ href, mode, className, style, children, btn }: { href?: string | undefined; mode: RenderMode; className?: string; style?: React.CSSProperties; children: React.ReactNode; btn?: string }) {
+  const data = btn ? { "data-site-btn": btn } : {}
   if (mode.interactive && href) {
     return (
-      <a {...linkProps(href, mode)} className={cn("hover:opacity-90", className)} style={style}>
+      <a {...linkProps(href, mode)} {...data} className={cn("hover:opacity-90", className)} style={style}>
         {children}
       </a>
     )
   }
   return (
-    <span className={className} style={style}>
+    <span {...data} className={className} style={style}>
       {children}
     </span>
   )
@@ -178,7 +190,7 @@ function styleClasses(node: SiteNode, ctx: Ctx): { className: string; css: React
   if (node.animation?.delayMs) (css as Record<string, string>)["--anim-delay"] = `${String(node.animation.delayMs)}ms`
   // Cards (blocos com fundo e respiro próprios) sobem levemente ao passar o mouse.
   if (node.type === "stack" && base.paddingX && base.radius && base.radius !== "full") {
-    classes.push("transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(.2,.7,.2,1)] hover:-translate-y-1.5 hover:shadow-[0_24px_48px_-24px_rgb(0_0_0/0.35)]")
+    classes.push("site-card transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(.2,.7,.2,1)] hover:-translate-y-1.5 hover:shadow-[0_24px_48px_-24px_rgb(0_0_0/0.35)]")
   }
   return { className: cn(classes), css }
 }
@@ -403,7 +415,7 @@ function SiteHeader({ node, ctx, className, css }: { node: HeaderNode; ctx: Ctx;
     </MaybeLink>
   ))
   const cta = node.props.cta ? (
-    <MaybeLink href={node.props.cta.href} mode={mode} className="hidden px-5 py-2.5 font-semibold whitespace-nowrap transition hover:-translate-y-0.5 hover:brightness-110 @md:inline-flex" style={{ ...ctaLook, borderRadius: "var(--site-btn-radius)" }}>
+    <MaybeLink href={node.props.cta.href} mode={mode} btn="primary" className="hidden px-5 py-2.5 font-semibold whitespace-nowrap transition hover:-translate-y-0.5 hover:brightness-110 @md:inline-flex" style={{ ...ctaLook, borderRadius: "var(--site-btn-radius)" }}>
       {node.props.cta.label}
     </MaybeLink>
   ) : null
@@ -674,11 +686,11 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
         </>
       )
       return mode.interactive ? (
-        <MaybeLink href={node.props.href} mode={mode} className={cls} style={{ ...look, borderRadius: "var(--site-btn-radius)" }}>
+        <MaybeLink href={node.props.href} mode={mode} btn={variant} className={cls} style={{ ...look, borderRadius: "var(--site-btn-radius)" }}>
           {inner}
         </MaybeLink>
       ) : (
-        <span className={cls} style={{ ...look, borderRadius: "var(--site-btn-radius)" }} title={`Link: ${node.props.href}`}>
+        <span data-site-btn={variant} className={cls} style={{ ...look, borderRadius: "var(--site-btn-radius)" }} title={`Link: ${node.props.href}`}>
           {inner}
         </span>
       )
@@ -846,12 +858,13 @@ export function SitePreview({
     "--site-font-heading": fontStack(theme.typography.heading),
     "--site-font-body": fontStack(theme.typography.body),
     "--site-radius": CARD_RADIUS[theme.radius],
-    "--site-btn-radius": BUTTON_RADIUS[theme.radius],
+    "--site-btn-radius": theme.buttons ? BUTTON_SHAPE[theme.buttons.shape] : BUTTON_RADIUS[theme.radius],
   } as React.CSSProperties
   const stock = usesStockMedia([header, root, footer])
   return (
     <div
-      className={cn("@container antialiased", mode.interactive ? "min-h-dvh overflow-x-clip" : "overflow-hidden rounded-lg border border-border")}
+      {...themeAttrs(theme)}
+      className={cn("@container break-words antialiased", mode.interactive ? "min-h-dvh overflow-x-clip" : "overflow-hidden rounded-lg border border-border")}
       style={{ ...vars, background: "var(--site-background)", color: "var(--site-text)", fontFamily: "var(--site-font-body)" }}
     >
       {mode.reduceMotion ? null : <SiteMotion />}

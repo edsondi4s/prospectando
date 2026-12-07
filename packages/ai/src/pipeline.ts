@@ -1,4 +1,4 @@
-import type { AuditResult, MediaLibrary, SiteDocument } from "@leadstudio/site-schema"
+import { applyVisualReference, type AuditResult, type MediaLibrary, type SiteDocument } from "@leadstudio/site-schema"
 import type { MediaRequest } from "./media"
 import type { z } from "zod"
 import { composeDocument, mediaRequestFor, validateDocument } from "./compose"
@@ -363,7 +363,8 @@ export async function runGeneration(ctx: PipelineContext, deps: PipelineDeps): P
       media = undefined
     }
   }
-  const candidate = composeDocument(state, deps.newId, media)
+  const composed = composeDocument(state, deps.newId, media)
+  const candidate = state.input.reference ? applyVisualReference(composed, state.input.reference) : composed
   let nodes = 0
   const count = (n: { children?: unknown[] | undefined }): void => {
     nodes++

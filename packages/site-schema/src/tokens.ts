@@ -23,6 +23,17 @@ export const FONT_IDS = [
   "lora",
   "source-serif-4",
   "oswald",
+  // Ampliação para a referência visual (todas de licença aberta, SIL OFL).
+  "manrope",
+  "plus-jakarta-sans",
+  "space-grotesk",
+  "outfit",
+  "sora",
+  "figtree",
+  "archivo",
+  "cormorant-garamond",
+  "fraunces",
+  "libre-baskerville",
 ] as const
 export const fontIdSchema = z.enum(FONT_IDS)
 export type FontId = z.infer<typeof fontIdSchema>
@@ -43,6 +54,16 @@ export const FONT_CATALOG: Record<FontId, { label: string; category: "sans" | "s
   lora: { label: "Lora", category: "serif" },
   "source-serif-4": { label: "Source Serif 4", category: "serif" },
   oswald: { label: "Oswald", category: "display" },
+  manrope: { label: "Manrope", category: "sans" },
+  "plus-jakarta-sans": { label: "Plus Jakarta Sans", category: "sans" },
+  "space-grotesk": { label: "Space Grotesk", category: "sans" },
+  outfit: { label: "Outfit", category: "sans" },
+  sora: { label: "Sora", category: "sans" },
+  figtree: { label: "Figtree", category: "sans" },
+  archivo: { label: "Archivo", category: "sans" },
+  "cormorant-garamond": { label: "Cormorant Garamond", category: "serif" },
+  fraunces: { label: "Fraunces", category: "serif" },
+  "libre-baskerville": { label: "Libre Baskerville", category: "serif" },
 }
 
 export const hexColorSchema = z
@@ -141,6 +162,48 @@ export const LAYOUT_DEFAULTS: Layout = {
   rhythm: "alternate",
 }
 
+/**
+ * Movimento do site inteiro (opcional; sem ele, a animação original: subida
+ * curta ao rolar). Aplicado pelo CSS do renderer sobre as animações dos nós,
+ * sempre respeitando "prefers-reduced-motion".
+ */
+export const MOTION_OPTIONS = {
+  /** Como os blocos entram ao rolar. */
+  entrance: ["subtle", "fade", "rise", "zoom", "blur", "slide", "none"],
+  /** Duração das transições. */
+  speed: ["fast", "normal", "slow"],
+  /** Efeito em cards, imagens e botões ao passar o mouse. */
+  hover: ["none", "lift", "zoom", "glow"],
+  /** Efeito na foto da abertura. */
+  hero: ["none", "ken-burns", "parallax"],
+} as const
+export const motionSchema = z
+  .object({
+    entrance: z.enum(MOTION_OPTIONS.entrance),
+    speed: z.enum(MOTION_OPTIONS.speed),
+    hover: z.enum(MOTION_OPTIONS.hover),
+    hero: z.enum(MOTION_OPTIONS.hero),
+  })
+  .strict()
+export type Motion = z.infer<typeof motionSchema>
+export const MOTION_DEFAULTS: Motion = { entrance: "subtle", speed: "normal", hover: "lift", hero: "ken-burns" }
+
+/** Botões (opcional; sem ele, o formato acompanha o raio do tema e o fundo é sólido). */
+export const BUTTON_OPTIONS = {
+  shape: ["square", "rounded", "pill"],
+  fill: ["solid", "outline"],
+  /** Texto dos botões em maiúsculas com espaçamento. */
+  text: ["normal", "uppercase"],
+} as const
+export const buttonsSchema = z
+  .object({
+    shape: z.enum(BUTTON_OPTIONS.shape),
+    fill: z.enum(BUTTON_OPTIONS.fill),
+    text: z.enum(BUTTON_OPTIONS.text),
+  })
+  .strict()
+export type Buttons = z.infer<typeof buttonsSchema>
+
 export const themeSchema = z.object({
   colors: paletteSchema,
   typography: z.object({
@@ -152,5 +215,7 @@ export const themeSchema = z.object({
   spacing: z.enum(["compact", "normal", "relaxed"]),
   shadows: shadowSchema,
   layout: layoutSchema.optional(),
+  motion: motionSchema.optional(),
+  buttons: buttonsSchema.optional(),
 })
 export type Theme = z.infer<typeof themeSchema>

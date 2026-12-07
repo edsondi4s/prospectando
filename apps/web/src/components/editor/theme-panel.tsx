@@ -6,6 +6,7 @@ import {
   FONT_CATALOG,
   FONT_IDS,
   LAYOUT_DEFAULTS,
+  MOTION_DEFAULTS,
   paletteContrastIssues,
   SECTION_VARIANTS,
   footerToneOf,
@@ -16,12 +17,14 @@ import {
   updateHeader,
   updateTheme,
   type AssetImage,
+  type Buttons,
   type ColorRole,
   type FooterTone,
   type FooterVariant,
   type HeaderVariant,
   type FontId,
   type Layout,
+  type Motion,
   type Theme,
 } from "@leadstudio/site-schema"
 import { Alert } from "@leadstudio/ui/alert"
@@ -104,11 +107,27 @@ function ColorInput({ role, value, onChange }: { role: ColorRole; value: string;
   )
 }
 
+const MOTION_LABELS: { [K in keyof Motion]: Record<Motion[K], string> } = {
+  entrance: { subtle: "Subida suave", fade: "Surgir", rise: "Subida longa", zoom: "Zoom", blur: "Desfoque", slide: "Pela lateral", none: "Sem animação" },
+  speed: { fast: "Rápida", normal: "Média", slow: "Lenta" },
+  hover: { none: "Sem efeito", lift: "Cards sobem", zoom: "Zoom nas fotos", glow: "Brilho na cor da marca" },
+  hero: { none: "Parada", "ken-burns": "Zoom lento", parallax: "Parallax ao rolar" },
+}
+const BUTTON_LABELS: { [K in keyof Buttons]: Record<Buttons[K], string> } = {
+  shape: { square: "Retos", rounded: "Cantos arredondados", pill: "Pílula" },
+  fill: { solid: "Preenchidos", outline: "Só contorno" },
+  text: { normal: "Normal", uppercase: "Maiúsculas" },
+}
+
 export function ThemePanel({ editor }: { editor: EditorApi }) {
   const theme = editor.doc.theme
   const layout: Layout = theme.layout ?? LAYOUT_DEFAULTS
   const set = (patch: Partial<Theme>, key?: string) => editor.apply((d) => updateTheme(d, { ...d.theme, ...patch }), key)
   const setLayout = (patch: Partial<Layout>) => set({ layout: { ...layout, ...patch } })
+  const motion: Motion = theme.motion ?? MOTION_DEFAULTS
+  const setMotion = (patch: Partial<Motion>) => set({ motion: { ...motion, ...patch } })
+  const buttons: Buttons = theme.buttons ?? { shape: theme.radius === "full" ? "pill" : theme.radius === "none" ? "square" : "rounded", fill: "solid", text: "normal" }
+  const setButtons = (patch: Partial<Buttons>) => set({ buttons: { ...buttons, ...patch } })
   const issues = paletteContrastIssues(theme.colors)
   const fonts = Object.fromEntries(FONT_IDS.map((id) => [id, `${FONT_CATALOG[id].label} (${FONT_CATALOG[id].category === "serif" ? "serifada" : FONT_CATALOG[id].category === "display" ? "display" : "sem serifa"})`])) as Record<FontId, string>
 
@@ -155,6 +174,18 @@ export function ThemePanel({ editor }: { editor: EditorApi }) {
           Cada seção tem o próprio modelo (escolha na seção). Padrão de novas seções: abertura “{SECTION_VARIANTS.hero.find((v) => v.id === layout.hero)?.label}”, sobre “
           {SECTION_VARIANTS.about.find((v) => v.id === layout.about)?.label}”, serviços “{SECTION_VARIANTS.services.find((v) => v.id === layout.features)?.label}”.
         </p>
+      </Group>
+
+      <Group title="Animações e botões" description="Valem para o site inteiro. Quem pede menos movimento no aparelho vê o site sem animações.">
+        <div className="grid grid-cols-2 gap-3">
+          <Select id="motion-entrance" label="Entrada ao rolar" value={motion.entrance} options={MOTION_LABELS.entrance} onChange={(entrance) => setMotion({ entrance })} />
+          <Select id="motion-speed" label="Velocidade" value={motion.speed} options={MOTION_LABELS.speed} onChange={(speed) => setMotion({ speed })} />
+          <Select id="motion-hover" label="Ao passar o mouse" value={motion.hover} options={MOTION_LABELS.hover} onChange={(hover) => setMotion({ hover })} />
+          <Select id="motion-hero" label="Foto da abertura" value={motion.hero} options={MOTION_LABELS.hero} onChange={(hero) => setMotion({ hero })} />
+          <Select id="btn-shape" label="Botões" value={buttons.shape} options={BUTTON_LABELS.shape} onChange={(shape) => setButtons({ shape })} />
+          <Select id="btn-fill" label="Preenchimento" value={buttons.fill} options={BUTTON_LABELS.fill} onChange={(fill) => setButtons({ fill })} />
+          <Select id="btn-text" label="Texto dos botões" value={buttons.text} options={BUTTON_LABELS.text} onChange={(text) => setButtons({ text })} />
+        </div>
       </Group>
     </div>
   )

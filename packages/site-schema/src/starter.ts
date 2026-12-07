@@ -2,7 +2,7 @@ import { z } from "zod"
 import { enforcePaletteContrast } from "./color"
 import { SCHEMA_VERSION, type SiteDocument } from "./document"
 import type { MediaLibrary } from "./media"
-import type { IconName } from "./node"
+import type { IconName, SiteNode } from "./node"
 import {
   composeFooter,
   composeHeader,
@@ -15,6 +15,7 @@ import {
   type SectionContent,
   type SectionKind,
 } from "./sections"
+import { templateFromReference, type VisualReference } from "./reference"
 import { starterTemplate, type StarterTemplateId, type ThemeSeed } from "./starter-templates"
 import type { Layout, Palette } from "./tokens"
 
@@ -550,10 +551,14 @@ function galleryOf(preset: Preset): [string, string, string] {
 }
 
 /** O que buscar no banco de imagens para o modelo pronto deste lead. */
-export function starterMediaRequest(lead: StarterLead, templateId?: StarterTemplateId): { descriptions: string[]; keywords: string[]; videoQuery?: string } {
+export function starterMediaRequest(
+  lead: StarterLead,
+  templateId?: StarterTemplateId,
+  reference?: VisualReference,
+): { descriptions: string[]; keywords: string[]; videoQuery?: string } {
   const preset = starterPresetFor(lead)
   const media = STARTER_MEDIA[preset.id]
-  const plan = starterTemplate(templateId).plan
+  const plan = (reference ? templateFromReference(reference) : starterTemplate(templateId)).plan
   const video = plan ? plan.heroVideo : variantOf(lead.name) === 1
   return {
     descriptions: [preset.heroImage, preset.aboutImage, ...(plan ? galleryOf(preset) : [])],
@@ -618,8 +623,10 @@ export function buildStarterSite(
   newId: () => string = defaultIdFactory(),
   media?: MediaLibrary,
   templateId?: StarterTemplateId,
+  /** Estilo de um site de referência (substitui o modelo escolhido). */
+  reference?: VisualReference,
 ): SiteDocument {
-  const template = starterTemplate(templateId)
+  const template = reference ? templateFromReference(reference) : starterTemplate(templateId)
   const plan = template.plan
   const business = businessOf(lead)
   const hasPhone = (business.phone?.replace(/\D/g, "").length ?? 0) >= 10
@@ -631,7 +638,7 @@ export function buildStarterSite(
   const target = (t: CtaTarget): CtaTarget => ((t === "whatsapp" || t === "phone") && !hasPhone ? "contact" : t)
   const contactLabel = (label: string, t: CtaTarget) => (target(t) === "contact" && /whatsapp/i.test(label) ? "Ver contato" : label)
 
-  const headings: Layout["headings"] = seed.heading === "oswald" ? "uppercase" : "normal"
+  const headings: Layout["headings"] = reference ? reference.layout.headings : seed.heading === "oswald" ? "uppercase" : "normal"
   const layout: Layout = template.layout ? { ...template.layout, headings } : starterLayout(seed, v)
   const ctx: ComposeContext = {
     business,
@@ -685,12 +692,13 @@ export function buildStarterSite(
     cta.variant = media?.ctaImage ? plan.cta[0] : plan.cta[1]
     contact.variant = plan.contact
     const gallery = galleryOf(preset)
+    const include = reference?.sections ?? { benefits: true, gallery: true, faq: true }
     sections.splice(
       3,
       0,
-      { kind: "benefits", variant: plan.benefits, content: howItWorks(hasPhone) },
-      ...(gallery.every(has) ? [{ kind: "gallery" as const, variant: plan.gallery, content: { heading: "Inspirações", images: gallery.map((description) => ({ description })) } }] : []),
-      { kind: "faq", variant: plan.faq, content: faqOf(business, preset, hasPhone) },
+      ...(include.benefits ? [{ kind: "benefits" as const, variant: plan.benefits, content: howItWorks(hasPhone) }] : []),
+      ...(include.gallery && gallery.every(has) ? [{ kind: "gallery" as const, variant: plan.gallery, content: { heading: "Inspirações", images: gallery.map((description) => ({ description })) } }] : []),
+      ...(include.faq ? [{ kind: "faq" as const, variant: plan.faq, content: faqOf(business, preset, hasPhone) }] : []),
     )
   }
 
@@ -702,7 +710,7 @@ export function buildStarterSite(
   const nav = [
     { label: "Sobre", href: "#sobre" },
     { label: preset.servicesHeading.length <= 20 ? preset.servicesHeading : "Serviços", href: "#servicos" },
-    ...(plan ? [{ label: "Dúvidas", href: "#perguntas" }] : []),
+    ...(plan && (reference?.sections.faq ?? true) ? [{ label: "Dúvidas", href: "#perguntas" }] : []),
     { label: "Contato", href: "#contato" },
   ]
   const headerCta = { label: hasPhone ? preset.headerCta : "Ver contato", target: target("whatsapp") }
@@ -725,9 +733,10 @@ export function buildStarterSite(
       spacing: seed.spacing ?? "normal",
       shadows: seed.shadows,
       layout,
+      ...(reference ? { motion: reference.motion, buttons: reference.buttons } : {}),
     },
     globals: {
-      header: composeHeader(ctx, nav, headerCta),
+      header: withHeaderVariant(composeHeader(ctx, nav, headerCta), reference?.header),
       footer: composeFooter(ctx, nav, preset.tagline, defaultFooterTone(colors)),
     },
     pages: [
@@ -740,4 +749,9 @@ export function buildStarterSite(
       },
     ],
   }
+}
+
+function withHeaderVariant(header: SiteNode, variant: VisualReference["header"] | undefined): SiteNode {
+  if (!variant || header.type !== "header" || variant === "classic") return header
+  return { ...header, props: { ...header.props, variant } }
 }

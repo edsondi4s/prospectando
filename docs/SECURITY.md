@@ -54,6 +54,12 @@ Implementação: `packages/security/permissions.ts` (fonte única) usada pelo se
   - Escolha no editor: o navegador só envia `{banco, id}`; o servidor refaz a busca pelo id e monta a mídia (nunca usa URL vinda do navegador).
   - Pixabay: integração removida (sem busca, sem chave, sem novas cópias). As cópias já gravadas no bucket público `stock-media` continuam aparecendo nos sites existentes; a política de Storage do bucket não mudou.
   - A CSP do painel libera em `img-src` os hosts das prévias (`images.pexels.com`, `images.unsplash.com`) e em `media-src` `videos.pexels.com` e o Supabase; `connect-src` continua fechado.
+- **Referência visual (URL de outro site, ADR-014)**: leitura só no servidor, de uma página indicada pelo usuário.
+  - SSRF: http/https nas portas padrão, sem credenciais; DNS conferido no `lookup` do socket (conecta no IP verificado). Recusa loopback, faixas privadas, link-local/metadados, CGNAT, multicast, reservados e IPv4 mapeado em IPv6, inclusive após redirecionamentos (até 3).
+  - Limites de tamanho (também após descompressão) e de tempo.
+  - robots.txt respeitado.
+  - Nada da página é executado nem guardado: o resultado é um conjunto de tokens validado por Zod (`visualReferenceSchema`), sem CSS/JS livre.
+  - Rate limit de 10/10 min por usuário e IP.
 - **LGPD**: campo "Não contatar" no lead; exclusão lógica com restauração; procedência registrada em `lead_sources` (dados do Google antigos com expiração de 30 dias; dados do OSM, licença ODbL, sem expiração).
 
 ## 2.2 Links de compartilhamento de protótipos

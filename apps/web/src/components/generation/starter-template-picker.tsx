@@ -10,6 +10,8 @@ import { Check, LayoutTemplate } from "lucide-react"
 import { useRouter } from "next/navigation"
 import * as React from "react"
 import { createStarterSiteAction } from "@/server/generation-actions"
+import type { ReferenceResult } from "@/server/reference-actions"
+import { ReferencePicker } from "./reference-picker"
 import { TemplateThumb } from "./starter-template-thumb"
 
 function TemplateCard({ template, selected, onSelect }: { template: StarterTemplate; selected: boolean; onSelect: () => void }) {
@@ -42,6 +44,8 @@ function TemplateCard({ template, selected, onSelect }: { template: StarterTempl
 export function StarterTemplatePicker({ orgId, slug, leadId, primary }: { orgId: string; slug: string; leadId: string; primary: boolean }) {
   const [open, setOpen] = React.useState(false)
   const [templateId, setTemplateId] = React.useState<StarterTemplateId>("editorial")
+  const [reference, setReference] = React.useState<ReferenceResult | null>(null)
+  const [useReference, setUseReference] = React.useState(false)
   const [key, setKey] = React.useState("")
   const [pending, startTransition] = React.useTransition()
   const router = useRouter()
@@ -55,7 +59,8 @@ export function StarterTemplatePicker({ orgId, slug, leadId, primary }: { orgId:
   const create = (e: React.FormEvent) => {
     e.preventDefault()
     startTransition(async () => {
-      const result = await createStarterSiteAction({ orgId, leadId, templateId, idempotencyKey: key })
+      const ref = useReference && reference ? { reference: reference.reference } : {}
+      const result = await createStarterSiteAction({ orgId, leadId, templateId, idempotencyKey: key, ...ref })
       if (!result.ok) {
         toast.error(result.error)
         return
@@ -82,10 +87,28 @@ export function StarterTemplatePicker({ orgId, slug, leadId, primary }: { orgId:
               quando configurado. Dá para trocar cores, fontes e seções depois, no editor.
             </DialogDescription>
           </DialogHeader>
+          <ReferencePicker
+            orgId={orgId}
+            result={reference}
+            selected={useReference && reference !== null}
+            onResult={(r) => {
+              setReference(r)
+              setUseReference(r !== null)
+            }}
+            onSelect={() => setUseReference(true)}
+          />
           <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <legend className="sr-only">Modelo</legend>
+            <legend className="mb-2 text-sm font-semibold">{reference ? "Ou escolha um dos nossos modelos" : "Modelos"}</legend>
             {STARTER_TEMPLATES.map((t) => (
-              <TemplateCard key={t.id} template={t} selected={t.id === templateId} onSelect={() => setTemplateId(t.id)} />
+              <TemplateCard
+                key={t.id}
+                template={t}
+                selected={!(useReference && reference) && t.id === templateId}
+                onSelect={() => {
+                  setTemplateId(t.id)
+                  setUseReference(false)
+                }}
+              />
             ))}
           </fieldset>
           <DialogFooter>

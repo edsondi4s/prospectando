@@ -41,6 +41,8 @@ export const LIMITS = {
   prospecting: { limit: 30, windowMs: 10 * 60_000 },
   autocomplete: { limit: 120, windowMs: 60_000 },
   generation: { limit: 10, windowMs: 10 * 60_000 },
+  // Leitura de um site de referência (busca externa): poucas por usuário.
+  reference: { limit: 10, windowMs: 10 * 60_000 },
   shareView: { limit: 120, windowMs: 60_000 },
   siteView: { limit: 300, windowMs: 60_000 },
   siteCollect: { limit: 240, windowMs: 60_000 },
