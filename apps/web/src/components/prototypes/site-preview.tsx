@@ -653,7 +653,7 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
   const children = node.children?.map((c) => <Node key={c.id} node={c} ctx={ctx} />)
   switch (node.type) {
     case "grid":
-      if (node.props.layout === "carousel") return <SiteCarousel label="Itens (role para o lado)" items={node.children?.map((c) => <Node key={c.id} node={c} ctx={ctx} />) ?? []} />
+      if (node.props.layout === "carousel") return <SiteCarousel controls={ctx.mode.interactive} label="Itens (role para o lado)" items={node.children?.map((c) => <Node key={c.id} node={c} ctx={ctx} />) ?? []} />
       return (
         <div className={cn(className, node.props.layout === "stack" && "site-stack")} style={css} {...anim(node)}>
           {children}
@@ -845,7 +845,7 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
       if (node.props.layout === "carousel") {
         return (
           <div {...anim(node)}>
-            <SiteCarousel label="Galeria de fotos" slide="wide" items={node.props.images.map((img, i) => <div key={i} className="aspect-[16/10]">{photo(img)}</div>)} />
+            <SiteCarousel controls={ctx.mode.interactive} label="Galeria de fotos" slide="wide" items={node.props.images.map((img, i) => <div key={i} className="aspect-[16/10]">{photo(img)}</div>)} />
           </div>
         )
       }

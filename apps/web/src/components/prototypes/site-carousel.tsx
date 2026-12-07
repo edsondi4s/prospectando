@@ -10,7 +10,9 @@ import type * as React from "react"
  * com toque, trackpad e teclado, e sem JavaScript) e setas que avançam uma
  * "página". Respeita "prefers-reduced-motion" na rolagem das setas.
  */
-export function SiteCarousel({ items, slide = "card", label }: { items: React.ReactNode[]; slide?: "card" | "wide"; label: string }) {
+const RING = { boxShadow: "inset 0 0 0 1px color-mix(in srgb, currentColor 25%, transparent)" }
+
+export function SiteCarousel({ items, slide = "card", label, controls = true }: { items: React.ReactNode[]; slide?: "card" | "wide"; label: string; controls?: boolean }) {
   const track = useRef<HTMLDivElement>(null)
   const go = (dir: -1 | 1) => {
     const el = track.current
@@ -38,16 +40,24 @@ export function SiteCarousel({ items, slide = "card", label }: { items: React.Re
           </div>
         ))}
       </div>
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={() => go(-1)} className={button} style={{ boxShadow: "inset 0 0 0 1px color-mix(in srgb, currentColor 25%, transparent)" }}>
-          <ArrowLeft aria-hidden className="size-4" />
-          <span className="sr-only">Anterior</span>
-        </button>
-        <button type="button" onClick={() => go(1)} className={button} style={{ boxShadow: "inset 0 0 0 1px color-mix(in srgb, currentColor 25%, transparent)" }}>
-          <ArrowRight aria-hidden className="size-4" />
-          <span className="sr-only">Próximo</span>
-        </button>
-      </div>
+      {/* Na prévia/miniatura (dentro de botões do editor) as setas são só desenho: sem <button> aninhado. */}
+      {controls ? (
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={() => go(-1)} className={button} style={RING}>
+            <ArrowLeft aria-hidden className="size-4" />
+            <span className="sr-only">Anterior</span>
+          </button>
+          <button type="button" onClick={() => go(1)} className={button} style={RING}>
+            <ArrowRight aria-hidden className="size-4" />
+            <span className="sr-only">Próximo</span>
+          </button>
+        </div>
+      ) : (
+        <div aria-hidden className="flex justify-end gap-2">
+          <span className={button} style={RING}><ArrowLeft className="size-4" /></span>
+          <span className={button} style={RING}><ArrowRight className="size-4" /></span>
+        </div>
+      )}
     </div>
   )
 }
