@@ -926,6 +926,8 @@ export function SitePreview({
     "--site-btn-radius": theme.buttons ? BUTTON_SHAPE[theme.buttons.shape] : BUTTON_RADIUS[theme.radius],
   } as React.CSSProperties
   const stock = usesStockMedia([header, root, footer])
+  // Menu flutuante: a abertura começa por trás da pílula (sem faixa vazia acima dela).
+  const floating = header?.type === "header" && header.props.variant === "floating" && !overlayHeader
   return (
     <div
       {...themeAttrs(theme)}
@@ -943,10 +945,14 @@ export function SitePreview({
               <Node node={header} ctx={ctx} />
             </header>
           ) : (
-            <header className="sticky top-0 z-40">
+            <header className={cn("sticky top-0 z-40", floating && "site-header-floating")}>
               <Node node={header} ctx={ctx} />
             </header>
           )
+        ) : floating ? (
+          <div className="site-header-floating relative z-40">
+            <Node node={header} ctx={ctx} />
+          </div>
         ) : (
           <Node node={header} ctx={ctx} />
         )

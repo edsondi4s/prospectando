@@ -20,9 +20,11 @@ import { Badge } from "@leadstudio/ui/badge"
 import { Button } from "@leadstudio/ui/button"
 import { cn } from "@leadstudio/ui/cn"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@leadstudio/ui/dialog"
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, Monitor, Plus, Smartphone, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, Copy, Monitor, Plus, Smartphone, Trash2 } from "lucide-react"
 import { useMemo, useState } from "react"
+import type * as React from "react"
 import type { EditorApi } from "./use-editor"
+import { FooterStyleControls, MenuStyleControls } from "./theme-panel"
 import { SectionThumb } from "./variant-preview"
 
 export function sectionTitle(node: SiteNode): string {
@@ -53,6 +55,9 @@ export function SectionsPanel({
 
   return (
     <div className="grid gap-3 p-3">
+      <ChromeBlock title="Menu" hint="Estilo, cor e botão do cabeçalho">
+        <MenuStyleControls editor={editor} />
+      </ChromeBlock>
       <ol className="grid gap-1.5" aria-label="Seções da página">
         {sections.map((s, i) => {
           const src = sectionSource(s)
@@ -93,6 +98,9 @@ export function SectionsPanel({
         })}
       </ol>
       <Button variant="secondary" onClick={() => setAdding(true)}><Plus /> Adicionar seção</Button>
+      <ChromeBlock title="Rodapé" hint="Disposição, cor e textos do rodapé">
+        <FooterStyleControls editor={editor} />
+      </ChromeBlock>
       <p className="text-xs text-muted-foreground">
         {selectedIndex >= 0 ? `A nova seção entra depois da seção ${String(selectedIndex + 1)}.` : "A nova seção entra no fim da página."} Excluiu sem querer? Use Desfazer (Ctrl+Z).
       </p>
@@ -110,6 +118,22 @@ export function SectionsPanel({
           }} />
       ) : null}
     </div>
+  )
+}
+
+/** Menu e rodapé: aparecem em todas as páginas, abertos e fechados como sanfona. */
+function ChromeBlock({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
+  return (
+    <details className="group rounded-md border border-border bg-surface-2/50">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+        <span className="grid">
+          <span className="text-sm font-medium">{title}</span>
+          <span className="text-xs text-muted-foreground">{hint}</span>
+        </span>
+        <ChevronDown aria-hidden className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="border-t border-border px-3 py-3">{children}</div>
+    </details>
   )
 }
 

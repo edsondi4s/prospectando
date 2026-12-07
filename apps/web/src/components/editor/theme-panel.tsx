@@ -226,7 +226,6 @@ export function SitePanel({ editor, orgId, prototypeId, assets, onAssetAdded }: 
   onAssetAdded: (asset: AssetImage) => void
 }) {
   const doc = editor.doc
-  const layout = doc.theme.layout ?? LAYOUT_DEFAULTS
   const [pickingLogo, setPickingLogo] = useState(false)
   const b = doc.business
   const header = doc.globals.header.type === "header" ? doc.globals.header.props : null
@@ -260,7 +259,7 @@ export function SitePanel({ editor, orgId, prototypeId, assets, onAssetAdded }: 
         </div>
       </Group>
       {header ? (
-        <Group title="Cabeçalho" description="Logotipo, disposição e cor do menu do site.">
+        <Group title="Logotipo" description="Aparece no menu e, se quiser, no rodapé.">
           <div className="grid gap-2">
             <Label className="text-xs">Logotipo</Label>
             <div className="flex items-center gap-3">
@@ -293,6 +292,27 @@ export function SitePanel({ editor, orgId, prototypeId, assets, onAssetAdded }: 
               </label>
             </>
           ) : null}
+          <p className="text-xs text-muted-foreground">Estilo do menu, cor e texto do botão ficam na aba Seções, em “Menu”.</p>
+        </Group>
+      ) : null}
+      {pickingLogo ? (
+        <ImagePicker open onOpenChange={(o) => !o && setPickingLogo(false)} orgId={orgId} prototypeId={prototypeId} assets={assets} onAssetAdded={onAssetAdded}
+          title="Logotipo" description="Envie o logotipo do negócio (JPG, PNG ou WebP). A imagem é otimizada no seu navegador antes do envio."
+          allowStock={false} maxSide={800}
+          onPick={(photo) => photo.kind === "asset" && editor.apply((d) => setLogo(d, photo, Boolean(d.globals.footer.type === "footer" && (d.globals.footer.props.logo || !header?.logo))))} />
+      ) : null}
+    </div>
+  )
+}
+
+/** Estilo do menu (cabeçalho): disposição, cor, nome e botão. Fica na aba Seções. */
+export function MenuStyleControls({ editor }: { editor: EditorApi }) {
+  const doc = editor.doc
+  const layout = doc.theme.layout ?? LAYOUT_DEFAULTS
+  const header = doc.globals.header.type === "header" ? doc.globals.header.props : null
+  if (!header) return null
+  return (
+    <div className="grid gap-3">
           <div className="grid gap-1.5">
             <Label htmlFor="hdr-brand" className="text-xs">Nome exibido</Label>
             <Input id="hdr-brand" defaultValue={header.brand} maxLength={80}
@@ -309,11 +329,18 @@ export function SitePanel({ editor, orgId, prototypeId, assets, onAssetAdded }: 
                 onChange={(e) => header.cta && e.target.value.trim() && editor.apply((d) => updateHeader(d, { ...header, cta: { label: e.target.value, href: header.cta?.href ?? "#contato" } }), "header:cta")} />
             </div>
           ) : null}
-          <p className="text-xs text-muted-foreground">Os links do menu acompanham as páginas do site (aba Páginas e SEO).</p>
-        </Group>
-      ) : null}
-      {footer ? (
-        <Group title="Rodapé">
+      <p className="text-xs text-muted-foreground">Os links do menu acompanham as páginas do site (aba Páginas e SEO). Logotipo na aba Negócio.</p>
+    </div>
+  )
+}
+
+/** Estilo e textos do rodapé. Fica na aba Seções. */
+export function FooterStyleControls({ editor }: { editor: EditorApi }) {
+  const doc = editor.doc
+  const footer = doc.globals.footer.type === "footer" ? doc.globals.footer.props : null
+  if (!footer) return null
+  return (
+    <div className="grid gap-3">
           <Select id="ftr-variant" label="Disposição" value={footer.variant ?? "columns"} options={FOOTER_LAYOUTS}
             onChange={(v) => editor.apply((d) => updateFooter(d, { ...footer, variant: v }))} />
           <Select id="ftr-tone" label="Cor do rodapé" value={footerToneOf(doc.globals.footer.style?.base)} options={FOOTER_TONE_LABELS}
@@ -328,14 +355,6 @@ export function SitePanel({ editor, orgId, prototypeId, assets, onAssetAdded }: 
             <Input id="ftr-legal" defaultValue={footer.legal} maxLength={200}
               onChange={(e) => editor.apply((d) => updateFooter(d, { ...footer, legal: e.target.value }), "footer:legal")} />
           </div>
-        </Group>
-      ) : null}
-      {pickingLogo ? (
-        <ImagePicker open onOpenChange={(o) => !o && setPickingLogo(false)} orgId={orgId} prototypeId={prototypeId} assets={assets} onAssetAdded={onAssetAdded}
-          title="Logotipo" description="Envie o logotipo do negócio (JPG, PNG ou WebP). A imagem é otimizada no seu navegador antes do envio."
-          allowStock={false} maxSide={800}
-          onPick={(photo) => photo.kind === "asset" && editor.apply((d) => setLogo(d, photo, Boolean(d.globals.footer.type === "footer" && (d.globals.footer.props.logo || !header?.logo))))} />
-      ) : null}
-    </div>
+        </div>
   )
 }

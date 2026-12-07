@@ -286,6 +286,23 @@
 [data-cards]:not([data-cards="theme"]) .site-stack > .site-card:not(.site-card-filled) { background-color: var(--site-surface) !important; backdrop-filter: none; }
 [data-cards="gradient"] .site-stack > .site-card:not(.site-card-filled) { background-color: transparent !important; }
 
+/* Menu flutuante: o cabeçalho não ocupa espaço; a primeira seção sobe por trás da pílula e ganha o mesmo respiro em cima. */
+.site-header-floating,
+.site-header-floating + main > div > section:first-child,
+.site-header-floating + div > section:first-child { --site-float-h: 4.25rem; }
+@container (min-width: 48rem) {
+  .site-header-floating,
+  .site-header-floating + main > div > section:first-child,
+  .site-header-floating + div > section:first-child { --site-float-h: 5rem; }
+}
+.site-header-floating { margin-bottom: calc(-1 * var(--site-float-h)); }
+.site-header-floating + main > div > section:first-child,
+.site-header-floating + div > section:first-child { padding-top: calc(var(--site-float-h) + 3.5rem) !important; }
+@container (min-width: 48rem) {
+  .site-header-floating + main > div > section:first-child,
+  .site-header-floating + div > section:first-child { padding-top: calc(var(--site-float-h) + 5rem) !important; }
+}
+
 /* Barra de progresso de leitura. */
 .site-progress { display: none; }
 
