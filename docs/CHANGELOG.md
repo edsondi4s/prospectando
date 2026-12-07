@@ -614,6 +614,7 @@ Antes, mesmo com referência, os sites mudavam só cores, fontes e textos: rótu
 **Implementado**
 - Abertura com vídeo de fundo: no editor, Imagens → "Colar link do YouTube". Aceita links de vídeo, Shorts, youtu.be, embed e live, com `?t=` para o ponto de início; mostra prévia antes de usar.
 - O documento guarda só `{ provider: "youtube", id, start? }` (`heroVideoSchema`). O renderer monta o player sem cookies (`youtube-nocookie.com`), sem som, em loop e sem controles. Ele cobre a seção como uma foto (`object-cover` com unidades de container) e aparece com fade depois de carregar. Sem foto escolhida, a miniatura do vídeo fica por baixo enquanto carrega.
+- O vídeo só aparece quando o player avisa que está tocando (mensagens do iframe, `enablejsapi` com `origin`; origem e janela conferidas), então a tela de carregamento e o título inicial do YouTube não ficam por cima da foto. O iframe é ampliado (1,2×) para cortar o título e a marca nas bordas; a opção "Cortar faixas pretas" (`crop`) amplia 1,42× para vídeos em formato de cinema.
 - Movimento reduzido ou economia de dados: o player não é carregado, fica só a foto. No editor o vídeo continua desligado.
 - CSP do painel: `frame-src https://www.youtube-nocookie.com` e `img-src https://i.ytimg.com` (prévia).
 - **Pexels removido**: cliente, `PEXELS_API_KEY` (web e worker), busca e escolha de vídeos no editor, diagnóstico e documentação. As fotos automáticas vêm só do Unsplash. Fotos e vídeos do Pexels já gravados em sites continuam aparecendo (schema e CSP mantêm os hosts só para leitura).

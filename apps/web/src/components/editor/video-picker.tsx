@@ -6,6 +6,7 @@ import { Button } from "@leadstudio/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@leadstudio/ui/dialog"
 import { Input } from "@leadstudio/ui/input"
 import { Label } from "@leadstudio/ui/label"
+import { Switch } from "@leadstudio/ui/switch"
 
 /**
  * Vídeo de fundo da abertura a partir de um link do YouTube. Só o ID do vídeo
@@ -20,7 +21,9 @@ export function VideoPicker({ open, onOpenChange, initial, onPick }: {
 }) {
   const id = useId()
   const [text, setText] = useState(initial ? `https://youtu.be/${initial.id}${initial.start ? `?t=${String(initial.start)}` : ""}` : "")
-  const video = text.trim() ? parseYouTubeUrl(text) : null
+  const [crop, setCrop] = useState(initial?.crop === true)
+  const parsed = text.trim() ? parseYouTubeUrl(text) : null
+  const video = parsed ? { ...parsed, ...(crop ? { crop: true } : {}) } : null
   const invalid = text.trim() !== "" && !video
 
   return (
@@ -58,6 +61,13 @@ export function VideoPicker({ open, onOpenChange, initial, onPick }: {
             ) : (
               <div className="grid size-full place-items-center text-sm text-muted-foreground">A prévia aparece aqui</div>
             )}
+          </div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="grid gap-0.5">
+              <Label htmlFor={`${id}-crop`}>Cortar faixas pretas</Label>
+              <p className="text-xs text-muted-foreground">Para vídeos em formato de cinema, com faixas pretas em cima e embaixo: amplia o vídeo para preencher a abertura.</p>
+            </div>
+            <Switch id={`${id}-crop`} checked={crop} onCheckedChange={setCrop} />
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>

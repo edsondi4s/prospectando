@@ -316,7 +316,7 @@ function BackdropLayer({ backdrop, hero, video }: { backdrop: Backdrop; hero: bo
       ) : null}
       {video && backdrop.video ? (
         backdrop.video.provider === "youtube" ? (
-          <BackdropYouTube src={youtubeEmbedUrl(backdrop.video)} />
+          <BackdropYouTube src={youtubeEmbedUrl(backdrop.video)} crop={backdrop.video.crop === true} />
         ) : (
           <BackdropVideo src={stockVideoSrc(backdrop.video.url)} poster={stockSrc(backdrop.video.poster.url, 1600)} />
         )

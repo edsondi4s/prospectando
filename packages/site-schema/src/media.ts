@@ -127,6 +127,8 @@ export const youtubeVideoSchema = z
     provider: z.literal("youtube"),
     id: z.string().regex(YOUTUBE_ID, "ID de vídeo do YouTube inválido."),
     start: z.number().int().min(0).max(86_400).optional(),
+    /** Vídeo em formato de cinema (faixas pretas em cima e embaixo): amplia mais para cortá-las. */
+    crop: z.boolean().optional(),
   })
   .strict()
 export type YouTubeVideo = z.infer<typeof youtubeVideoSchema>

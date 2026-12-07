@@ -84,28 +84,81 @@ export function BackdropVideo({ src, poster }: { src: string; poster: string }) 
   )
 }
 
+const YOUTUBE_ORIGIN = "https://www.youtube-nocookie.com"
+
 /**
  * Vídeo do YouTube como fundo (player sem cookies, sem som e sem controles).
  * Cobre a seção como `object-cover`: a área é um container de tamanho e o
- * iframe 16:9 cresce até sobrar nas duas direções. Aparece com fade só depois
- * de carregar, para não piscar preto por cima da foto.
+ * iframe 16:9 cresce até sobrar nas duas direções, e ainda é ampliado para
+ * esconder o título e a marca do player nas bordas (mais ainda com `crop`,
+ * para vídeos de cinema com faixas pretas). Só aparece quando o player avisa
+ * que está tocando (API de mensagens do iframe), então a tela de carregamento
+ * e o título inicial nunca ficam por cima da foto.
  */
-export function BackdropYouTube({ src }: { src: string }) {
+export function BackdropYouTube({ src, crop = false }: { src: string; crop?: boolean }) {
   const enabled = useSyncExternalStore(subscribeMotion, videoAllowed, () => false)
+  const ref = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    if (!enabled) return
+    const frame = ref.current
+    let done = false
+    let heard = false
+    const timers: number[] = []
+    const show = (delay: number) => {
+      if (done) return
+      done = true
+      timers.push(window.setTimeout(() => setReady(true), delay))
+    }
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== YOUTUBE_ORIGIN || e.source !== frame?.contentWindow || typeof e.data !== "string") return
+      let data: { event?: string; info?: unknown }
+      try {
+        data = JSON.parse(e.data) as typeof data
+      } catch {
+        return
+      }
+      heard = true
+      const info = data.info
+      const state = typeof info === "number" ? info : typeof info === "object" && info ? (info as { playerState?: unknown }).playerState : undefined
+      // 1 = tocando: espera o título inicial do player sumir antes do fade.
+      if ((data.event === "onStateChange" || data.event === "infoDelivery") && state === 1) show(1200)
+    }
+    window.addEventListener("message", onMessage)
+    // Pede ao player para enviar os eventos (repetido até ele responder).
+    const listen = window.setInterval(() => {
+      if (heard) return window.clearInterval(listen)
+      frame?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), YOUTUBE_ORIGIN)
+    }, 300)
+    // Sem resposta (bloqueador, rede lenta): mostra mesmo assim depois de um tempo.
+    timers.push(window.setTimeout(() => show(0), 9000))
+    return () => {
+      window.removeEventListener("message", onMessage)
+      window.clearInterval(listen)
+      timers.forEach((t) => window.clearTimeout(t))
+    }
+  }, [enabled, src])
+
   if (!enabled) return null
+  const url = `${src}&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`
   return (
     <div aria-hidden className="site-backdrop-video pointer-events-none absolute inset-0 overflow-hidden" style={{ containerType: "size" }}>
       <iframe
-        src={src}
+        ref={ref}
+        src={url}
         title="Vídeo de fundo"
         tabIndex={-1}
         allow="autoplay; encrypted-media; picture-in-picture"
         referrerPolicy="strict-origin-when-cross-origin"
         loading="eager"
-        onLoad={() => setTimeout(() => setReady(true), 900)}
-        className="absolute top-1/2 left-1/2 border-0 transition-opacity duration-700"
-        style={{ width: "max(100cqw, 177.78cqh)", height: "max(100cqh, 56.25cqw)", transform: "translate(-50%, -50%)", opacity: ready ? 1 : 0 }}
+        className="absolute top-1/2 left-1/2 border-0 transition-opacity duration-1000"
+        style={{
+          width: "max(100cqw, 177.78cqh)",
+          height: "max(100cqh, 56.25cqw)",
+          transform: `translate(-50%, -50%) scale(${crop ? "1.42" : "1.2"})`,
+          opacity: ready ? 1 : 0,
+        }}
       />
     </div>
   )
