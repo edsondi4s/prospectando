@@ -45,6 +45,11 @@ export class RedisRateLimiter implements RateLimiter {
   ) {}
 
   async consume(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
+    // Conexão já caiu (não é a primeira conexão): falha na hora em vez de
+    // esperar o timeout em cada requisição. Quem chama decide (fail-closed em produção).
+    if (this.redis.status === "reconnecting" || this.redis.status === "close" || this.redis.status === "end") {
+      throw new Error("Redis indisponível")
+    }
     const now = Date.now()
     const member = `${now}:${Math.random().toString(36).slice(2)}`
     const raw = (await this.redis.eval(
@@ -95,6 +100,11 @@ export class MemoryRateLimiter implements RateLimiter {
 export interface RateLimiterConfig {
   redisUrl?: string | undefined
   nodeEnv?: string | undefined
+  /**
+   * Falha de conexão com o Redis. Sem ouvinte, o ioredis trata o evento como
+   * erro não tratado (no Next, aparece como erro na tela a cada tentativa).
+   */
+  onRedisError?: ((error: Error) => void) | undefined
 }
 
 export function createRateLimiter(config: RateLimiterConfig): RateLimiter {
@@ -106,7 +116,10 @@ export function createRateLimiter(config: RateLimiterConfig): RateLimiter {
       connectTimeout: 2_000,
       commandTimeout: 1_000,
       maxRetriesPerRequest: 1,
+      // Redis fora do ar: tenta reconectar com espera crescente (até 30 s).
+      retryStrategy: (times) => Math.min(times * 500, 30_000),
     })
+    redis.on("error", (error: Error) => config.onRedisError?.(error))
     return new RedisRateLimiter(redis)
   }
   if (config.nodeEnv === "production") {

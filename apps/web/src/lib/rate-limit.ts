@@ -6,11 +6,27 @@ import { serverEnv } from "./env"
 import { clientIp } from "./request"
 
 let limiter: RateLimiter | null = null
+let lastRedisWarning = 0
+
+/** Avisa no log (no máximo 1 vez por minuto) que o Redis do REDIS_URL não responde. */
+function warnRedisDown(error: Error) {
+  const now = Date.now()
+  if (now - lastRedisWarning < 60_000) return
+  lastRedisWarning = now
+  void import("./logger").then(({ logger }) =>
+    logger.warn(
+      { err: error.message },
+      process.env.NODE_ENV === "production"
+        ? "Redis indisponível: limites de acesso bloqueando requisições (fail-closed)"
+        : "Redis indisponível (REDIS_URL): em desenvolvimento os limites de acesso ficam liberados. Suba o Redis ou remova REDIS_URL do .env.local",
+    ),
+  )
+}
 
 function getLimiter(): RateLimiter {
   if (!limiter) {
     const env = serverEnv()
-    limiter = createRateLimiter({ redisUrl: env.REDIS_URL, nodeEnv: env.NODE_ENV })
+    limiter = createRateLimiter({ redisUrl: env.REDIS_URL, nodeEnv: env.NODE_ENV, onRedisError: warnRedisDown })
   }
   return limiter
 }
@@ -46,8 +62,12 @@ export async function checkRateLimit(name: LimitName, subject?: string): Promise
     const results = await Promise.all(keys.map((k) => getLimiter().consume(k, limit, windowMs)))
     return results.every((r) => r.success)
   } catch (error) {
-    const { logger } = await import("./logger")
-    logger.error({ err: error, name }, "rate limiter indisponível")
-    return process.env.NODE_ENV !== "production"
+    const production = process.env.NODE_ENV === "production"
+    // Em desenvolvimento o aviso de Redis fora do ar já sai (1x/min) em warnRedisDown.
+    if (production) {
+      const { logger } = await import("./logger")
+      logger.error({ err: error, name }, "rate limiter indisponível")
+    }
+    return !production
   }
 }

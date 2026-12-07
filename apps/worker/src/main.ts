@@ -26,6 +26,13 @@ const provider = createAiProvider(env)
 const providerFor = createModelProviderFactory(env)
 const media = createMediaResolver(env, (message, err) => logger.warn({ err }, message))
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 3 })
+// Sem ouvinte, cada falha de conexão vira "Unhandled error event"; a fila reconecta sozinha.
+let lastRedisWarning = 0
+redis.on("error", (err: Error) => {
+  if (Date.now() - lastRedisWarning < 60_000) return
+  lastRedisWarning = Date.now()
+  logger.warn({ err: err.message }, "Redis indisponível (REDIS_URL); tentando reconectar")
+})
 const queue = createGenerationQueue(env.REDIS_URL)
 
 const beat = () =>
