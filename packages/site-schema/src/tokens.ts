@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { loaderSchema } from "./loader"
 
 /**
  * Tokens de design permitidos no SiteDocument (ADR-005). Estilos nunca são CSS
@@ -225,6 +226,8 @@ export const LOOK_OPTIONS = {
   scroll: ["none", "zoom", "parallax", "reveal", "tilt"],
   /** Barra de progresso de leitura no topo. */
   progress: ["none", "bar"],
+  /** Liquid glass (vidro com reflexo e refração) no menu e nos elementos transparentes. */
+  glass: ["none", "liquid"],
 } as const
 export const lookSchema = z
   .object({
@@ -235,6 +238,8 @@ export const lookSchema = z
     background: z.enum(LOOK_OPTIONS.background),
     scroll: z.enum(LOOK_OPTIONS.scroll),
     progress: z.enum(LOOK_OPTIONS.progress),
+    /** Opcional: documentos antigos não têm. */
+    glass: z.enum(LOOK_OPTIONS.glass).optional(),
   })
   .strict()
 export type Look = z.infer<typeof lookSchema>
@@ -262,5 +267,6 @@ export const themeSchema = z.object({
   motion: motionSchema.optional(),
   buttons: buttonsSchema.optional(),
   look: lookSchema.optional(),
+  loader: loaderSchema.optional(),
 })
 export type Theme = z.infer<typeof themeSchema>

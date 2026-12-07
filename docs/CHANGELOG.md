@@ -620,3 +620,18 @@ Antes, mesmo com referência, os sites mudavam só cores, fontes e textos: rótu
 - **Pexels removido**: cliente, `PEXELS_API_KEY` (web e worker), busca e escolha de vídeos no editor, diagnóstico e documentação. As fotos automáticas vêm só do Unsplash. Fotos e vídeos do Pexels já gravados em sites continuam aparecendo (schema e CSP mantêm os hosts só para leitura).
 - **Testes:** leitura de links do YouTube (8 formatos aceitos; hosts falsos, `javascript:` e IDs inválidos recusados), URL do player, schema; `resolveMedia` com banco falso; CSP.
 - **Não verificado aqui:** o vídeo tocando de verdade. A rede deste ambiente bloqueia o YouTube; o enquadramento foi conferido com um player simulado (computador e celular).
+
+## Tela de carregamento, logotipo SVG animado e liquid glass (2026-12-07)
+**Implementado**
+- **Tela de carregamento** (Tema → "Tela de carregamento"): vem no HTML do servidor e aparece no primeiro quadro. Sai quando a página termina de carregar e, se a abertura tem vídeo, quando o vídeo já está tocando sem a interface do player. Máximo de 8 s; sem JavaScript, some sozinha em 10 s. Rolagem travada enquanto aparece; não aparece no editor.
+  - Indicadores: anel girando, três pontos, barra de progresso, contador em %, nenhum.
+  - Animação do logotipo: desenhar e preencher, peças em sequência, pulsar, surgir.
+  - Saídas: esmaecer, cortina para cima, zoom, abrir ao meio. Fundo: cor do site, da marca ou do texto.
+  - Modelos prontos: Elegante, Cortina, Impacto, Clássico, Mínimo. Prévia animada no painel.
+  - Movimento reduzido: sem animações, saída rápida.
+- **Logotipo em SVG**: enviado no painel e convertido em formas validadas (`svgToLogo`, `svgLogoSchema`). Grupos achatados, cores e transformações herdadas, classes de `<style>` do Illustrator/Figma lidas. Degradês viram a cor do texto; textos precisam estar em contornos. O que foi ignorado é informado.
+- **Liquid glass** (`theme.look.glass = "liquid"`, em "Estilo visual" → Vidro): menu (todas as variantes; continua de vidro no topo da abertura), menu do celular, cards "Vidro fosco", rótulos "Etiqueta" e botões transparentes sobre fotos. Desfoque, saturação, reflexo e bordas de luz em todos os navegadores. No Chrome/Edge, refração real (filtro SVG em `backdrop-filter`). Com "reduzir transparência", o vidro fica quase opaco.
+- **YouTube**: depois que o vídeo começa, espera 3,2 s (os botões de pausar/avançar do player no celular somem) antes de mostrar; com a tela de carregamento ligada, ela cobre esse tempo.
+- **Correções**: o texto sobre foto escura fica sempre claro (antes, a abertura do modelo Neon herdava a cor de contraste da marca e o botão ficava com texto escuro). O crédito do rodapé citava sempre o Pexels; agora lista os bancos realmente usados (Unsplash, Pexels, Pixabay), e vídeo do YouTube não entra.
+- **Testes:** conversão do SVG (herança, classes, descarte de script/imagem/texto/eventos, limite de formas, cores) e schemas da tela de carregamento e do vidro.
+- **Não verificado aqui:** o vídeo real do YouTube e o comportamento no celular de verdade (a rede bloqueia o YouTube; o tempo foi testado com player simulado).

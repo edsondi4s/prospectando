@@ -38,6 +38,7 @@ import { Switch } from "@leadstudio/ui/switch"
 import { useState } from "react"
 import { assetUrl } from "@/lib/site-assets"
 import { ImagePicker } from "./image-picker"
+import { LoaderControls } from "./loader-controls"
 import type { EditorApi } from "./use-editor"
 
 const HEADER_LAYOUTS: Record<HeaderVariant, string> = { classic: "Clássico (logo à esquerda, menu à direita)", centered: "Centralizado (logo no centro, menu abaixo)", compact: "Compacto (menu sempre recolhido)", floating: "Flutuante (pílula afastada do topo)", split: "Dividido (links dos dois lados, logo no centro)", minimal: "Minimalista (botão Menu abre tela cheia)" }
@@ -121,7 +122,7 @@ const BUTTON_LABELS: { [K in keyof Buttons]: Record<Buttons[K], string> } = {
   text: { normal: "Normal", uppercase: "Maiúsculas" },
 }
 
-const LOOK_LABELS: { [K in keyof Look]: Record<Look[K], string> } = {
+const LOOK_LABELS: { [K in keyof Look]-?: Record<NonNullable<Look[K]>, string> } = {
   eyebrow: { line: "Com traço", none: "Sem marcador", pill: "Etiqueta", dot: "Ponto", slash: "Barras //", bar: "Barra vertical" },
   cards: { theme: "Do layout", glass: "Vidro fosco", outline: "Só contorno", brutal: "Brutalista (sombra dura)", soft: "Suave (sombra ampla)", gradient: "Borda em degradê", neon: "Neon ao passar o mouse" },
   buttons: { classic: "Clássico (com seta)", plain: "Sem seta", "arrow-circle": "Seta em círculo", glow: "Com brilho", brutal: "Brutalista", underline: "Link sublinhado", shine: "Reflexo ao passar o mouse" },
@@ -129,6 +130,7 @@ const LOOK_LABELS: { [K in keyof Look]: Record<Look[K], string> } = {
   background: { plain: "Liso", grain: "Granulado", grid: "Grade", dots: "Pontos", glow: "Brilho na abertura" },
   scroll: { none: "Nenhum", zoom: "Zoom nas fotos", parallax: "Parallax nas fotos", reveal: "Revelar blocos", tilt: "Inclinar cards" },
   progress: { none: "Sem barra", bar: "Barra de leitura no topo" },
+  glass: { none: "Sem efeito", liquid: "Liquid glass" },
 }
 
 export function ThemePanel({ editor }: { editor: EditorApi }) {
@@ -211,8 +213,16 @@ export function ThemePanel({ editor }: { editor: EditorApi }) {
           <Select id="look-background" label="Textura de fundo" value={look.background} options={LOOK_LABELS.background} onChange={(background) => setLook({ background })} />
           <Select id="look-scroll" label="Efeito ao rolar" value={look.scroll} options={LOOK_LABELS.scroll} onChange={(scroll) => setLook({ scroll })} />
           <Select id="look-progress" label="Progresso" value={look.progress} options={LOOK_LABELS.progress} onChange={(progress) => setLook({ progress })} />
+          <Select id="look-glass" label="Vidro" value={look.glass ?? "none"} options={LOOK_LABELS.glass} onChange={(glass) => setLook({ glass })} />
         </div>
+        {look.glass === "liquid" ? (
+          <p className="text-xs text-muted-foreground">
+            Liquid glass vale para o menu, o menu do celular, cards “Vidro fosco”, rótulos “Etiqueta” e botões transparentes sobre fotos. A refração aparece no Chrome e no Edge; nos outros navegadores fica o vidro com reflexo.
+          </p>
+        ) : null}
       </Group>
+
+      <LoaderControls editor={editor} />
     </div>
   )
 }

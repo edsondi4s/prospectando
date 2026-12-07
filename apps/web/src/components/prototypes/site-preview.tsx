@@ -30,7 +30,8 @@ import { SiteCarousel } from "./site-carousel"
 import { SiteLightbox } from "./site-lightbox"
 import { ExtraHeader, isExtraHeaderVariant } from "./site-header-variants"
 import { SiteMarquee, SiteMarqueeMedia } from "./site-marquee"
-import { BackdropVideo, BackdropYouTube, SiteAnchors, SiteHeaderOverlay, SiteMotion } from "./site-motion"
+import { SiteLoader, type LoaderBrand } from "./site-loader"
+import { BackdropVideo, BackdropYouTube, GlassFilter, SiteAnchors, SiteHeaderOverlay, SiteMotion } from "./site-motion"
 
 /**
  * Renderiza o SiteDocument (catálogo fechado de componentes com os tokens do
@@ -71,6 +72,8 @@ interface Ctx {
   onMedia?: boolean
   /** Cabeçalho transparente por cima da abertura com foto (site navegável). */
   overlayHeader?: boolean
+  /** Liquid glass ligado (o cabeçalho fica de vidro também no topo). */
+  glass?: boolean
 }
 
 const FALLBACK: Record<"sans" | "serif" | "display", string> = {
@@ -102,7 +105,10 @@ function themeAttrs(theme: Theme): Record<string, string> {
 
 /** Estilo visual (rótulos, cards, botões, títulos, textura, rolagem) para o CSS. */
 function lookAttrs(l: NonNullable<Theme["look"]>): Record<string, string> {
-  return { "data-eyebrow": l.eyebrow, "data-cards": l.cards, "data-btn-look": l.buttons, "data-titles": l.titles, "data-bg": l.background, "data-scroll": l.scroll }
+  return {
+    "data-eyebrow": l.eyebrow, "data-cards": l.cards, "data-btn-look": l.buttons, "data-titles": l.titles, "data-bg": l.background, "data-scroll": l.scroll,
+    ...(l.glass === "liquid" ? { "data-glass": "liquid" } : {}),
+  }
 }
 const SHADOWS: Record<string, string | undefined> = {
   none: undefined,
@@ -329,6 +335,8 @@ function BackdropLayer({ backdrop, hero, video }: { backdrop: Backdrop; hero: bo
 const ON_DARK = {
   "--site-text": "#ffffff",
   "--site-mutedText": "rgb(255 255 255 / 0.86)",
+  // Sobre a foto escura o texto é sempre claro (mesmo se a seção pedia a cor de contraste da marca).
+  color: "#ffffff",
 } as React.CSSProperties
 
 /** Na pré-visualização os títulos ficam abaixo do H1 da página do painel; no modo público usam o nível real. */
@@ -448,7 +456,7 @@ function SiteHeader({ node, ctx, className, css }: { node: HeaderNode; ctx: Ctx;
         <Menu aria-hidden className="size-5" />
         <span className="sr-only">Abrir menu</span>
       </summary>
-      <span className="absolute top-12 right-0 z-50 grid min-w-52 gap-1 p-3 text-base shadow-2xl" style={{ background: "var(--site-background)", color: "var(--site-text)", borderRadius: "var(--site-radius)" }}>
+      <span className="site-menu-panel absolute top-12 right-0 z-50 grid min-w-52 gap-1 p-3 text-base shadow-2xl" style={{ background: "var(--site-background)", color: "var(--site-text)", borderRadius: "var(--site-radius)" }}>
         {node.props.links.map((l) => (
           <MaybeLink key={`m-${l.href}-${l.label}`} href={l.href} mode={mode} className="px-3 py-2">
             {l.label}
@@ -465,10 +473,14 @@ function SiteHeader({ node, ctx, className, css }: { node: HeaderNode; ctx: Ctx;
   const shell = cn(
     className,
     "border-x-0 border-t-0 py-0",
+    "site-header-shell",
     mode.interactive && "backdrop-blur-xl backdrop-saturate-150",
-    // Sobre a abertura com foto e no topo da página: transparente, texto claro.
+    // Sobre a abertura com foto e no topo da página: transparente, texto claro
+    // (com liquid glass o vidro continua visível no topo).
     ctx.overlayHeader &&
-      "transition-[background-color,color,border-color,backdrop-filter] duration-300 group-data-[top]/hdr:!border-transparent group-data-[top]/hdr:!bg-transparent group-data-[top]/hdr:!text-white group-data-[top]/hdr:backdrop-blur-none",
+      (ctx.glass
+        ? "transition-colors duration-300 group-data-[top]/hdr:!text-white"
+        : "transition-[background-color,color,border-color,backdrop-filter] duration-300 group-data-[top]/hdr:!border-transparent group-data-[top]/hdr:!bg-transparent group-data-[top]/hdr:!text-white group-data-[top]/hdr:backdrop-blur-none"),
   )
   const shellStyle = { ...css, ...glass, borderColor: "color-mix(in srgb, currentColor 12%, transparent)" }
 
@@ -670,7 +682,7 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
             {...(mode.editor ? { "data-section-id": node.id } : {})}
             id={mode.interactive ? node.props.anchor : undefined}
             aria-label={node.props.label ? `Seção ${node.props.label}` : undefined}
-            className={cn("flex items-center", className, "relative isolate overflow-hidden", hero && (mode.interactive ? "min-h-[82svh]" : "min-h-[560px]"), mode.interactive && "scroll-mt-20", editorOutline(node, mode))}
+            className={cn("flex items-center", className, "relative isolate overflow-hidden", dark && "site-on-media", hero && (mode.interactive ? "min-h-[82svh]" : "min-h-[560px]"), mode.interactive && "scroll-mt-20", editorOutline(node, mode))}
             style={{ ...css, background: undefined, ...(dark ? ON_DARK : {}) }}
           >
             <BackdropLayer backdrop={backdrop} hero={hero} video={showVideo} />
@@ -894,22 +906,42 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
 }
 
 /** Indica se o documento usa fotos/vídeos do banco licenciado (para o crédito ao Pexels). */
-function usesStockMedia(nodes: (SiteNode | null)[]): boolean {
-  let found = false
+/** Bancos de fotos/vídeos usados no site (para o crédito no rodapé). */
+function stockProviders(nodes: (SiteNode | null)[]): StockImage["provider"][] {
+  const found = new Set<StockImage["provider"]>()
+  const add = (p: { kind: string } | undefined) => {
+    if (p?.kind === "stock") found.add((p as StockImage).provider)
+  }
   for (const n of nodes) {
     if (!n) continue
     walk(n, (x) => {
-      if (found) return
-      if (x.type === "image" && x.props.source.kind === "stock") found = true
-      else if (x.type === "gallery" && x.props.images.some((i) => i.source.kind === "stock")) found = true
-      else if (x.type === "section" && (x.props.backdrop?.image?.kind === "stock" || x.props.backdrop?.video)) found = true
+      if (x.type === "image") add(x.props.source)
+      else if (x.type === "gallery") x.props.images.forEach((i) => add(i.source))
+      else if (x.type === "section") {
+        add(x.props.backdrop?.image)
+        const v = x.props.backdrop?.video
+        if (v && v.provider !== "youtube") found.add(v.provider)
+      }
     })
   }
-  return found
+  return [...found]
 }
 
 export function themeVars(colors: Palette): React.CSSProperties {
   return Object.fromEntries(Object.entries(colors).map(([k, v]) => [`--site-${k}`, v])) as React.CSSProperties
+}
+
+const STOCK_HOME: Record<StockImage["provider"], string> = {
+  pexels: "https://www.pexels.com",
+  unsplash: "https://unsplash.com/?utm_source=leadstudio&utm_medium=referral",
+  pixabay: "https://pixabay.com",
+}
+
+/** Nome e logotipo do cabeçalho para a tela de carregamento. */
+function loaderBrand(header: SiteNode | null): LoaderBrand {
+  if (header?.type !== "header") return { name: "" }
+  const logo = header.props.logo
+  return { name: header.props.brand, ...(logo ? { image: { src: assetUrl(logo.path), width: logo.width, height: logo.height } } : {}) }
 }
 
 export function SitePreview({
@@ -930,7 +962,10 @@ export function SitePreview({
   const overlayHeader = Boolean(
     mode.interactive && header && first?.type === "section" && first.props.label === "hero" && first.props.backdrop?.overlay === "dark",
   )
-  const ctx: Ctx = { mode, scale: theme.typography.scale, layout: theme.layout ?? LAYOUT_DEFAULTS, radius: theme.radius, overlayHeader }
+  const glass = theme.look?.glass === "liquid"
+  const ctx: Ctx = { mode, scale: theme.typography.scale, layout: theme.layout ?? LAYOUT_DEFAULTS, radius: theme.radius, overlayHeader, glass }
+  const loader = mode.interactive && !mode.editor && theme.loader?.enabled ? theme.loader : null
+  const heroVideo = Boolean(first?.type === "section" && first.props.backdrop?.video && !mode.disableHeroVideo)
   const vars = {
     ...themeVars(theme.colors),
     "--site-font-heading": fontStack(theme.typography.heading),
@@ -938,7 +973,7 @@ export function SitePreview({
     "--site-radius": CARD_RADIUS[theme.radius],
     "--site-btn-radius": theme.buttons ? BUTTON_SHAPE[theme.buttons.shape] : BUTTON_RADIUS[theme.radius],
   } as React.CSSProperties
-  const stock = usesStockMedia([header, root, footer])
+  const stock = stockProviders([header, root, footer])
   // Menu flutuante: a abertura começa por trás da pílula (sem faixa vazia acima dela).
   const floating = header?.type === "header" && header.props.variant === "floating" && !overlayHeader
   return (
@@ -947,6 +982,8 @@ export function SitePreview({
       className={cn("@container break-words antialiased", mode.interactive ? "min-h-dvh overflow-x-clip" : "overflow-clip rounded-lg border border-border")}
       style={{ ...vars, background: "var(--site-background)", color: "var(--site-text)", fontFamily: "var(--site-font-body)" }}
     >
+      {loader ? <SiteLoader loader={loader} brand={loaderBrand(header)} waitVideo={heroVideo} /> : null}
+      {glass ? <GlassFilter /> : null}
       {mode.reduceMotion ? null : <SiteMotion />}
       {mode.interactive && theme.look?.progress === "bar" ? <div aria-hidden className="site-progress" /> : null}
       {mode.interactive ? <SiteAnchors /> : null}
@@ -978,21 +1015,26 @@ export function SitePreview({
         <Node node={root} ctx={ctx} />
       )}
       {footer ? mode.interactive ? <footer><Node node={footer} ctx={ctx} /></footer> : <Node node={footer} ctx={ctx} /> : null}
-      {stock ? (
+      {stock.length > 0 ? (
         <p
           className="px-5 pb-6 text-center text-[11px] @md:px-8"
           style={footer?.style?.base.background === "text"
             ? { background: "var(--site-text)", color: "color-mix(in srgb, var(--site-background) 60%, transparent)" }
             : { background: "var(--site-surface)", color: "var(--site-mutedText)" }}
         >
-          Fotos e vídeos:{" "}
-          {mode.interactive ? (
-            <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer nofollow" className="underline">
-              Pexels
-            </a>
-          ) : (
-            "Pexels"
-          )}{" "}
+          Fotos:{" "}
+          {stock.map((p, i) => (
+            <span key={p}>
+              {i > 0 ? ", " : ""}
+              {mode.interactive ? (
+                <a href={STOCK_HOME[p]} target="_blank" rel="noopener noreferrer nofollow" className="underline">
+                  {STOCK_PROVIDER_LABEL[p]}
+                </a>
+              ) : (
+                STOCK_PROVIDER_LABEL[p]
+              )}
+            </span>
+          ))}{" "}
           (licença gratuita; autores creditados em cada imagem).
         </p>
       ) : null}

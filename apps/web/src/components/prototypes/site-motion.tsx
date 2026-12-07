@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { signalHeroVideoReady } from "./site-loader"
 
 /**
  * Revelação ao rolar: ativa as animações declaradas nos nós (`data-anim`) do
@@ -76,11 +77,35 @@ export function BackdropVideo({ src, poster }: { src: string; poster: string }) 
       playsInline
       preload="metadata"
       poster={poster}
+      onPlaying={signalHeroVideoReady}
       aria-hidden
       tabIndex={-1}
     >
       <source src={src} type="video/mp4" />
     </video>
+  )
+}
+
+/**
+ * Filtro SVG da refração do liquid glass. Só o Chromium aplica filtro SVG em
+ * `backdrop-filter`; nos outros fica o vidro com desfoque e reflexo (CSS).
+ */
+export function GlassFilter() {
+  const ref = useRef<SVGSVGElement>(null)
+  useEffect(() => {
+    const root = ref.current?.parentElement
+    if (!root || !("userAgentData" in navigator)) return
+    root.setAttribute("data-glass-refract", "")
+    return () => root.removeAttribute("data-glass-refract")
+  }, [])
+  return (
+    <svg ref={ref} aria-hidden width="0" height="0" style={{ position: "absolute", pointerEvents: "none" }}>
+      <filter id="site-liquid-glass" x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.006 0.011" numOctaves={2} seed={7} result="noise" />
+        <feGaussianBlur in="noise" stdDeviation={2.5} result="soft" />
+        <feDisplacementMap in="SourceGraphic" in2="soft" scale={34} xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </svg>
   )
 }
 
@@ -109,7 +134,10 @@ export function BackdropYouTube({ src, crop = false }: { src: string; crop?: boo
     const show = (delay: number) => {
       if (done) return
       done = true
-      timers.push(window.setTimeout(() => setReady(true), delay))
+      timers.push(window.setTimeout(() => {
+        setReady(true)
+        signalHeroVideoReady()
+      }, delay))
     }
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== YOUTUBE_ORIGIN || e.source !== frame?.contentWindow || typeof e.data !== "string") return
@@ -123,7 +151,8 @@ export function BackdropYouTube({ src, crop = false }: { src: string; crop?: boo
       const info = data.info
       const state = typeof info === "number" ? info : typeof info === "object" && info ? (info as { playerState?: unknown }).playerState : undefined
       // 1 = tocando: espera o título inicial do player sumir antes do fade.
-      if ((data.event === "onStateChange" || data.event === "infoDelivery") && state === 1) show(1200)
+      // No celular o player mostra pausa/avançar por ~3 s ao começar: espera sumir.
+      if ((data.event === "onStateChange" || data.event === "infoDelivery") && state === 1) show(3200)
     }
     window.addEventListener("message", onMessage)
     // Pede ao player para enviar os eventos (repetido até ele responder).
