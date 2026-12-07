@@ -25,6 +25,7 @@ import type * as React from "react"
 import { assetUrl, stockSrc, stockVideoSrc } from "@/lib/site-assets"
 import "./site-fonts"
 import { SiteCarousel } from "./site-carousel"
+import { SiteLightbox } from "./site-lightbox"
 import { ExtraHeader, isExtraHeaderVariant } from "./site-header-variants"
 import { SiteMarquee, SiteMarqueeMedia } from "./site-marquee"
 import { BackdropVideo, SiteAnchors, SiteHeaderOverlay, SiteMotion } from "./site-motion"
@@ -424,7 +425,7 @@ function SiteHeader({ node, ctx, className, css }: { node: HeaderNode; ctx: Ctx;
     </MaybeLink>
   ))
   const cta = node.props.cta ? (
-    <MaybeLink href={node.props.cta.href} mode={mode} btn="primary" className="hidden px-5 py-2.5 font-semibold whitespace-nowrap transition hover:-translate-y-0.5 hover:brightness-110 @md:inline-flex" style={{ ...ctaLook, borderRadius: "var(--site-btn-radius)" }}>
+    <MaybeLink href={node.props.cta.href} mode={mode} btn="primary" className="hidden h-10 items-center px-5 font-semibold whitespace-nowrap transition hover:-translate-y-0.5 hover:brightness-110 @md:inline-flex" style={{ ...ctaLook, borderRadius: "var(--site-btn-radius)" }}>
       {node.props.cta.label}
     </MaybeLink>
   ) : null
@@ -681,7 +682,7 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
           className={cn(className, mode.interactive && "scroll-mt-20", editorOutline(node, mode))}
           style={css}
         >
-          {children}
+          {node.props.label === "gallery" && mode.interactive && !mode.editor ? <SiteLightbox>{children}</SiteLightbox> : children}
         </section>
       )
     }
@@ -721,7 +722,7 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
             ? { background: "var(--site-secondary)", color: "var(--site-onSecondary)" }
             : { boxShadow: "inset 0 0 0 1.5px color-mix(in srgb, currentColor 40%, transparent)", color: css.color ?? "var(--site-text)" }
       const cls = cn(
-        "group/btn inline-flex w-fit items-center gap-2 px-7 py-3.5 text-[15px] font-semibold transition duration-300 ease-out hover:-translate-y-0.5 active:translate-y-0",
+        "group/btn inline-flex h-13 w-fit items-center gap-2 px-7 text-[15px] font-semibold transition duration-300 ease-out hover:-translate-y-0.5 active:translate-y-0",
         variant === "outline" ? "hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)]" : "shadow-[0_10px_30px_-12px_rgb(0_0_0/0.45)] hover:shadow-[0_16px_36px_-12px_rgb(0_0_0/0.5)] hover:brightness-110",
       )
       const inner = (

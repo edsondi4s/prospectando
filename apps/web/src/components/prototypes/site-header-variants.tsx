@@ -87,7 +87,7 @@ export function ExtraHeader({
           {panelLinks.length > 0 ? (
             <details className="site-menu group/menu">
               <summary
-                className="relative z-[61] flex cursor-pointer list-none items-center gap-2 px-4 py-2 text-xs font-semibold tracking-[0.16em] uppercase transition-colors group-open/menu:text-[var(--site-background)] [&::-webkit-details-marker]:hidden"
+                className="relative z-[61] flex h-10 cursor-pointer list-none items-center gap-2 px-4 text-xs font-semibold tracking-[0.16em] uppercase transition-colors group-open/menu:text-[var(--site-background)] [&::-webkit-details-marker]:hidden"
                 style={{ borderRadius: "var(--site-btn-radius)", boxShadow: "inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent)" }}
               >
                 <Menu aria-hidden className="size-4 group-open/menu:hidden" />

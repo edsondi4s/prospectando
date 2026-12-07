@@ -20,11 +20,11 @@ export function SiteCarousel({ items, slide = "card", label }: { items: React.Re
   }
   const button = "site-carousel-btn grid size-11 cursor-pointer place-items-center rounded-full transition hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)]"
   return (
-    <div role="region" aria-roledescription="carrossel" aria-label={label} className="site-carousel grid gap-6">
+    <div role="region" aria-roledescription="carrossel" aria-label={label} className="site-carousel grid gap-8">
       <div
         ref={track}
         tabIndex={0}
-        className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 pb-2 [scrollbar-width:none] @md:-mx-8 @md:scroll-px-8 @md:px-8 [&::-webkit-scrollbar]:hidden"
+        className="-mx-5 -my-10 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 py-10 [scrollbar-width:none] @md:-mx-8 @md:scroll-px-8 @md:px-8 [&::-webkit-scrollbar]:hidden"
       >
         {items.map((item, i) => (
           <div
