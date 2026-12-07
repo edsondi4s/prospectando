@@ -6,6 +6,7 @@ import {
   FONT_CATALOG,
   FONT_IDS,
   LAYOUT_DEFAULTS,
+  LOOK_DEFAULTS,
   MOTION_DEFAULTS,
   paletteContrastIssues,
   SECTION_VARIANTS,
@@ -24,6 +25,7 @@ import {
   type HeaderVariant,
   type FontId,
   type Layout,
+  type Look,
   type Motion,
   type Theme,
 } from "@leadstudio/site-schema"
@@ -38,7 +40,7 @@ import { assetUrl } from "@/lib/site-assets"
 import { ImagePicker } from "./image-picker"
 import type { EditorApi } from "./use-editor"
 
-const HEADER_LAYOUTS: Record<HeaderVariant, string> = { classic: "Clássico (logo à esquerda, menu à direita)", centered: "Centralizado (logo no centro, menu abaixo)", compact: "Compacto (menu sempre recolhido)" }
+const HEADER_LAYOUTS: Record<HeaderVariant, string> = { classic: "Clássico (logo à esquerda, menu à direita)", centered: "Centralizado (logo no centro, menu abaixo)", compact: "Compacto (menu sempre recolhido)", floating: "Flutuante (pílula afastada do topo)", split: "Dividido (links dos dois lados, logo no centro)", minimal: "Minimalista (botão Menu abre tela cheia)" }
 const FOOTER_LAYOUTS: Record<FooterVariant, string> = { columns: "Colunas (marca, navegação e contato)", centered: "Centralizado", compact: "Compacto (uma linha)" }
 const FOOTER_TONE_LABELS: Record<FooterTone, string> = { contrast: "Contraste (cor do texto)", soft: "Suave (superfície)", brand: "Cor da marca" }
 const LOGO_SIZES = { sm: "Pequeno", md: "Médio", lg: "Grande" } as const
@@ -119,6 +121,16 @@ const BUTTON_LABELS: { [K in keyof Buttons]: Record<Buttons[K], string> } = {
   text: { normal: "Normal", uppercase: "Maiúsculas" },
 }
 
+const LOOK_LABELS: { [K in keyof Look]: Record<Look[K], string> } = {
+  eyebrow: { line: "Com traço", none: "Sem marcador", pill: "Etiqueta", dot: "Ponto", slash: "Barras //", bar: "Barra vertical" },
+  cards: { theme: "Do layout", glass: "Vidro fosco", outline: "Só contorno", brutal: "Brutalista (sombra dura)", soft: "Suave (sombra ampla)", gradient: "Borda em degradê", neon: "Neon ao passar o mouse" },
+  buttons: { classic: "Clássico (com seta)", plain: "Sem seta", "arrow-circle": "Seta em círculo", glow: "Com brilho", brutal: "Brutalista", underline: "Link sublinhado", shine: "Reflexo ao passar o mouse" },
+  titles: { normal: "Normais", gradient: "Degradê da marca", tight: "Compactos" },
+  background: { plain: "Liso", grain: "Granulado", grid: "Grade", dots: "Pontos", glow: "Brilho na abertura" },
+  scroll: { none: "Nenhum", zoom: "Zoom nas fotos", parallax: "Parallax nas fotos", reveal: "Revelar blocos", tilt: "Inclinar cards" },
+  progress: { none: "Sem barra", bar: "Barra de leitura no topo" },
+}
+
 export function ThemePanel({ editor }: { editor: EditorApi }) {
   const theme = editor.doc.theme
   const layout: Layout = theme.layout ?? LAYOUT_DEFAULTS
@@ -128,6 +140,8 @@ export function ThemePanel({ editor }: { editor: EditorApi }) {
   const setMotion = (patch: Partial<Motion>) => set({ motion: { ...motion, ...patch } })
   const buttons: Buttons = theme.buttons ?? { shape: theme.radius === "full" ? "pill" : theme.radius === "none" ? "square" : "rounded", fill: "solid", text: "normal" }
   const setButtons = (patch: Partial<Buttons>) => set({ buttons: { ...buttons, ...patch } })
+  const look: Look = theme.look ?? LOOK_DEFAULTS
+  const setLook = (patch: Partial<Look>) => set({ look: { ...look, ...patch } })
   const issues = paletteContrastIssues(theme.colors)
   const fonts = Object.fromEntries(FONT_IDS.map((id) => [id, `${FONT_CATALOG[id].label} (${FONT_CATALOG[id].category === "serif" ? "serifada" : FONT_CATALOG[id].category === "display" ? "display" : "sem serifa"})`])) as Record<FontId, string>
 
@@ -185,6 +199,18 @@ export function ThemePanel({ editor }: { editor: EditorApi }) {
           <Select id="btn-shape" label="Botões" value={buttons.shape} options={BUTTON_LABELS.shape} onChange={(shape) => setButtons({ shape })} />
           <Select id="btn-fill" label="Preenchimento" value={buttons.fill} options={BUTTON_LABELS.fill} onChange={(fill) => setButtons({ fill })} />
           <Select id="btn-text" label="Texto dos botões" value={buttons.text} options={BUTTON_LABELS.text} onChange={(text) => setButtons({ text })} />
+        </div>
+      </Group>
+
+      <Group title="Estilo visual" description="Muda a cara dos elementos no site inteiro, sem mudar o conteúdo. Carrossel, cards empilhados, título fixo e faixa animada são modelos das seções.">
+        <div className="grid grid-cols-2 gap-3">
+          <Select id="look-eyebrow" label="Rótulo acima dos títulos" value={look.eyebrow} options={LOOK_LABELS.eyebrow} onChange={(eyebrow) => setLook({ eyebrow })} />
+          <Select id="look-cards" label="Cards" value={look.cards} options={LOOK_LABELS.cards} onChange={(cards) => setLook({ cards })} />
+          <Select id="look-buttons" label="Estilo dos botões" value={look.buttons} options={LOOK_LABELS.buttons} onChange={(buttons) => setLook({ buttons })} />
+          <Select id="look-titles" label="Títulos" value={look.titles} options={LOOK_LABELS.titles} onChange={(titles) => setLook({ titles })} />
+          <Select id="look-background" label="Textura de fundo" value={look.background} options={LOOK_LABELS.background} onChange={(background) => setLook({ background })} />
+          <Select id="look-scroll" label="Efeito ao rolar" value={look.scroll} options={LOOK_LABELS.scroll} onChange={(scroll) => setLook({ scroll })} />
+          <Select id="look-progress" label="Progresso" value={look.progress} options={LOOK_LABELS.progress} onChange={(progress) => setLook({ progress })} />
         </div>
       </Group>
     </div>

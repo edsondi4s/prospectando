@@ -596,3 +596,16 @@ Medido com Lighthouse em build de produção (`next build && next start`). O mod
   - robots.txt;
   - montagem do site com referência e aplicação em site gerado pela IA (conteúdo inalterado).
 - **Não verificado aqui:** a leitura de sites reais. A rede deste ambiente bloqueia sites externos, então a calibragem foi feita com páginas de teste que imitam os construtores mais comuns.
+
+## Variedade de layouts e estilo visual (2026-12-07)
+Antes, mesmo com referência, os sites mudavam só cores, fontes e textos: rótulo sempre com traço, cards e botões iguais, três menus.
+
+**Implementado**
+- `theme.look` (opcional): rótulo acima dos títulos (traço, nenhum, etiqueta, ponto, `//`, barra), cards (vidro, contorno, brutalista, suave, borda em degradê, neon), botões (sem seta, seta em círculo, brilho, brutalista, sublinhado, reflexo), títulos (degradê, compactos), textura de fundo (granulado, grade, pontos, brilho na abertura), efeito ao rolar (zoom, parallax, revelar, inclinar) e barra de leitura. Aplicado por CSS (`globals.css`) com atributos na raiz; efeitos de rolagem com `animation-timeline` e desligados com movimento reduzido.
+- Menus novos: flutuante (pílula), dividido (logo no centro) e minimalista (painel em tela cheia).
+- Componentes novos: faixa animada (`marquee`, seção "Faixa animada" com 4 modelos), carrossel (`grid.layout = carousel`, setas + rolagem nativa), cards empilhados ao rolar (`grid.layout = stack`) e bloco fixo (`stack.sticky`).
+- Modelos de seção novos: serviços/diferenciais "Carrossel", "Cards empilhados", "Título fixo"; galeria "Carrossel" e "Faixa em movimento".
+- 5 modelos prontos novos na galeria: Neon (escuro com verde-limão, menu centralizado, botões pílula com brilho, ticker), Brutalista, Vidro, Ateliê e Suíço.
+- Referência visual detecta esses estilos (etiqueta/sem traço, cards e botões, menu em pílula, ticker, carrossel, sticky, granulado, títulos compactos ou em degradê).
+- Editor: grupo "Estilo visual" no tema; menus novos no painel Site; formulário da faixa animada.
+- O H1 vai para a primeira seção com título (a faixa animada não tem). Seções na cor da marca passam a herdar a cor de contraste no texto.

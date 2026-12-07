@@ -24,6 +24,9 @@ import {
 import type * as React from "react"
 import { assetUrl, stockSrc, stockVideoSrc } from "@/lib/site-assets"
 import "./site-fonts"
+import { SiteCarousel } from "./site-carousel"
+import { ExtraHeader, isExtraHeaderVariant } from "./site-header-variants"
+import { SiteMarquee, SiteMarqueeMedia } from "./site-marquee"
 import { BackdropVideo, SiteAnchors, SiteHeaderOverlay, SiteMotion } from "./site-motion"
 
 /**
@@ -90,7 +93,13 @@ function themeAttrs(theme: Theme): Record<string, string> {
   return {
     ...(m ? { "data-motion": m.entrance, "data-speed": m.speed, "data-hover": m.hover, "data-hero-fx": m.hero } : {}),
     ...(b ? { "data-btn-fill": b.fill, "data-btn-text": b.text } : {}),
+    ...(theme.look ? lookAttrs(theme.look) : {}),
   }
+}
+
+/** Estilo visual (rótulos, cards, botões, títulos, textura, rolagem) para o CSS. */
+function lookAttrs(l: NonNullable<Theme["look"]>): Record<string, string> {
+  return { "data-eyebrow": l.eyebrow, "data-cards": l.cards, "data-btn-look": l.buttons, "data-titles": l.titles, "data-bg": l.background, "data-scroll": l.scroll }
 }
 const SHADOWS: Record<string, string | undefined> = {
   none: undefined,
@@ -190,7 +199,7 @@ function styleClasses(node: SiteNode, ctx: Ctx): { className: string; css: React
   if (node.animation?.delayMs) (css as Record<string, string>)["--anim-delay"] = `${String(node.animation.delayMs)}ms`
   // Cards (blocos com fundo e respiro próprios) sobem levemente ao passar o mouse.
   if (node.type === "stack" && base.paddingX && base.radius && base.radius !== "full") {
-    classes.push("site-card transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(.2,.7,.2,1)] hover:-translate-y-1.5 hover:shadow-[0_24px_48px_-24px_rgb(0_0_0/0.35)]")
+    classes.push(base.background === "primary" && "site-card-filled", "site-card transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(.2,.7,.2,1)] hover:-translate-y-1.5 hover:shadow-[0_24px_48px_-24px_rgb(0_0_0/0.35)]")
   }
   return { className: cn(classes), css }
 }
@@ -450,6 +459,31 @@ function SiteHeader({ node, ctx, className, css }: { node: HeaderNode; ctx: Ctx;
   )
   const shellStyle = { ...css, ...glass, borderColor: "color-mix(in srgb, currentColor 12%, transparent)" }
 
+  if (isExtraHeaderVariant(variant)) {
+    return (
+      <ExtraHeader
+        variant={variant}
+        shell={shell}
+        shellStyle={shellStyle}
+        brand={<Brand node={node} ctx={ctx} onBrand={onBrand} />}
+        centeredBrand={<Brand node={node} ctx={ctx} onBrand={onBrand} centered />}
+        links={links}
+        cta={cta}
+        menu={menu}
+        panelLinks={node.props.links.map((l) => (
+          <MaybeLink key={`p-${l.href}-${l.label}`} href={l.href} mode={mode} className="w-fit py-1 opacity-90 transition-opacity hover:opacity-100">
+            {l.label}
+          </MaybeLink>
+        ))}
+        panelCta={node.props.cta ? (
+          <MaybeLink href={node.props.cta.href} mode={mode} className="inline-flex px-7 py-3.5 font-semibold" style={{ background: "var(--site-background)", color: "var(--site-text)", borderRadius: "var(--site-btn-radius)" }}>
+            {node.props.cta.label}
+          </MaybeLink>
+        ) : null}
+        interactive={mode.interactive}
+      />
+    )
+  }
   if (variant === "centered") {
     return (
       <div className={shell} style={shellStyle}>
@@ -591,10 +625,21 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
   const { className, css } = styleClasses(node, ctx)
   const children = node.children?.map((c) => <Node key={c.id} node={c} ctx={ctx} />)
   switch (node.type) {
+    case "grid":
+      if (node.props.layout === "carousel") return <SiteCarousel label="Itens (role para o lado)" items={node.children?.map((c) => <Node key={c.id} node={c} ctx={ctx} />) ?? []} />
+      return (
+        <div className={cn(className, node.props.layout === "stack" && "site-stack")} style={css} {...anim(node)}>
+          {children}
+        </div>
+      )
+    case "stack":
+      return (
+        <div className={cn(className, node.props.sticky && "site-sticky")} style={css} {...anim(node)}>
+          {children}
+        </div>
+      )
     case "page":
     case "container":
-    case "stack":
-    case "grid":
       return (
         <div className={className} style={css} {...anim(node)}>
           {children}
@@ -648,8 +693,8 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
       )
     case "text":
       return (
-        <p className={cn("leading-relaxed", node.props.variant && TEXT_VARIANT[node.props.variant], node.props.variant === "eyebrow" && "flex items-center gap-3", className)} style={css} {...anim(node)}>
-          {node.props.variant === "eyebrow" ? <span aria-hidden className="h-px w-8 shrink-0 bg-current opacity-60" /> : null}
+        <p className={cn("leading-relaxed", node.props.variant && TEXT_VARIANT[node.props.variant], node.props.variant === "eyebrow" && "site-eyebrow flex items-center gap-3", className)} style={css} {...anim(node)}>
+          {node.props.variant === "eyebrow" ? <span aria-hidden className="site-eyebrow-mark h-px w-8 shrink-0 bg-current opacity-60" /> : null}
           {node.props.content.map((run, i) => (
             <MaybeLink key={i} href={run.href} mode={mode} className={cn(run.bold && "font-semibold", run.italic && "italic", run.href && "underline decoration-1 underline-offset-4 hover:decoration-2")}>
               {run.text}
@@ -682,7 +727,7 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
       const inner = (
         <>
           {node.props.label}
-          {variant !== "outline" ? <ArrowRight aria-hidden className="size-4 transition-transform duration-300 group-hover/btn:translate-x-1" /> : null}
+          {variant !== "outline" ? <ArrowRight aria-hidden className="site-btn-arrow size-4 transition-transform duration-300 group-hover/btn:translate-x-1" /> : null}
         </>
       )
       return mode.interactive ? (
@@ -770,6 +815,20 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
           </div>
         )
       }
+      if (node.props.layout === "carousel") {
+        return (
+          <div {...anim(node)}>
+            <SiteCarousel label="Galeria de fotos" slide="wide" items={node.props.images.map((img, i) => <div key={i} className="aspect-[16/10]">{photo(img)}</div>)} />
+          </div>
+        )
+      }
+      if (node.props.layout === "marquee") {
+        return (
+          <div className="-mx-5 @md:-mx-8" {...anim(node)}>
+            <SiteMarqueeMedia items={node.props.images.map((img, i) => <div key={i} className="aspect-[3/4] w-56 shrink-0 @3xl:w-80">{photo(img)}</div>)} />
+          </div>
+        )
+      }
       if (node.props.layout === "strip") {
         return (
           <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-3 @md:-mx-8 @md:px-8 @3xl:gap-4" {...anim(node)} tabIndex={mode.interactive ? 0 : undefined} aria-label="Galeria de fotos (role para o lado)">
@@ -808,6 +867,12 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
               </p>
             </details>
           ))}
+        </div>
+      )
+    case "marquee":
+      return (
+        <div className={className} style={css} {...anim(node)}>
+          <SiteMarquee items={node.props.items} look={node.props.look} speed={node.props.speed} separator={node.props.separator} reverse={node.props.reverse} />
         </div>
       )
     case "divider":
@@ -864,10 +929,11 @@ export function SitePreview({
   return (
     <div
       {...themeAttrs(theme)}
-      className={cn("@container break-words antialiased", mode.interactive ? "min-h-dvh overflow-x-clip" : "overflow-hidden rounded-lg border border-border")}
+      className={cn("@container break-words antialiased", mode.interactive ? "min-h-dvh overflow-x-clip" : "overflow-clip rounded-lg border border-border")}
       style={{ ...vars, background: "var(--site-background)", color: "var(--site-text)", fontFamily: "var(--site-font-body)" }}
     >
       {mode.reduceMotion ? null : <SiteMotion />}
+      {mode.interactive && theme.look?.progress === "bar" ? <div aria-hidden className="site-progress" /> : null}
       {mode.interactive ? <SiteAnchors /> : null}
       {overlayHeader ? <SiteHeaderOverlay /> : null}
       {header ? (

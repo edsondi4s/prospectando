@@ -79,6 +79,9 @@ const SPECS: Record<SectionKind, FieldSpec[]> = {
     { key: "text", label: "Texto", type: "textarea", max: 300 },
     { key: "showForm", label: "Mostrar formulário de contato", type: "bool", hint: "O formulário envia mensagens quando o site for publicado." },
   ],
+  ticker: [
+    { key: "items", label: "Palavras da faixa", type: "strings", min: 3, max: 12, itemMax: 40, multiline: false, itemLabel: "Palavra" },
+  ],
 }
 
 const CTA_TARGETS = [

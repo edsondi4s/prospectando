@@ -47,3 +47,5 @@
 - Sites montados só por JavaScript (SPA) rendem pouco; o usuário recebe um aviso.
 - Animações embutidas em pacotes JS podem não ser detectadas. Nesse caso entra a animação padrão, avisada nas notas.
 - Em ambientes com proxy de saída obrigatório, a leitura direta não funciona (o `safe-fetch` não usa proxy, de propósito).
+
+**Adendo (2026-12-07) — estilo dos elementos.** A referência passa a levar `look` (rótulos, cards, botões, títulos, textura, efeitos de rolagem) e `ticker` opcionais, e o menu pode ser `floating`, `split` ou `minimal`. Continua sendo só tokens validados: carrossel, faixa animada e blocos fixos são componentes do catálogo (ADR-005), renderizados por CSS/JS próprios, nunca código da referência.

@@ -52,6 +52,8 @@ export const SECTION_CONTENT_SCHEMAS = {
     .strict(),
   cta: z.object({ headline: text(90), text: text(300), cta: ctaSchema }).strict(),
   contact: z.object({ heading: text(80), text: text(300), showForm: z.boolean() }).strict(),
+  /** Faixa animada com palavras curtas (serviços, bairro, diferenciais). */
+  ticker: z.object({ items: z.array(text(40)).min(3).max(12) }).strict(),
 } as const
 
 export type SectionKind = keyof typeof SECTION_CONTENT_SCHEMAS
@@ -68,6 +70,7 @@ export const SECTION_ANCHORS: Record<SectionKind, string> = {
   faq: "perguntas",
   cta: "chamada",
   contact: "contato",
+  ticker: "destaques",
 }
 
 /** Nome de cada tipo de seção na interface. */
@@ -80,6 +83,7 @@ export const SECTION_LABELS: Record<SectionKind, string> = {
   faq: "Perguntas frequentes",
   cta: "Chamada para ação",
   contact: "Contato",
+  ticker: "Faixa animada",
 }
 
 const FEATURE_VARIANTS = [
@@ -91,6 +95,9 @@ const FEATURE_VARIANTS = [
   { id: "split", label: "Título ao lado", description: "Título fixo à esquerda, itens empilhados à direita." },
   { id: "steps", label: "Passo a passo", description: "Etapas numeradas em sequência, ligadas por uma linha." },
   { id: "band", label: "Faixa de destaque", description: "Itens sobre faixa na cor da marca." },
+  { id: "carousel", label: "Carrossel", description: "Cards lado a lado que deslizam, com setas." },
+  { id: "stacked", label: "Cards empilhados", description: "Cards grandes que se sobrepõem ao rolar a página." },
+  { id: "sticky", label: "Título fixo", description: "Título parado à esquerda enquanto os cards rolam à direita." },
 ] as const
 
 /**
@@ -130,6 +137,8 @@ export const SECTION_VARIANTS = {
     { id: "split", label: "Texto e fotos", description: "Título à esquerda, fotos em grade à direita." },
     { id: "uniform", label: "Grade uniforme", description: "Fotos do mesmo tamanho em três colunas." },
     { id: "wide", label: "Fotos largas", description: "Fotos panorâmicas em duas colunas." },
+    { id: "carousel", label: "Carrossel", description: "Fotos grandes que deslizam, com setas." },
+    { id: "marquee", label: "Faixa em movimento", description: "Fotos passando sozinhas, de ponta a ponta." },
   ],
   faq: [
     { id: "split", label: "Duas colunas", description: "Título à esquerda, perguntas à direita." },
@@ -152,6 +161,12 @@ export const SECTION_VARIANTS = {
     { id: "band", label: "Faixa de cor", description: "Faixa na cor da marca com botões e contatos." },
     { id: "centered", label: "Centralizado", description: "Texto centralizado e contatos abaixo." },
     { id: "minimal", label: "Compacto", description: "Contatos em linha, sem card." },
+  ],
+  ticker: [
+    { id: "text", label: "Palavras grandes", description: "Palavras em movimento separadas por pontos." },
+    { id: "outline", label: "Contorno", description: "Letras vazadas, só o contorno, em movimento." },
+    { id: "pills", label: "Etiquetas", description: "Etiquetas arredondadas passando devagar." },
+    { id: "band", label: "Faixa de cor", description: "Faixa na cor da marca com as palavras em movimento." },
   ],
 } as const satisfies Record<SectionKind, readonly { id: string; label: string; description: string }[]>
 

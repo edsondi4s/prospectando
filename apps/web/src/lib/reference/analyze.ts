@@ -5,6 +5,7 @@ import {
   mixHex,
   type HeaderVariant,
   type Layout,
+  type Look,
   type Motion,
   type ReferencePlan,
   type Theme,
@@ -601,7 +602,7 @@ export function analyzeReference({ url, html, css }: AnalyzeInput): ReferenceAna
   const centeredMenu =
     headerRules.some((r) => /^(header|nav|\.header|\.navbar|\.site-header)\b/.test(r.selector.trim()) && /center/.test(decl(r, "justify-content", vars) ?? decl(r, "text-align", vars) ?? "")) ||
     (headerEl ? logoInMiddle(headerEl) : false)
-  const header: HeaderVariant = burger && headerLinks <= 2 ? "compact" : centeredMenu ? "centered" : "classic"
+  let header: HeaderVariant = burger && headerLinks <= 2 ? "compact" : centeredMenu ? "centered" : "classic"
   const transparentHeader =
     headerRules.some((r) => /absolute|fixed/.test(decl(r, "position", vars) ?? "") && /transparent|none/.test(decl(r, "background", vars) ?? decl(r, "background-color", vars) ?? "transparent")) ||
     /absolute|fixed/.test(headerStyle.get("position") ?? "") && !bgOf({ selector: "", decls: headerStyle, inline: true }, vars)
@@ -645,14 +646,19 @@ export function analyzeReference({ url, html, css }: AnalyzeInput): ReferenceAna
     if (s.cards >= 3) return s.centered ? "centered" : "cards"
     return s.centered ? "centered" : "list"
   }
-  const services = featureVariant(byKind("services"), "cards")
-  const benefits = featureVariant(byKind("benefits"), "centered")
+  // Carrossel/slider dentro da seção de serviços ou diferenciais vira o modelo "carrossel".
+  const SLIDER = /swiper|slick|carousel|splide|owl-|glide|embla|flickity|keen-slider/
+  const sliderIn = (s: SectionInfo | undefined) => Boolean(s && findAll(s.el, (e) => SLIDER.test(tokensOf(e)), 1).length)
+  let services = sliderIn(byKind("services")) ? "carousel" : featureVariant(byKind("services"), "cards")
+  let benefits = sliderIn(byKind("benefits")) ? "carousel" : featureVariant(byKind("benefits"), "centered")
   const galleryS = byKind("gallery")
   const galleryTokens = galleryS ? fold(`${tokensOf(galleryS.el)} ${findAll(galleryS.el, () => true, 80).map(tokensOf).join(" ")}`) : ""
   const gallery: ReferencePlan["gallery"] = /masonry|columns/.test(galleryTokens) || base.some((r) => /column-count|columns/.test([...r.decls.keys()].join(" ")) && /galer|gallery|portfolio/.test(r.selector))
     ? "masonry"
-    : /swiper|slick|carousel|slider|splide|owl|glide|embla|marquee/.test(galleryTokens)
-      ? "strip"
+    : /marquee|ticker|infinite|loop/.test(galleryTokens)
+      ? "marquee"
+      : /swiper|slick|carousel|slider|splide|owl|glide|embla/.test(galleryTokens)
+      ? "carousel"
       : galleryS && galleryS.imgs >= 6
         ? "uniform"
         : "mosaic"
@@ -783,6 +789,85 @@ export function analyzeReference({ url, html, css }: AnalyzeInput): ReferenceAna
   const kenBurns = keyframes.some((k) => /ken|zoom|scale/.test(k)) && base.some((r) => RE.hero.test(r.selector) && /ken|zoom|scale/.test(decl(r, "animation", vars) ?? decl(r, "animation-name", vars) ?? ""))
   const motion: Motion = { entrance, speed, hover, hero: heroVideo ? "none" : parallax ? "parallax" : kenBurns ? "ken-burns" : "none" }
 
+  // ---------------- Estilo dos elementos (theme.look) ----------------
+  const tokensAll = all.map(tokensOf).join(" ")
+  const nonHeader = base.filter((r) => !RE.header.test(r.selector))
+  const hardShadow = (v: string | undefined) => Boolean(v && /(^|,)\s*-?\d+px\s+-?\d+px\s+0(px)?\s+(0(px)?\s+)?(#|rgb|black|var)/i.test(v))
+  const lookCardRules = nonHeader.filter((r) => RE.card.test(r.selector) && !isHover(r.selector))
+  const buttonRules = nonHeader.filter((r) => RE.button.test(r.selector) && !isHover(r.selector))
+  const blurRules = base.filter((r) => /blur\(/.test(decl(r, "backdrop-filter", vars) ?? decl(r, "-webkit-backdrop-filter", vars) ?? ""))
+  // Menu flutuante: cabeçalho em pílula (raio grande) ou com vidro fosco afastado do topo.
+  const headerRadius = Math.max(0, ...headerRules.map((r) => toPx(decl(r, "border-radius", vars) ?? "") ?? 0), toPx(headerStyle.get("border-radius") ?? "") ?? 0)
+  if (header !== "compact" && headerRadius >= 20) header = "floating"
+  else if (burger && headerLinks <= 2 && /fullscreen|full-screen|overlay|menu-overlay|offcanvas/.test(tokensAll)) header = "minimal"
+  const eyebrowEls = all.filter((e) => /eyebrow|overline|kicker|tagline|pre-?title|subheading|section-label|badge|pill|chip/.test(tokensOf(e))).slice(0, 20)
+  const eyebrowRules = base.filter((r) => /eyebrow|overline|kicker|tagline|pre-?title|subheading|section-label|badge|pill|chip/.test(r.selector))
+  const eyebrow: Look["eyebrow"] = eyebrowRules.some((r) => (toPx(decl(r, "border-radius", vars) ?? "") ?? 0) >= 12 && Boolean(decl(r, "padding", vars) ?? decl(r, "padding-left", vars)))
+    ? "pill"
+    : eyebrowRules.some((r) => /::?before/.test(r.selector) && (toPx(decl(r, "height", vars) ?? "") ?? 9) <= 2 && (toPx(decl(r, "width", vars) ?? "") ?? 0) >= 12)
+      ? "line"
+      : eyebrowRules.some((r) => /::?before/.test(r.selector) && (decl(r, "border-radius", vars) ?? "").includes("50%"))
+        ? "dot"
+        : "none"
+  const cardLook: Look["cards"] = lookCardRules.some((r) => hardShadow(decl(r, "box-shadow", vars)))
+    ? "brutal"
+    : blurRules.some((r) => RE.card.test(r.selector))
+      ? "glass"
+      : lookCardRules.some((r) => /gradient/.test(decl(r, "border-image", vars) ?? "") || (/gradient/.test(decl(r, "background", vars) ?? "") && /border-box/.test(decl(r, "background", vars) ?? "")))
+        ? "gradient"
+        : hover === "glow" && dark
+          ? "neon"
+          : lookCardRules.some((r) => (toPx((decl(r, "box-shadow", vars) ?? "").split(/\s+/)[2] ?? "") ?? 0) >= 30)
+            ? "soft"
+            : lookCardRules.some((r) => /transparent|none/.test(decl(r, "background", vars) ?? decl(r, "background-color", vars) ?? "") && /\d/.test(decl(r, "border", vars) ?? ""))
+              ? "outline"
+              : "theme"
+  const buttonEls = all.filter((e) => (e.tag === "a" || e.tag === "button") && RE.button.test(tokensOf(e))).slice(0, 30)
+  const buttonsWithIcon = buttonEls.filter((e) => find(e, (c) => c.tag === "svg" || c.tag === "i") !== null || /→|›|»/.test(textOf(e, 60))).length
+  const buttonLook: Look["buttons"] = buttonRules.some((r) => hardShadow(decl(r, "box-shadow", vars)))
+    ? "brutal"
+    : buttonRules.some((r) => /underline/.test(decl(r, "text-decoration", vars) ?? "") || (Boolean(decl(r, "border-bottom", vars)) && /transparent|none/.test(decl(r, "background", vars) ?? decl(r, "background-color", vars) ?? "")))
+      ? "underline"
+      : hover === "glow"
+        ? "glow"
+        : buttonEls.length > 0 && buttonsWithIcon * 2 >= buttonEls.length
+          ? "classic"
+          : "plain"
+  const headingRules = base.filter((r) => RE.heading.test(r.selector) || RE.h1.test(r.selector))
+  const titles: Look["titles"] = headingRules.some((r) => /text/.test(decl(r, "background-clip", vars) ?? decl(r, "-webkit-background-clip", vars) ?? ""))
+    ? "gradient"
+    : headingRules.some((r) => /^-0?\.0[2-9]|^-0?\.1|^-[2-9]px|^-\d{2}px/.test((decl(r, "letter-spacing", vars) ?? "").trim()))
+      ? "tight"
+      : "normal"
+  const texture: Look["background"] = /noise|grain/.test(tokensAll) || base.some((r) => /noise|grain/.test(decl(r, "background-image", vars) ?? decl(r, "background", vars) ?? ""))
+    ? "grain"
+    : base.some((r) => RE.hero.test(r.selector) && /radial-gradient/.test(decl(r, "background-image", vars) ?? decl(r, "background", vars) ?? ""))
+      ? "glow"
+      : "plain"
+  const scrollFx: Look["scroll"] = base.some((r) => Boolean(decl(r, "animation-timeline", vars))) || libs.has("GSAP")
+    ? "reveal"
+    : motion.hero === "parallax" && /parallax|jarallax|rellax/.test(tokensAll)
+      ? "parallax"
+      : "none"
+  const look: Look = {
+    eyebrow: eyebrowEls.length === 0 && eyebrowRules.length === 0 ? "none" : eyebrow,
+    cards: cardLook,
+    buttons: buttonLook,
+    titles,
+    background: texture,
+    scroll: scrollFx,
+    progress: /scroll-progress|reading-progress|progress-bar|scroll-indicator/.test(tokensAll) ? "bar" : "none",
+  }
+  // Faixa de palavras em movimento e blocos fixos ao rolar.
+  const marquee = /marquee|ticker|infinite-scroll|logo-loop|scrolling-text/.test(tokensAll) || keyframes.some((k) => /marquee|ticker|scroll-x|loop/.test(k))
+  const ticker = marquee ? (dark ? "outline" : "text") : undefined
+  const stickyBlocks = nonHeader.some((r) => /sticky/.test(decl(r, "position", vars) ?? ""))
+  if (stickyBlocks) {
+    if (services === "list" || services === "cards") services = "sticky"
+    else if (benefits === "list" || benefits === "cards") benefits = "sticky"
+  }
+  if (cardLook === "brutal" && services === "cards") benefits = benefits === "centered" ? "cards" : benefits
+
   // ---------------- Notas ----------------
   const HERO_LABEL: Record<string, string> = {
     video: "vídeo de fundo",
@@ -819,6 +904,16 @@ export function analyzeReference({ url, html, css }: AnalyzeInput): ReferenceAna
   notes.push(
     `Botões: ${shape === "pill" ? "arredondados (pílula)" : shape === "square" ? "retos" : "cantos arredondados"}, ${buttons.fill === "outline" ? "só contorno" : "preenchidos"}${buttons.text === "uppercase" ? ", em maiúsculas" : ""}.`,
   )
+  const extras = [
+    look.eyebrow === "none" ? "rótulos sem traço" : look.eyebrow === "pill" ? "rótulos em etiqueta" : null,
+    look.cards !== "theme" ? `cards ${({ glass: "de vidro", outline: "só contorno", brutal: "brutalistas", soft: "com sombra ampla", gradient: "com borda em degradê", neon: "com brilho" } as const)[look.cards]}` : null,
+    header === "floating" ? "menu flutuante" : header === "minimal" ? "menu em tela cheia" : null,
+    ticker ? "faixa de palavras em movimento" : null,
+    services === "carousel" || gallery === "carousel" ? "carrossel" : null,
+    services === "sticky" || benefits === "sticky" ? "título fixo ao rolar" : null,
+    look.background === "grain" ? "textura granulada" : null,
+  ].filter(Boolean)
+  if (extras.length) notes.push(`Estilo: ${extras.join(", ")}.`)
   const present = {
     benefits: Boolean(byKind("benefits")) || sections.length === 0,
     gallery: Boolean(galleryS) || sections.length === 0,
@@ -843,6 +938,8 @@ export function analyzeReference({ url, html, css }: AnalyzeInput): ReferenceAna
     header,
     motion,
     buttons,
+    look,
+    ...(ticker ? { ticker } : {}),
     plan: { hero, about, services, benefits, gallery, faq, cta, contact },
     heroVideo,
     sections: present,

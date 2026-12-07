@@ -79,7 +79,11 @@ describe("analyzeReference", () => {
     expect(ref.spacing).toBe("relaxed")
     expect(ref.plan.hero).toBe("background-center")
     expect(ref.plan.about).toBe("image-left")
-    expect(ref.plan.gallery).toBe("strip")
+    expect(ref.plan.gallery).toBe("carousel")
+    // Sem marcador nos rótulos e botões sem ícone: nada de traço nem seta inventados.
+    expect(ref.look?.eyebrow).toBe("none")
+    expect(ref.look?.buttons).toBe("plain")
+    expect(ref.ticker).toBeUndefined()
     expect(ref.plan.faq).toBe("accordion-split")
     expect(ref.plan.contact).toBe("split")
     expect(ref.sections).toEqual({ benefits: false, gallery: true, faq: true })
@@ -112,6 +116,29 @@ describe("analyzeReference", () => {
     expect(ref.sections).toEqual({ benefits: false, gallery: false, faq: false })
     expect(notes.join(" ")).toContain("Satoshi")
     expect(notes.join(" ")).toContain("Framer")
+  })
+
+  it("estilo dos elementos: ticker, carrossel, sticky, menu em pílula, cards e botões brutalistas, etiqueta e granulado", () => {
+    const html = `<!doctype html><html><body>
+<header class="navbar"><a class="logo" href="/">L</a><nav><a href="#a">A</a><a href="#b">B</a><a href="#c">C</a></nav></header>
+<main><section class="hero"><span class="eyebrow">Estúdio</span><h1>Título</h1><a class="btn" href="#c">Fale</a></section>
+<div class="marquee"><span>Um</span><span>Dois</span></div>
+<section id="servicos" class="services"><h2>Serviços</h2><div class="swiper"><div class="card">A</div><div class="card">B</div><div class="card">C</div></div></section>
+<section class="faq"><h2>Perguntas frequentes</h2><details><summary>1</summary>a</details><details><summary>2</summary>b</details><details><summary>3</summary>c</details></section>
+<div class="noise-overlay"></div></main></body></html>`
+    const css = `body{background:#fffdf5;color:#111;font-family:Inter}
+.navbar{border-radius:999px;position:fixed;top:16px}
+.eyebrow{border-radius:999px;padding:4px 12px}
+.card{border:2px solid #111;box-shadow:6px 6px 0 #111}
+.btn{background:#ffe94d;box-shadow:4px 4px 0 0 #111}
+.sidebar{position:sticky;top:0}
+h1{letter-spacing:-0.04em}`
+    const { reference: ref } = analyzeReference({ url: URL_A, html, css: [css] })
+    expect(ref.header).toBe("floating")
+    expect(ref.ticker).toBe("text")
+    expect(ref.plan.services).toBe("carousel")
+    expect(ref.look).toMatchObject({ eyebrow: "pill", cards: "brutal", buttons: "brutal", titles: "tight", background: "grain" })
+    expect(parseVisualReference(ref)).not.toBeNull()
   })
 
   it("página vazia (montada por JavaScript): devolve uma referência válida com aviso", () => {

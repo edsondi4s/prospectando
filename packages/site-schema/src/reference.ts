@@ -12,6 +12,7 @@ import {
   hexColorSchema,
   LAYOUT_OPTIONS,
   layoutSchema,
+  lookSchema,
   motionSchema,
   radiusSchema,
   shadowSchema,
@@ -70,6 +71,10 @@ export const visualReferenceSchema = z
     header: z.enum(HEADER_VARIANTS),
     motion: motionSchema,
     buttons: buttonsSchema,
+    /** Estilo dos elementos (rótulos, cards, botões, textura, rolagem). Opcional em referências antigas. */
+    look: lookSchema.optional(),
+    /** A referência tem uma faixa de palavras em movimento (ticker/marquee). */
+    ticker: variantOf("ticker").optional(),
     plan: referencePlanSchema,
     /** A abertura da referência usa vídeo de fundo. */
     heroVideo: z.boolean(),
@@ -152,6 +157,11 @@ export function templateFromReference(ref: VisualReference): StarterTemplate {
       cta: ctaPlan(ref.plan.cta),
       contact: ref.plan.contact,
     },
+    header: ref.header,
+    motion: ref.motion,
+    buttons: ref.buttons,
+    ...(ref.look ? { look: ref.look } : {}),
+    ...(ref.ticker ? { ticker: ref.ticker } : {}),
   }
 }
 
@@ -179,6 +189,7 @@ export function applyVisualReference(doc: SiteDocument, ref: VisualReference): S
     layout: ref.layout,
     motion: ref.motion,
     buttons: ref.buttons,
+    ...(ref.look ? { look: ref.look } : {}),
   }
   const themed = updateTheme(doc, theme)
   const ctx = composeContextFor(themed)
@@ -204,9 +215,11 @@ export function applyVisualReference(doc: SiteDocument, ref: VisualReference): S
     }
   }
   const pages = themed.pages.map((page) => {
+    // O H1 fica na primeira seção com título (a faixa animada não tem).
+    const first = Math.max(0, page.root.children?.findIndex((s) => sectionSource(s)?.kind !== "ticker") ?? 0)
     const children = page.root.children?.map((node, i) => {
       const variant = variantFor(node)
-      return variant ? recomposeSection(node, ctx, i === 0, { variant }) : node
+      return variant ? recomposeSection(node, ctx, i === first, { variant }) : node
     })
     return children ? { ...page, root: { ...page.root, children } as SiteNode } : page
   })

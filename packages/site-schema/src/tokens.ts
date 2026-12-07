@@ -204,6 +204,50 @@ export const buttonsSchema = z
   .strict()
 export type Buttons = z.infer<typeof buttonsSchema>
 
+/**
+ * Estilo visual do site inteiro (opcional; sem ele, o visual original). Muda a
+ * cara dos elementos sem mudar o conteúdo: rótulos acima dos títulos, cards,
+ * botões, títulos, textura de fundo e efeitos de rolagem. Aplicado pelo CSS do
+ * renderer; os efeitos respeitam "prefers-reduced-motion".
+ */
+export const LOOK_OPTIONS = {
+  /** Rótulo acima dos títulos: traço, nenhum, etiqueta, ponto, barra inclinada ou barra vertical. */
+  eyebrow: ["line", "none", "pill", "dot", "slash", "bar"],
+  /** Cards: os do layout (tema), vidro, contorno, brutalista, suave, borda em degradê ou neon. */
+  cards: ["theme", "glass", "outline", "brutal", "soft", "gradient", "neon"],
+  /** Botões: clássico (seta), sem seta, seta em círculo, brilho, brutalista, sublinhado ou reflexo. */
+  buttons: ["classic", "plain", "arrow-circle", "glow", "brutal", "underline", "shine"],
+  /** Títulos: normal, em degradê com a cor da marca ou compactos (letras próximas). */
+  titles: ["normal", "gradient", "tight"],
+  /** Textura de fundo: nenhuma, granulado, grade, pontos ou brilho na abertura. */
+  background: ["plain", "grain", "grid", "dots", "glow"],
+  /** Efeito ao rolar: nenhum, zoom nas fotos, parallax nas fotos, revelar blocos ou inclinar cards. */
+  scroll: ["none", "zoom", "parallax", "reveal", "tilt"],
+  /** Barra de progresso de leitura no topo. */
+  progress: ["none", "bar"],
+} as const
+export const lookSchema = z
+  .object({
+    eyebrow: z.enum(LOOK_OPTIONS.eyebrow),
+    cards: z.enum(LOOK_OPTIONS.cards),
+    buttons: z.enum(LOOK_OPTIONS.buttons),
+    titles: z.enum(LOOK_OPTIONS.titles),
+    background: z.enum(LOOK_OPTIONS.background),
+    scroll: z.enum(LOOK_OPTIONS.scroll),
+    progress: z.enum(LOOK_OPTIONS.progress),
+  })
+  .strict()
+export type Look = z.infer<typeof lookSchema>
+export const LOOK_DEFAULTS: Look = {
+  eyebrow: "line",
+  cards: "theme",
+  buttons: "classic",
+  titles: "normal",
+  background: "plain",
+  scroll: "none",
+  progress: "none",
+}
+
 export const themeSchema = z.object({
   colors: paletteSchema,
   typography: z.object({
@@ -217,5 +261,6 @@ export const themeSchema = z.object({
   layout: layoutSchema.optional(),
   motion: motionSchema.optional(),
   buttons: buttonsSchema.optional(),
+  look: lookSchema.optional(),
 })
 export type Theme = z.infer<typeof themeSchema>

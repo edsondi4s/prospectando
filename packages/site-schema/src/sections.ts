@@ -114,7 +114,7 @@ function sectionIntro(ctx: ComposeContext, kind: SectionKind, title: SiteNode, i
     style: { base: { direction: "column", gap: "3" } },
     children: [eyebrow(ctx, SECTION_EYEBROW[kind] ?? "", "left", tone), title],
   })
-  if (!intro) return n(ctx, "stack", {}, { style: { base: { direction: "column", maxWidth: "lg" } }, animation: { kind: "slide-up", delayMs: 0 }, children: [left] })
+  if (!intro) return n(ctx, "stack", {}, { style: { base: { direction: "column" } }, animation: { kind: "slide-up", delayMs: 0 }, children: [left] })
   return n(ctx, "grid", {}, {
     style: { base: { columns: 1, gap: "4", align: "end" }, lg: { columns: 2 } },
     animation: { kind: "slide-up", delayMs: 0 },
@@ -158,7 +158,8 @@ function section(ctx: ComposeContext, kind: SectionKind, children: SiteNode[], b
   // Seções com foto de fundo ganham mais respiro para a foto aparecer.
   const tall = backdrop !== undefined && kind !== "cta"
   return n(ctx, "section", { anchor: SECTION_ANCHORS[kind], label: kind, ...(backdrop ? { backdrop } : {}) }, {
-    style: { base: { paddingY: tall ? "24" : pad.base, paddingX: "4", background }, md: { paddingY: tall ? "24" : pad.md } },
+    // Sobre a cor da marca, o texto herdado (ex.: botões só com contorno) usa a cor de contraste.
+    style: { base: { paddingY: tall ? "24" : pad.base, paddingX: "4", background, ...(background === "primary" ? { color: "onPrimary" as const } : {}) }, md: { paddingY: tall ? "24" : pad.md } },
     children: [n(ctx, "container", {}, { style: { base: { maxWidth: "xl", gap: pad.gap } }, children })],
   })
 }
@@ -302,9 +303,28 @@ function features(ctx: ComposeContext, items: FeatureItem[], on: Bg, variant: st
     })
   }
   const card = cardStyle(ctx, on)
-  return n(ctx, "grid", {}, {
-    style: { base: { columns: 1, gap: "4" }, md: { columns: 2 }, lg: { columns } },
-    children: items.map((item, i) =>
+  if (variant === "stacked") {
+    // Cards grandes que ficam presos no topo e se empilham ao rolar.
+    return n(ctx, "grid", { layout: "stack" }, {
+      style: { base: { columns: 1, gap: "6" } },
+      children: items.map((item, i) =>
+        n(ctx, "stack", {}, {
+          style: { base: { ...card.style, paddingX: "8", paddingY: "12", gap: "6" }, md: { direction: "row", align: "center", gap: "12" } },
+          children: [
+            n(ctx, "text", { content: [{ text: String(i + 1).padStart(2, "0") }], variant: "stat" }, { style: { base: { color: card.tone === "inverse" ? "onPrimary" : "primary" } } }),
+            n(ctx, "stack", {}, {
+              style: { base: { direction: "column", gap: "3" } },
+              children: [
+                n(ctx, "stack", {}, { style: { base: { direction: "row", gap: "3", align: "center" } }, children: [iconOn(ctx, item.icon, card.tone), heading(ctx, 3, item.title, "left", card.tone)] }),
+                paragraph(ctx, item.description, true, "left", card.tone),
+              ],
+            }),
+          ],
+        }),
+      ),
+    })
+  }
+  const cards = items.map((item, i) =>
       n(ctx, "stack", {}, {
         style: { base: card.style },
         animation: stagger(i),
@@ -320,7 +340,16 @@ function features(ctx: ComposeContext, items: FeatureItem[], on: Bg, variant: st
           paragraph(ctx, item.description, true, "left", card.tone),
         ],
       }),
-    ),
+  )
+  if (variant === "carousel") {
+    return n(ctx, "grid", { layout: "carousel" }, { style: { base: { columns: 1, gap: "4" } }, animation: { kind: "fade", delayMs: 100 }, children: cards })
+  }
+  if (variant === "sticky") {
+    return n(ctx, "grid", {}, { style: { base: { columns: 1, gap: "4" } }, children: cards })
+  }
+  return n(ctx, "grid", {}, {
+    style: { base: { columns: 1, gap: "4" }, md: { columns: 2 }, lg: { columns } },
+    children: cards,
   })
 }
 
@@ -624,12 +653,13 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
       const c = content as SectionContent<"services">
       const bg = variant === "band" ? "primary" : bgFor(kind === "benefits" ? "surface" : "background")
       const tone = toneOn(bg)
-      if (variant === "split") {
+      if (variant === "split" || variant === "sticky") {
+        const sticky = variant === "sticky"
         return section(ctx, kind, [
           n(ctx, "grid", {}, {
-            style: { base: { columns: 1, gap: "12", align: "start" }, lg: { columns: 2 } },
+            style: { base: { columns: 1, gap: "12", align: sticky ? "stretch" : "start" }, lg: { columns: 2 } },
             children: [
-              n(ctx, "stack", {}, {
+              n(ctx, "stack", sticky ? { sticky: true } : {}, {
                 style: { base: { direction: "column", gap: "4" } },
                 animation: { kind: "slide-up", delayMs: 0 },
                 children: [
@@ -638,7 +668,7 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
                   ...(c.intro ? [n(ctx, "text", { content: [{ text: c.intro }], variant: "lead" }, { style: { base: { color: tone === "inverse" ? "onPrimary" : "mutedText" } } })] : []),
                 ],
               }),
-              features(ctx, c.items, bg, "split"),
+              features(ctx, c.items, bg, variant),
             ],
           }),
         ], bg)
@@ -699,7 +729,7 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
           }),
         ], bg)
       }
-      const galleryLayout = variant === "masonry" || variant === "strip" ? variant : undefined
+      const galleryLayout = variant === "masonry" || variant === "strip" || variant === "carousel" || variant === "marquee" ? variant : undefined
       return section(ctx, kind, [
         intro,
         n(ctx, "gallery", { images: c.images.map((img) => ({ source: sourceFor(ctx, img.description), alt: img.description })), ...(galleryLayout ? { layout: galleryLayout } : {}) }, {
@@ -830,6 +860,18 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
         ], outer === "primary" ? "background" : outer)
       }
       return section(ctx, kind, [inner], "primary", photo ? { image: photo, overlay: "brand" } : undefined)
+    }
+    case "ticker": {
+      const c = content as SectionContent<"ticker">
+      const band = variant === "band"
+      const bg: Bg = band ? "primary" : (options.background ?? "background")
+      const look = variant === "outline" ? "outline" : variant === "pills" ? "pill" : "text"
+      return n(ctx, "section", { anchor: SECTION_ANCHORS.ticker, label: "ticker" }, {
+        style: { base: { paddingY: variant === "pills" ? "8" : "6", background: bg, color: toneOn(bg) === "inverse" ? "onPrimary" : "text" }, md: { paddingY: variant === "pills" ? "12" : "8" } },
+        children: [
+          n(ctx, "marquee", { items: c.items, look, speed: variant === "pills" ? "slow" : "normal", separator: look === "pill" ? "none" : band ? "star" : "dot" }),
+        ],
+      })
     }
     case "contact": {
       const c = content as SectionContent<"contact">

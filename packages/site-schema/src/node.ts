@@ -72,7 +72,7 @@ export type ImageSource = z.infer<typeof imageSourceSchema>
 export { ICONS, iconSchema, type IconName } from "./icons"
 
 /** Disposições do cabeçalho e do rodapé (editáveis no painel Site). */
-export const HEADER_VARIANTS = ["classic", "centered", "compact"] as const
+export const HEADER_VARIANTS = ["classic", "centered", "compact", "floating", "split", "minimal"] as const
 export type HeaderVariant = (typeof HEADER_VARIANTS)[number]
 export const FOOTER_VARIANTS = ["columns", "centered", "compact"] as const
 export type FooterVariant = (typeof FOOTER_VARIANTS)[number]
@@ -141,8 +141,13 @@ export const PROPS_SCHEMAS = {
     })
     .strict(),
   container: z.object({}).strict(),
-  stack: z.object({}).strict(),
-  grid: z.object({}).strict(),
+  /** sticky: o bloco fica parado ao rolar (telas largas), ex.: título ao lado de uma lista. */
+  stack: z.object({ sticky: z.boolean().optional() }).strict(),
+  /**
+   * layout: grid (padrão); carousel = itens lado a lado com rolagem e setas;
+   * stack = itens que se empilham ao rolar (cada um fica preso sobre o anterior).
+   */
+  grid: z.object({ layout: z.enum(["grid", "carousel", "stack"]).optional() }).strict(),
   heading: z.object({ level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]), text: plain(200).pipe(z.string().min(1)) }).strict(),
   text: z
     .object({
@@ -207,8 +212,11 @@ export const PROPS_SCHEMAS = {
         .array(z.object({ source: imageSourceSchema, alt: plain(200) }).strict())
         .min(1)
         .max(12),
-      /** mosaic = primeira foto em destaque; masonry = alturas variadas; strip = faixa com rolagem lateral. */
-      layout: z.enum(["mosaic", "masonry", "strip"]).optional(),
+      /**
+       * mosaic = primeira foto em destaque; masonry = alturas variadas; strip = faixa com rolagem lateral;
+       * carousel = uma foto por vez com setas; marquee = fotos passando sozinhas.
+       */
+      layout: z.enum(["mosaic", "masonry", "strip", "carousel", "marquee"]).optional(),
     })
     .strict(),
   /** Perguntas que abrem e fecham (sanfona); funciona sem JavaScript (<details>). */
@@ -221,6 +229,17 @@ export const PROPS_SCHEMAS = {
     })
     .strict(),
   divider: z.object({}).strict(),
+  /** Faixa de palavras em movimento contínuo (ticker). Para ao passar o mouse e sem movimento reduzido. */
+  marquee: z
+    .object({
+      items: z.array(plain(80).pipe(z.string().min(1))).min(1).max(16),
+      /** text = palavras grandes; outline = só o contorno das letras; pill = etiquetas. */
+      look: z.enum(["text", "outline", "pill"]).optional(),
+      speed: z.enum(["slow", "normal", "fast"]).optional(),
+      separator: z.enum(["dot", "star", "slash", "none"]).optional(),
+      reverse: z.boolean().optional(),
+    })
+    .strict(),
 } as const
 
 export type ComponentType = keyof typeof PROPS_SCHEMAS

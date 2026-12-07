@@ -58,8 +58,11 @@ function hasH1(node: SiteNode): boolean {
  * origem são remontadas quando o nível muda; nas demais, o título é ajustado.
  */
 export function normalizePage(doc: Doc, page: SitePage, ctx = ctxFor(doc)): SitePage {
-  const sections = sectionsOf(page).map((section, i) => {
-    const wantH1 = i === 0
+  // O H1 fica na primeira seção com título (a faixa animada não tem título).
+  const list = sectionsOf(page)
+  const first = Math.max(0, list.findIndex((s) => sectionSource(s)?.kind !== "ticker"))
+  const sections = list.map((section, i) => {
+    const wantH1 = i === first
     if (hasH1(section) === wantH1) return section
     if (sectionSource(section)) return recomposeSection(section, ctx, wantH1)
     return retitle(section, wantH1)
@@ -194,6 +197,8 @@ export function defaultSectionContent(kind: SectionKind, business: Doc["business
       return { headline: "Vamos conversar?", text: "Convide o visitante a entrar em contato.", cta: { label: "Fale conosco", target: "contact" } }
     case "contact":
       return { heading: "Contato", text: "Fale com a gente pelos canais abaixo.", showForm: false }
+    case "ticker":
+      return { items: [name.slice(0, 40), ...(business.city ? [business.city.slice(0, 40)] : []), "Atendimento próximo", "Fale com a gente"] }
   }
 }
 

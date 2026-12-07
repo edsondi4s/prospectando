@@ -209,3 +209,24 @@ describe("modelos premium do site pronto", () => {
     expect(buildStarterSite(FULL, ids, undefined, "essencial")).toEqual(a)
   })
 })
+
+describe("modelos com estilo próprio", () => {
+  const lead: StarterLead = { name: "Studio Forma", category: "Estúdio", niche: "Academia", phone_display: "(85) 98888-0000", city: "Fortaleza", state: "CE" }
+  it("cada modelo novo tem menu, estilo visual e estrutura diferentes, com um H1 só", () => {
+    const signatures = new Set<string>()
+    for (const t of STARTER_TEMPLATES.filter((x) => "look" in x)) {
+      const doc = buildStarterSite(lead, undefined, undefined, t.id)
+      expect(parseSiteDocument(doc).ok, t.id).toBe(true)
+      expect(doc.theme.look, t.id).toEqual(t.look)
+      const header = doc.globals.header
+      expect(header.type === "header" ? (header.props.variant ?? "classic") : null, t.id).toBe(t.header)
+      const kinds = (doc.pages[0]?.root.children ?? []).map((s) => (s.type === "section" ? s.props.source?.kind : null))
+      if ("ticker" in t) expect(kinds[1], t.id).toBe("ticker")
+      let h1 = 0
+      walk(home(doc), (n) => { if (n.type === "heading" && n.props.level === 1) h1++ })
+      expect(h1, t.id).toBe(1)
+      signatures.add(JSON.stringify([t.header, t.look, kinds]))
+    }
+    expect(signatures.size).toBe(STARTER_TEMPLATES.filter((x) => "look" in x).length)
+  })
+})

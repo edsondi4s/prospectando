@@ -700,6 +700,8 @@ export function buildStarterSite(
       ...(include.gallery && gallery.every(has) ? [{ kind: "gallery" as const, variant: plan.gallery, content: { heading: "Inspirações", images: gallery.map((description) => ({ description })) } }] : []),
       ...(include.faq ? [{ kind: "faq" as const, variant: plan.faq, content: faqOf(business, preset, hasPhone) }] : []),
     )
+    const tickerVariant = reference?.ticker ?? template.ticker
+    if (tickerVariant) sections.splice(1, 0, { kind: "ticker", variant: tickerVariant, content: { items: tickerOf(preset, city) } })
   }
 
   const nodes = sections.map((s, i) => composeSection(s.kind, s.content, ctx, i === 0, s.variant ? { variant: s.variant } : {}))
@@ -733,10 +735,12 @@ export function buildStarterSite(
       spacing: seed.spacing ?? "normal",
       shadows: seed.shadows,
       layout,
-      ...(reference ? { motion: reference.motion, buttons: reference.buttons } : {}),
+      ...(reference ? { motion: reference.motion, buttons: reference.buttons } : template.motion ? { motion: template.motion } : {}),
+      ...(!reference && template.buttons ? { buttons: template.buttons } : {}),
+      ...((reference?.look ?? template.look) ? { look: reference?.look ?? template.look } : {}),
     },
     globals: {
-      header: withHeaderVariant(composeHeader(ctx, nav, headerCta), reference?.header),
+      header: withHeaderVariant(composeHeader(ctx, nav, headerCta), reference?.header ?? template.header),
       footer: composeFooter(ctx, nav, preset.tagline, defaultFooterTone(colors)),
     },
     pages: [
@@ -749,6 +753,15 @@ export function buildStarterSite(
       },
     ],
   }
+}
+
+/** Palavras da faixa animada: nomes dos serviços e a cidade (nada inventado). */
+function tickerOf(preset: { items: { title: string }[]; label: string }, city: string | undefined): string[] {
+  const words = [...preset.items.map((i) => i.title), ...(city ? [city] : []), preset.label]
+    .map((w) => fit(w, 40))
+    .filter((w, i, all) => w.length > 0 && all.indexOf(w) === i)
+  while (words.length < 3) words.push(words[0] ?? "Atendimento")
+  return words.slice(0, 12)
 }
 
 function withHeaderVariant(header: SiteNode, variant: VisualReference["header"] | undefined): SiteNode {

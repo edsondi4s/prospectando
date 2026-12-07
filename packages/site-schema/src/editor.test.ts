@@ -96,7 +96,16 @@ describe("modelos de seção", () => {
     const shape = (node: SiteNode): unknown => ({
       t: node.type,
       s: node.style ?? null,
-      x: node.type === "section" ? (node.props.backdrop?.overlay ?? null) : node.type === "gallery" ? (node.props.layout ?? null) : null,
+      x:
+        node.type === "section"
+          ? (node.props.backdrop?.overlay ?? null)
+          : node.type === "gallery" || node.type === "grid"
+            ? (node.props.layout ?? null)
+            : node.type === "marquee"
+              ? (node.props.look ?? null)
+              : node.type === "stack"
+                ? (node.props.sticky ?? null)
+                : null,
       c: (node.children ?? []).map(shape),
     })
     for (const kind of SECTION_KINDS) {
