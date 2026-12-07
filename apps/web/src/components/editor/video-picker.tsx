@@ -6,8 +6,8 @@ import { pickStockVideoAction, searchStockVideosAction } from "@/server/editor-a
 import { StockSearch } from "./stock-search"
 
 /**
- * Escolha do vídeo de fundo da abertura nos bancos licenciados (Pexels ou
- * Pixabay, com crédito). Busca e escolha passam pelo servidor (as chaves
+ * Escolha do vídeo de fundo da abertura no banco licenciado (Pexels, com
+ * crédito). Busca e escolha passam pelo servidor (as chaves
  * nunca chegam ao navegador); a prévia toca sem som ao passar o mouse.
  */
 export function VideoPicker({ open, onOpenChange, orgId, initialQuery, onPick }: {

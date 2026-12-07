@@ -570,3 +570,9 @@ Medido com Lighthouse em build de produção (`next build && next start`). O mod
   | Celular, simulação Lantern | 92 | | | | |
 
   O restante apontado ("JS não usado" ~49 KB e "JS legado" ~13 KB) é o runtime do React/Next.js necessário à hidratação.
+
+## Banco de fotos: Pixabay removido e grade da busca (2026-12-07)
+
+- **Pixabay removido:** busca, cliente da API, cópia para o Storage, `PIXABAY_API_KEY` (web e worker), hosts do Pixabay na CSP do painel, diagnóstico e documentação. Os bancos ativos são Pexels e Unsplash. A busca e a escolha no editor aceitam só esses dois.
+- **Sites existentes continuam iguais:** fotos e vídeos do Pixabay já escolhidos foram copiados para o bucket `stock-media` e o documento guarda esse caminho. O schema continua aceitando essas cópias (só leitura), para nenhum documento ficar inválido nem site publicado sair do ar. O bucket e a migration não mudaram.
+- **Grade da busca de fotos/vídeos:** as miniaturas se sobrepunham no modal. Agora há uma área de rolagem própria, separada da grade (2 colunas no celular, 3 a partir de `sm`), com quadros de proporção fixa 4:3, crédito sobre um degradê e foco visível.

@@ -93,52 +93,53 @@ export function StockSearch({ orgId, kind, initialQuery = "", search, onPick, pl
         <p className="py-6 text-center text-sm text-muted-foreground">Nada encontrado{label ? ` no ${label}` : ""}. Tente outras palavras (em inglês costuma render mais resultados){providers.length > 1 ? " ou outro banco" : ""}.</p>
       ) : null}
       {results && results.length > 0 ? (
-        <>
-          <div className="grid max-h-[46vh] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
+        // A rolagem fica num contêiner próprio: com altura máxima no próprio grid,
+        // o navegador espremia as linhas e as fotos se sobrepunham.
+        <div className="max-h-[52vh] overflow-y-auto overscroll-contain rounded-lg pr-1">
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label={kind === "photo" ? "Fotos encontradas" : "Vídeos encontrados"}>
             {results.map((h) => {
               const key = `${h.provider}:${h.id}`
               const busy = picking === key
               return (
-                <button
-                  key={key}
-                  type="button"
-                  disabled={picking !== null}
-                  onClick={() => void choose(h)}
-                  className="group relative aspect-video overflow-hidden rounded-md border border-border bg-surface-2 focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-wait"
-                >
-                  {kind === "video" && h.previewVideo ? (
-                    <video
-                      src={h.previewVideo}
-                      poster={h.preview}
-                      muted
-                      loop
-                      playsInline
-                      preload="none"
-                      className="size-full object-cover"
-                      onMouseEnter={(e) => void e.currentTarget.play().catch(() => undefined)}
-                      onMouseLeave={(e) => e.currentTarget.pause()}
-                    />
-                  ) : (
-                    // eslint-disable-next-line @next/next/no-img-element -- prévia temporária do banco de mídia
-                    <img src={h.preview} alt="" loading="lazy" className="size-full object-cover transition-transform group-hover:scale-105" />
-                  )}
-                  <span className="absolute inset-x-0 bottom-0 truncate bg-black/50 px-2 py-1 text-left text-[11px] text-white">
-                    {noun}: {h.creditName} / {STOCK_PROVIDER_LABEL[h.provider]}
-                  </span>
-                  {busy ? (
-                    <span className="absolute inset-0 grid place-items-center bg-black/40 text-white">
-                      <Spinner />
-                      <span className="sr-only">Preparando…</span>
+                <li key={key}>
+                  <button
+                    type="button"
+                    disabled={picking !== null}
+                    onClick={() => void choose(h)}
+                    aria-label={`Usar ${noun.toLowerCase()} de ${h.creditName} (${STOCK_PROVIDER_LABEL[h.provider]})`}
+                    className="group relative block aspect-[4/3] w-full overflow-hidden rounded-lg border border-border bg-surface-2 transition-shadow hover:ring-2 hover:ring-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait"
+                  >
+                    {kind === "video" && h.previewVideo ? (
+                      <video
+                        src={h.previewVideo}
+                        poster={h.preview}
+                        muted
+                        loop
+                        playsInline
+                        preload="none"
+                        className="size-full object-cover"
+                        onMouseEnter={(e) => void e.currentTarget.play().catch(() => undefined)}
+                        onMouseLeave={(e) => e.currentTarget.pause()}
+                      />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element -- prévia temporária do banco de mídia
+                      <img src={h.preview} alt="" loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none" />
+                    )}
+                    <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/75 to-transparent px-2 pt-4 pb-1.5 text-left text-[11px] text-white">
+                      {noun}: {h.creditName} / {STOCK_PROVIDER_LABEL[h.provider]}
                     </span>
-                  ) : null}
-                </button>
+                    {busy ? (
+                      <span className="absolute inset-0 grid place-items-center bg-black/40 text-white">
+                        <Spinner />
+                        <span className="sr-only">Preparando…</span>
+                      </span>
+                    ) : null}
+                  </button>
+                </li>
               )
             })}
-          </div>
-          {provider === "pixabay" ? (
-            <p className="text-xs text-muted-foreground">Imagens e vídeos do Pixabay. Ao escolher, guardamos uma cópia no site (exigência do Pixabay); vídeos podem levar alguns segundos.</p>
-          ) : null}
-        </>
+          </ul>
+        </div>
       ) : null}
       {!results && !error ? (
         <p className="py-6 text-center text-sm text-muted-foreground">

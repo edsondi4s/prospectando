@@ -10,12 +10,12 @@ export function assetUrl(path: string): string {
 
 const SUPABASE_BASE = () => (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "")
 
-/** URL de uma foto de banco no tamanho pedido (cópias do Pixabay vêm do Supabase). */
+/** URL de uma foto de banco no tamanho pedido (cópias antigas do Pixabay vêm do Supabase). */
 export function stockSrc(url: string, width: number): string {
   return stockImageUrl(url, width, SUPABASE_BASE())
 }
 
-/** URL de um vídeo de banco (cópias do Pixabay vêm do Supabase). */
+/** URL de um vídeo de banco (cópias antigas do Pixabay vêm do Supabase). */
 export function stockVideoSrc(url: string): string {
   return stockVideoUrl(url, SUPABASE_BASE())
 }

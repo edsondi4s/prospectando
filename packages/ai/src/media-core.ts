@@ -1,13 +1,12 @@
 import type { StockImage, StockProvider, StockVideo } from "@leadstudio/site-schema"
 
 /**
- * Contrato comum dos bancos de mídia licenciada (Pexels, Unsplash, Pixabay).
+ * Contrato comum dos bancos de mídia licenciada (Pexels e Unsplash).
  * Só APIs oficiais, com a chave do servidor; nada de scraping.
  *
  * A busca devolve "candidatos" (prévia temporária para mostrar ao usuário).
  * A escolha (`pick*`) devolve a mídia final do documento: no Unsplash, avisa
- * o download (exigência da API); no Pixabay, copia o arquivo para o Storage
- * (a API não permite usar os links dela de forma permanente).
+ * o download (exigência da API).
  */
 
 export class MediaError extends Error {
@@ -46,7 +45,7 @@ export interface VideoHit extends HitBase {
 }
 
 export interface PickContext {
-  /** Organização dona do site (pasta da cópia do Pixabay). */
+  /** Organização dona do site. */
   orgId: string
   signal?: AbortSignal | undefined
 }
@@ -100,7 +99,6 @@ export async function getJson(url: string, o: HttpOptions): Promise<unknown> {
   if (res.status === 404) throw new MediaError("not_found", `Mídia não encontrada no ${o.label}.`)
   if (!res.ok) {
     const text = await res.text().catch(() => "")
-    // O Pixabay responde 400 "[ERROR 400] Invalid or missing API key".
     if (res.status === 400 && /api key/i.test(text)) throw new MediaError("auth", `Chave do ${o.label} inválida.`)
     throw new MediaError("unavailable", `${o.label} respondeu ${String(res.status)}.`)
   }

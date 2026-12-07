@@ -221,7 +221,7 @@ function srcSet(photo: StockImage): string {
 /** Atributos de <img> da foto: banco licenciado com tamanhos responsivos; enviada pelo usuário em tamanho único (já otimizada no envio). */
 function photoImgProps(photo: Photo, width: number): { src: string; srcSet?: string } {
   if (photo.kind === "asset") return { src: assetUrl(photo.path) }
-  // Cópia do Pixabay: tamanho único (até 1280 px), servida pelo Supabase.
+  // Cópia antiga do Pixabay: tamanho único (até 1280 px), servida pelo Supabase.
   if (isFixedSizeStock(photo.url)) return { src: stockSrc(photo.url, width) }
   return { src: stockSrc(photo.url, width), srcSet: srcSet(photo) }
 }

@@ -174,8 +174,8 @@ export async function retryGenerationAction(input: unknown): Promise<ActionResul
 }
 
 /**
- * Fotos/vídeo dos bancos licenciados para o modelo pronto (cópias do Pixabay
- * gravadas com a sessão do usuário); sem chave ou com falha, segue com placeholders.
+ * Fotos/vídeo dos bancos licenciados para o modelo pronto; sem chave ou com
+ * falha, segue com placeholders.
  */
 async function starterMedia(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -183,7 +183,7 @@ async function starterMedia(
   lead: Parameters<typeof starterMediaRequest>[0],
   templateId: StarterTemplateId,
 ): Promise<MediaLibrary | undefined> {
-  const sources = webStockSources(supabase)
+  const sources = webStockSources()
   if (sources.length === 0) return undefined
   try {
     return await resolveMedia(sources, starterMediaRequest(lead, templateId), {

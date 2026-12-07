@@ -199,7 +199,7 @@ async function checkMedia(env: WorkerEnv) {
     report(
       "warn",
       "Nenhum banco de fotos configurado: os sites saem com placeholders no lugar das fotos",
-      "Gratuito, escolha um ou mais (em apps/worker/.env.local):\n- PIXABAY_API_KEY (pixabay.com/api/docs, fotos e vídeos);\n- UNSPLASH_ACCESS_KEY (unsplash.com/developers, só fotos);\n- PEXELS_API_KEY (pexels.com/api, fotos e vídeos).",
+      "Gratuito, escolha um ou mais (em apps/worker/.env.local):\n- UNSPLASH_ACCESS_KEY (unsplash.com/developers, só fotos);\n- PEXELS_API_KEY (pexels.com/api, fotos e vídeos).",
     )
     return
   }
@@ -265,7 +265,6 @@ async function testGeneration(env: WorkerEnv) {
           if (phase === "start") print(`  [${elapsed()}] ${step}: aguardando o modelo…`)
         },
         persist: async () => randomUUID(),
-        // Teste sem gravar nada: o Pixabay (que copia para o Storage) fica de fora.
         media: (request, signal) =>
           resolveMedia(createStockSources(env), request, { orgId: "", signal, onWarning: (m, err) => print(`  ! ${m} ${message(err)}`) }),
       },

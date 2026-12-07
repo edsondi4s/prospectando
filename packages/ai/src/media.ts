@@ -1,11 +1,10 @@
 import type { MediaLibrary, StockImage } from "@leadstudio/site-schema"
-import { MediaError, type PhotoHit, type StockSource, type StockStore } from "./media-core"
+import { MediaError, type PhotoHit, type StockSource } from "./media-core"
 import { PexelsClient } from "./media-pexels"
-import { PixabayClient } from "./media-pixabay"
 import { UnsplashClient } from "./media-unsplash"
 
 /**
- * Fotos e vídeos de bancos licenciados (Pexels, Unsplash, Pixabay), só pelas
+ * Fotos e vídeos de bancos licenciados (Pexels e Unsplash), só pelas
  * APIs oficiais e com a chave do servidor, nunca exposta ao navegador.
  *
  * A resolução é "melhor esforço": qualquer falha (sem chave, limite, rede)
@@ -15,26 +14,20 @@ import { UnsplashClient } from "./media-unsplash"
 
 export * from "./media-core"
 export * from "./media-pexels"
-export * from "./media-pixabay"
 export * from "./media-unsplash"
 
 export interface StockKeys {
   PEXELS_API_KEY?: string | undefined
   UNSPLASH_ACCESS_KEY?: string | undefined
   UNSPLASH_APP_NAME?: string | undefined
-  PIXABAY_API_KEY?: string | undefined
 }
 
-/**
- * Bancos configurados, na ordem de preferência: Pexels, Unsplash, Pixabay.
- * O Pixabay só entra com `store` (precisa copiar a mídia para o Storage).
- */
-export function createStockSources(keys: StockKeys, options: { store?: StockStore | undefined; timeoutMs?: number; fetch?: typeof fetch } = {}): StockSource[] {
+/** Bancos configurados, na ordem de preferência: Pexels, Unsplash. */
+export function createStockSources(keys: StockKeys, options: { timeoutMs?: number; fetch?: typeof fetch } = {}): StockSource[] {
   const common = { ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}), ...(options.fetch ? { fetch: options.fetch } : {}) }
   const sources: StockSource[] = []
   if (keys.PEXELS_API_KEY) sources.push(new PexelsClient({ apiKey: keys.PEXELS_API_KEY, ...common }))
   if (keys.UNSPLASH_ACCESS_KEY) sources.push(new UnsplashClient({ accessKey: keys.UNSPLASH_ACCESS_KEY, appName: keys.UNSPLASH_APP_NAME, ...common }))
-  if (keys.PIXABAY_API_KEY && options.store) sources.push(new PixabayClient({ apiKey: keys.PIXABAY_API_KEY, store: options.store, ...common }))
   return sources
 }
 
@@ -73,7 +66,7 @@ export interface MediaResolveOptions {
 }
 
 export interface MediaResolveTarget {
-  /** Organização dona do site (pasta das cópias do Pixabay). */
+  /** Organização dona do site. */
   orgId: string
 }
 
@@ -112,7 +105,7 @@ export async function resolveMedia(
     }
     return null
   }
-  /** Usa o primeiro candidato ainda não usado (no Pixabay, isso copia a foto). */
+  /** Usa o primeiro candidato ainda não usado. */
   const take = async (found: Found | null): Promise<StockImage | undefined> => {
     if (!found || blocked.has(found.source)) return undefined
     for (const hit of found.hits) {

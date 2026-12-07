@@ -27,8 +27,6 @@ const schema = z.object({
   UNSPLASH_ACCESS_KEY: optional(z.string().min(20).max(200)),
   /** Nome do app cadastrado no Unsplash (vai no crédito das fotos). */
   UNSPLASH_APP_NAME: z.string().regex(/^[a-z0-9_-]{1,40}$/i).default("leadstudio"),
-  /** Fotos e vídeos do Pixabay (pixabay.com/api/docs); copiados para o Storage. */
-  PIXABAY_API_KEY: optional(z.string().min(20).max(200)),
   /** Destino dos domínios personalizados (CNAME), ex.: sites.seudominio.com.br. Vazio = só confere o TXT. */
   SITES_CNAME_TARGET: optional(z.string().regex(/^[a-z0-9.-]{4,253}$/)),
   /** IPs aceitos em registro A (domínio raiz), separados por vírgula. */

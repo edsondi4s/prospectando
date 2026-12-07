@@ -28,7 +28,6 @@ const serverSchema = z.object({
   PEXELS_API_KEY: z.string().min(20).max(200).optional().or(z.literal("").transform(() => undefined)),
   UNSPLASH_ACCESS_KEY: z.string().min(20).max(200).optional().or(z.literal("").transform(() => undefined)),
   UNSPLASH_APP_NAME: z.string().regex(/^[a-z0-9_-]{1,40}$/i).default("leadstudio"),
-  PIXABAY_API_KEY: z.string().min(20).max(200).optional().or(z.literal("").transform(() => undefined)),
   /**
    * Chave (32 bytes em base64) que cifra os links de compartilhamento para a
    * organização copiar de novo. Sem ela, o link completo só aparece na criação.

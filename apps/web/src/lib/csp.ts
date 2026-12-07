@@ -12,10 +12,9 @@ export function buildAdminCsp(options: {
   const supabase = supabaseUrl ? new URL(supabaseUrl) : null
   const connect = ["'self'"]
   // Fotos e vídeos de banco licenciado usados nos sites gerados: Pexels e
-  // Unsplash pela CDN deles; Pixabay só nas prévias da busca (o site usa a
-  // cópia no Storage do Supabase).
-  const img = ["'self'", "data:", "blob:", "https://images.pexels.com", "https://images.unsplash.com", "https://pixabay.com", "https://cdn.pixabay.com"]
-  const media = ["'self'", "https://videos.pexels.com", "https://cdn.pixabay.com"]
+  // Unsplash pela CDN deles (cópias antigas do Pixabay vêm do Supabase).
+  const img = ["'self'", "data:", "blob:", "https://images.pexels.com", "https://images.unsplash.com"]
+  const media = ["'self'", "https://videos.pexels.com"]
   if (supabase) {
     connect.push(supabase.origin, `${supabase.protocol === "https:" ? "wss" : "ws"}://${supabase.host}`)
     img.push(supabase.origin)

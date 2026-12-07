@@ -4,9 +4,9 @@ import { z } from "zod"
  * Mídia de bancos licenciados, com crédito ao autor:
  * - Pexels e Unsplash: a foto é exibida direto da CDN do provedor (o Unsplash
  *   exige esse uso, com o parâmetro `ixid` preservado);
- * - Pixabay: a API proíbe usar os links dela de forma permanente, então a
- *   foto/vídeo escolhido é copiado para o Storage do Supabase (bucket
- *   `stock-media`, por organização) e o documento guarda o caminho relativo.
+ * - Pixabay (legado, fora de uso): a busca foi removida, mas as cópias já
+ *   salvas no Storage do Supabase (bucket `stock-media`, por organização,
+ *   caminho relativo no documento) continuam válidas para os sites existentes.
  * As URLs ficam restritas a esses formatos para que o documento nunca aponte
  * para domínios arbitrários (CSP e privacidade).
  */
@@ -14,6 +14,8 @@ import { z } from "zod"
 export const STOCK_PROVIDERS = ["pexels", "unsplash", "pixabay"] as const
 export type StockProvider = (typeof STOCK_PROVIDERS)[number]
 export const STOCK_PROVIDER_LABEL: Record<StockProvider, string> = { pexels: "Pexels", unsplash: "Unsplash", pixabay: "Pixabay" }
+/** Bancos em que a busca e a escolha estão ativas (o Pixabay só existe nos documentos antigos). */
+export const SEARCHABLE_STOCK_PROVIDERS = ["pexels", "unsplash"] as const satisfies readonly StockProvider[]
 
 export const STOCK_IMAGE_HOST = "images.pexels.com"
 export const STOCK_VIDEO_HOST = "videos.pexels.com"

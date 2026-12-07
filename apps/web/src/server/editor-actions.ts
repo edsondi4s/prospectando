@@ -7,7 +7,7 @@ import {
   auditSiteDocument,
   customScriptInputSchema,
   INTEGRATION_PROVIDERS,
-  STOCK_PROVIDERS,
+  SEARCHABLE_STOCK_PROVIDERS,
   parseSiteDocument,
   siteSettingsSchema,
   validIntegrationId,
@@ -127,12 +127,12 @@ const searchSchema = z.object({
   orgId: uuidSchema,
   query: z.string().trim().min(2, "Digite ao menos 2 letras.").max(80),
   /** Banco escolhido na tela (vazio = o primeiro configurado). */
-  provider: z.enum(STOCK_PROVIDERS).optional(),
+  provider: z.enum(SEARCHABLE_STOCK_PROVIDERS).optional(),
 })
 
 const pickSchema = z.object({
   orgId: uuidSchema,
-  provider: z.enum(STOCK_PROVIDERS),
+  provider: z.enum(SEARCHABLE_STOCK_PROVIDERS),
   id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
 })
 
@@ -164,10 +164,10 @@ export async function searchStockPhotosAction(input: unknown): Promise<ActionRes
   if (!parsed.ok) return parsed.result
   const g = await guard(parsed.data.orgId, "prototypes.edit")
   if (!g.ok) return g.result
-  const sources = webStockSources(g.supabase)
+  const sources = webStockSources()
   const source = sourceFor(sources, parsed.data.provider)
   if (!source) {
-    return failure("Nenhum banco de fotos configurado no servidor (PEXELS_API_KEY, UNSPLASH_ACCESS_KEY ou PIXABAY_API_KEY). Envie suas próprias imagens.", { code: "not_configured" })
+    return failure("Nenhum banco de fotos configurado no servidor (PEXELS_API_KEY ou UNSPLASH_ACCESS_KEY). Envie suas próprias imagens.", { code: "not_configured" })
   }
   try {
     const photos = await source.searchPhotos(parsed.data.query, { perPage: 15, locale: "pt-BR" })
@@ -179,15 +179,14 @@ export async function searchStockPhotosAction(input: unknown): Promise<ActionRes
 
 /**
  * Foto escolhida: refeita no servidor pelo id (nunca se confia em URL vinda
- * do navegador). Unsplash recebe o aviso de download; Pixabay é copiado para
- * o Storage da organização.
+ * do navegador). Unsplash recebe o aviso de download.
  */
 export async function pickStockPhotoAction(input: unknown): Promise<ActionResult<{ photo: StockImage }>> {
   const parsed = parseInput(pickSchema, input)
   if (!parsed.ok) return parsed.result
   const g = await guard(parsed.data.orgId, "prototypes.edit")
   if (!g.ok) return g.result
-  const source = webStockSources(g.supabase, 30_000).find((s) => s.provider === parsed.data.provider)
+  const source = webStockSources(30_000).find((s) => s.provider === parsed.data.provider)
   if (!source) return failure("Este banco de fotos não está configurado no servidor.", { code: "not_configured" })
   try {
     return success({ photo: await source.pickPhoto(parsed.data.id, { orgId: parsed.data.orgId }) })
@@ -202,9 +201,9 @@ export async function searchStockVideosAction(input: unknown): Promise<ActionRes
   if (!parsed.ok) return parsed.result
   const g = await guard(parsed.data.orgId, "prototypes.edit")
   if (!g.ok) return g.result
-  const sources = webStockSources(g.supabase)
+  const sources = webStockSources()
   const source = sourceFor(sources, parsed.data.provider, true)
-  if (!source?.hasVideos) return failure("Nenhum banco de vídeos configurado no servidor (PEXELS_API_KEY ou PIXABAY_API_KEY).", { code: "not_configured" })
+  if (!source?.hasVideos) return failure("Nenhum banco de vídeos configurado no servidor (PEXELS_API_KEY).", { code: "not_configured" })
   try {
     const videos = await source.searchVideos(parsed.data.query, { perPage: 12, locale: "pt-BR" })
     return success({ provider: source.provider, providers: choices(sources, true), hits: videos.map(toHit) })
@@ -213,13 +212,13 @@ export async function searchStockVideosAction(input: unknown): Promise<ActionRes
   }
 }
 
-/** Vídeo escolhido (no Pixabay, a cópia pode levar alguns segundos). */
+/** Vídeo escolhido (refeito no servidor pelo id). */
 export async function pickStockVideoAction(input: unknown): Promise<ActionResult<{ video: StockVideo }>> {
   const parsed = parseInput(pickSchema, input)
   if (!parsed.ok) return parsed.result
   const g = await guard(parsed.data.orgId, "prototypes.edit")
   if (!g.ok) return g.result
-  const source = webStockSources(g.supabase, 120_000).find((s) => s.provider === parsed.data.provider && s.hasVideos)
+  const source = webStockSources(120_000).find((s) => s.provider === parsed.data.provider && s.hasVideos)
   if (!source) return failure("Este banco de vídeos não está configurado no servidor.", { code: "not_configured" })
   try {
     return success({ video: await source.pickVideo(parsed.data.id, { orgId: parsed.data.orgId }) })
