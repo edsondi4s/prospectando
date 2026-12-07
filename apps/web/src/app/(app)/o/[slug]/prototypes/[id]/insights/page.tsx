@@ -206,6 +206,14 @@ export default async function SiteInsightsPage({
         </Card>
       ) : (
         <>
+          <Section title="Mapa de acessos" description="De onde as pessoas estão abrindo o site. Pontos maiores = mais visitantes; verdes = no site agora.">
+            {places.length > 0 ? (
+              <VisitorGlobe places={places} />
+            ) : (
+              <p className="text-sm text-muted-foreground">Localização indisponível no período (depende da hospedagem informar a cidade do visitante).</p>
+            )}
+          </Section>
+
           <div className="flex items-center gap-2 text-sm" aria-live="polite">
             <span className="relative flex size-2.5" aria-hidden>
               {insights.live > 0 ? <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60 motion-reduce:animate-none" /> : null}
@@ -257,14 +265,6 @@ export default async function SiteInsightsPage({
               </CardContent>
             </Card>
           )}
-
-          <Section title="Mapa de acessos" description="De onde as pessoas estão abrindo o site. Pontos maiores = mais visitantes; verdes = no site agora.">
-            {places.length > 0 ? (
-              <VisitorGlobe places={places} />
-            ) : (
-              <p className="text-sm text-muted-foreground">Localização indisponível no período (depende da hospedagem informar a cidade do visitante).</p>
-            )}
-          </Section>
 
           <Section title="Visitantes por dia" description={`Pessoas diferentes que abriram o site, por dia (${days} dias).`}>
             <DailyColumns label="Visitantes por dia" data={insights.daily.map((d) => ({ day: d.day, value: d.visitors }))} />
