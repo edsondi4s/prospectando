@@ -9,6 +9,7 @@ export const prototypeListParamsSchema = z.object({
   status: z.enum(["draft", "published", "archived"]).optional().catch(undefined),
   sort: z.enum(["recent", "oldest", "name"]).default("recent").catch("recent"),
   page: z.coerce.number().int().min(1).max(10_000).default(1).catch(1),
+  view: z.enum(["list", "grid"]).default("list").catch("list"),
 })
 export type PrototypeListParams = z.output<typeof prototypeListParamsSchema>
 
@@ -19,6 +20,9 @@ export interface PrototypeRow {
   name: string
   status: string
   created_at: string
+  /** Só na listagem de sites publicados. */
+  published_at?: string | null
+  site_slug?: string | null
   lead_id: string | null
   lead: { name: string; niche: string | null; category: string | null; city: string | null; state: string | null } | null
   pages: { count: number }[]
@@ -89,4 +93,22 @@ export function applyPrototypeFilters(
 
 export function hasPrototypeFilters(params: PrototypeListParams): boolean {
   return Boolean(params.q || params.niche || params.city || params.origin || params.status)
+}
+
+export interface LibraryRow {
+  published_version_id: string | null
+  lead: { niche: string | null; category: string | null } | null
+}
+
+/** Totais e nichos de protótipos em andamento e de sites publicados (menu lateral). */
+export function libraryCounts(rows: LibraryRow[]): Record<"drafts" | "published", { count: number; niches: { value: string; count: number }[] }> {
+  const group = (list: LibraryRow[]) => {
+    const map = new Map<string, number>()
+    for (const row of list) {
+      const niche = row.lead?.niche?.trim() || row.lead?.category?.trim()
+      if (niche) map.set(niche, (map.get(niche) ?? 0) + 1)
+    }
+    return { count: list.length, niches: [...map].map(([value, count]) => ({ value, count })).sort((a, b) => collator.compare(a.value, b.value)) }
+  }
+  return { drafts: group(rows.filter((r) => r.published_version_id === null)), published: group(rows.filter((r) => r.published_version_id !== null)) }
 }

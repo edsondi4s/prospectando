@@ -3,6 +3,9 @@
 import {
   closestCorners,
   DndContext,
+  MeasuringStrategy,
+  pointerWithin,
+  type CollisionDetection,
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
@@ -86,11 +89,46 @@ export function PipelineBoard({
   const [columns, setColumns] = React.useState<Columns>(() => buildColumns(stages, cards))
   const [activeId, setActiveId] = React.useState<string | null>(null)
   const snapshot = React.useRef<Columns | null>(null)
-  const [, startTransition] = React.useTransition()
+  const [pending, startTransition] = React.useTransition()
+  const stageIds = React.useMemo(() => new Set(stages.map((s) => s.id)), [stages])
+
+  // Soltar pelo ponteiro: a coluna inteira (inclusive vazia ou rolada) recebe o cartão;
+  // sobre um cartão, ele define a posição. Teclado usa a distância entre cantos.
+  const collision = React.useCallback<CollisionDetection>(
+    (args) => {
+      if (args.pointerCoordinates) {
+        const hits = pointerWithin(args)
+        if (hits.length > 0) {
+          const cardsHit = hits.filter((h) => !stageIds.has(String(h.id)))
+          return cardsHit.length > 0 ? cardsHit : hits
+        }
+      }
+      return closestCorners(args)
+    },
+    [stageIds],
+  )
+
+  // Atualiza sozinho (protótipo pronto, site publicado…) a cada 15 s com a aba visível,
+  // e ao voltar para a aba; nunca no meio de um arraste ou de uma gravação.
+  const busy = React.useRef(false)
+  React.useEffect(() => {
+    busy.current = activeId !== null || pending
+  }, [activeId, pending])
+  React.useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible" && !busy.current) router.refresh()
+    }
+    const id = window.setInterval(refresh, 15_000)
+    window.addEventListener("focus", refresh)
+    return () => {
+      window.clearInterval(id)
+      window.removeEventListener("focus", refresh)
+    }
+  }, [router])
 
   // Ressincroniza com os dados do servidor após router.refresh() (sem efeito).
   const [source, setSource] = React.useState({ stages, cards })
-  if (source.stages !== stages || source.cards !== cards) {
+  if ((source.stages !== stages || source.cards !== cards) && activeId === null) {
     setSource({ stages, cards })
     setColumns(buildColumns(stages, cards))
   }
@@ -194,7 +232,8 @@ export function PipelineBoard({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={collision}
+      measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDragEnd={onDragEnd}
@@ -209,8 +248,13 @@ export function PipelineBoard({
         },
       }}
     >
-      <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-8 sm:px-8" role="region" aria-label="Quadro do pipeline" tabIndex={0}>
-        <ol className="flex min-w-max gap-3">
+      <div
+        className="-mx-4 h-[calc(100dvh-12rem)] min-h-[26rem] overflow-x-auto overflow-y-hidden px-4 pb-3 sm:-mx-8 sm:px-8 lg:h-[calc(100dvh-13.5rem)]"
+        role="region"
+        aria-label="Quadro do pipeline"
+        tabIndex={0}
+      >
+        <ol className="flex h-full min-w-max gap-3">
           {stages.map((stage) => (
             <Column
               key={stage.id}
@@ -251,8 +295,12 @@ function Column({
   const headingId = `stage-${stage.id}`
   const hidden = Math.max(0, stage.total - ids.length)
   return (
-    <li className="flex w-72 shrink-0 flex-col rounded-xl border border-border bg-surface/60" aria-labelledby={headingId}>
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
+    <li
+      ref={setNodeRef}
+      className={cn("flex h-full min-h-0 w-72 shrink-0 flex-col rounded-xl border border-border bg-surface/60 transition-colors", isOver && "border-primary/50 bg-primary-soft/40")}
+      aria-labelledby={headingId}
+    >
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
         <h2 id={headingId} className="truncate text-sm font-medium">
           <ColorBadge color={stage.color} className="mr-1.5 align-middle">
             {ids.length + hidden}
@@ -261,10 +309,7 @@ function Column({
         </h2>
       </div>
       <SortableContext id={stage.id} items={ids} strategy={verticalListSortingStrategy} disabled={!canWrite}>
-        <ul
-          ref={setNodeRef}
-          className={cn("flex min-h-24 flex-1 flex-col gap-2 p-2 transition-colors", isOver && "bg-primary-soft/50")}
-        >
+        <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain p-2 [scrollbar-width:thin]">
           {ids.map((id) => {
             const card = cardById.get(id)
             return card ? <SortableCard key={id} card={card} slug={slug} canWrite={canWrite} stages={stages} onMove={onMove} /> : null
@@ -273,7 +318,7 @@ function Column({
         </ul>
       </SortableContext>
       {hidden > 0 ? (
-        <Link href={`/o/${slug}/leads?stage=${stage.id}`} className="border-t border-border px-3 py-2 text-xs text-primary-text hover:underline">
+        <Link href={`/o/${slug}/leads?stage=${stage.id}`} className="shrink-0 border-t border-border px-3 py-2 text-xs text-primary-text hover:underline">
           Ver mais {hidden} na lista
         </Link>
       ) : null}

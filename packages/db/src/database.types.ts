@@ -19,6 +19,7 @@ export type StageKindEnum =
   | "proposal_sent"
   | "negotiation"
   | "won"
+  | "site_published"
   | "lost"
 export type ContactKindEnum = "phone" | "email" | "whatsapp" | "instagram" | "website" | "other"
 export type ConsentStatusEnum = "unknown" | "granted" | "denied"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { applyPrototypeFilters, enrichPrototypes, filterOptions, prototypeListParamsSchema, type PrototypeRow } from "./prototype-list"
+import { applyPrototypeFilters, enrichPrototypes, filterOptions, libraryCounts, prototypeListParamsSchema, type PrototypeRow } from "./prototype-list"
 
 const row = (id: string, name: string, lead: PrototypeRow["lead"], created: string, status = "draft"): PrototypeRow => ({
   id,
@@ -54,5 +54,27 @@ describe("listagem de protótipos", () => {
       { value: "Padaria", count: 1 },
       { value: "Restaurante", count: 1 },
     ])
+  })
+
+  it("lê a visualização da URL (lista por padrão)", () => {
+    expect(params({}).view).toBe("list")
+    expect(params({ view: "grid" }).view).toBe("grid")
+    expect(params({ view: "x" }).view).toBe("list")
+  })
+
+  it("conta protótipos e sites publicados por nicho para o menu", () => {
+    const lead = (niche: string | null, category: string | null = null) => ({ niche, category })
+    expect(
+      libraryCounts([
+        { published_version_id: null, lead: lead("Padaria") },
+        { published_version_id: null, lead: lead(null, "Clínica") },
+        { published_version_id: null, lead: lead("Padaria") },
+        { published_version_id: null, lead: null },
+        { published_version_id: "v1", lead: lead("Clínica") },
+      ]),
+    ).toEqual({
+      drafts: { count: 4, niches: [{ value: "Clínica", count: 1 }, { value: "Padaria", count: 2 }] },
+      published: { count: 1, niches: [{ value: "Clínica", count: 1 }] },
+    })
   })
 })

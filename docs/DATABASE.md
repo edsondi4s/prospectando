@@ -39,8 +39,9 @@ RPCs: `begin_prospecting_search` (papel + quota com lock por org + registro de u
 ### Pipeline (Kanban)
 | Tabela | Colunas principais | Observações |
 |---|---|---|
-| `pipeline_stages` | organization_id, kind (10 fixos), name (renomeável por admin), position, color | Criados por trigger ao criar a organização (e semeados para orgs existentes). |
+| `pipeline_stages` | organization_id, kind (11 fixos, incl. `site_published`), name (renomeável por admin), position, color | Criados por trigger ao criar a organização (e semeados para orgs existentes). |
 | `pipeline_cards` | lead_id (único), stage_id, position `numeric`, entered_stage_at | Criado por trigger com o lead. Escrita **somente** via RPC `move_pipeline_card(card, stage, before, after)`: posição fracionária calculada a partir dos vizinhos validados no mesmo estágio; registra `stage_changed`. |
+| | | **Movimento automático** (triggers em `generation_jobs`, `prototypes`, `prototype_share_links` → `app.auto_move_lead`): só avança pela ordem fixa de `app.stage_rank`, com reversões restritas (despublicar, falha da geração, exclusão do último protótipo); registra `stage_changed` com `auto: true` e `reason`. |
 
 ### Protótipos e websites
 | Tabela | Colunas principais | Observações |

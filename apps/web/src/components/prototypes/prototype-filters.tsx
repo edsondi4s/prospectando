@@ -59,13 +59,13 @@ export function PrototypeFilters({ niches, places }: { niches: Option[]; places:
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Buscar por cliente, protótipo, nicho ou cidade"
+          placeholder="Buscar por cliente, nome, nicho ou cidade"
           aria-label="Buscar protótipos"
           className="pl-8"
           maxLength={100}
         />
       </form>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <NativeSelect aria-label="Nicho" value={params.get("niche") ?? ""} onChange={(e) => update("niche", e.target.value || null)}>
           <option value="">Todos os nichos</option>
           {niches.map((n) => (
@@ -87,12 +87,6 @@ export function PrototypeFilters({ niches, places }: { niches: Option[]; places:
           <option value="ai">Gerados com IA</option>
           <option value="template">Modelo pronto</option>
         </NativeSelect>
-        <NativeSelect aria-label="Status" value={params.get("status") ?? ""} onChange={(e) => update("status", e.target.value || null)}>
-          <option value="">Qualquer status</option>
-          <option value="draft">Rascunho</option>
-          <option value="published">Publicado</option>
-          <option value="archived">Arquivado</option>
-        </NativeSelect>
         <NativeSelect
           aria-label="Ordenação"
           className="col-span-2 md:col-span-1"
@@ -111,7 +105,9 @@ export function PrototypeFilters({ niches, places }: { niches: Option[]; places:
             size="sm"
             onClick={() => {
               setQ("")
-              startTransition(() => router.replace(pathname, { scroll: false }))
+              // Mantém o modo de visualização (lista ou miniaturas).
+              const view = params.get("view")
+              startTransition(() => router.replace(view ? `${pathname}?view=${view}` : pathname, { scroll: false }))
             }}
           >
             <X aria-hidden /> Limpar filtros

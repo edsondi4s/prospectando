@@ -1,9 +1,10 @@
 "use client"
 
 import { cn } from "@leadstudio/ui/cn"
+import { ChevronRight } from "lucide-react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
-import type * as React from "react"
+import { usePathname, useSearchParams } from "next/navigation"
+import * as React from "react"
 
 export function NavLink({
   href,
@@ -33,5 +34,99 @@ export function NavLink({
       {icon}
       <span className="truncate">{children}</span>
     </Link>
+  )
+}
+
+export interface NavNiche {
+  value: string
+  count: number
+}
+
+const countFmt = new Intl.NumberFormat("pt-BR")
+
+/**
+ * Item do menu com contador e uma seta que abre os nichos daquela lista;
+ * cada nicho leva à mesma lista já filtrada por ele.
+ */
+export function NavGroup({
+  href,
+  icon,
+  children,
+  count,
+  niches,
+  onNavigate,
+}: {
+  href: string
+  icon: React.ReactNode
+  children: React.ReactNode
+  count: number
+  niches: NavNiche[]
+  onNavigate?: () => void
+}) {
+  const pathname = usePathname()
+  const params = useSearchParams()
+  const here = pathname === href
+  const active = here || pathname.startsWith(`${href}/`)
+  const currentNiche = here ? params.get("niche") : null
+  const [open, setOpen] = React.useState(currentNiche !== null)
+  const listId = React.useId()
+  const label = typeof children === "string" ? children : "lista"
+
+  return (
+    <div>
+      <div
+        className={cn(
+          "group flex h-8 items-center rounded-md text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground",
+          active && !currentNiche && "bg-surface-2 text-foreground shadow-[inset_0_0_0_1px_var(--border)]",
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-label={`${open ? "Recolher" : "Mostrar"} nichos de ${label}`}
+          disabled={niches.length === 0}
+          className="flex h-8 w-6 shrink-0 items-center justify-center rounded-l-md pl-1 text-muted-foreground hover:text-foreground disabled:opacity-40 [&_svg]:size-3.5"
+        >
+          <ChevronRight aria-hidden className={cn("transition-transform", open && niches.length > 0 && "rotate-90")} />
+        </button>
+        <Link
+          href={href}
+          onClick={onNavigate}
+          aria-current={here && !currentNiche ? "page" : undefined}
+          className={cn("flex h-8 min-w-0 flex-1 items-center gap-2.5 pr-2.5 pl-1 [&_svg]:size-4 [&_svg]:shrink-0", active && "[&_svg]:text-primary-text")}
+        >
+          {icon}
+          <span className="truncate">{children}</span>
+          <span className="ml-auto rounded-full bg-surface-3 px-1.5 text-2xs leading-4 text-muted-foreground tabular-nums" aria-label={`${countFmt.format(count)} no total`}>
+            {countFmt.format(count)}
+          </span>
+        </Link>
+      </div>
+      {open && niches.length > 0 ? (
+        <ul id={listId} className="mt-0.5 ml-[1.375rem] grid gap-0.5 border-l border-border pl-2">
+          {niches.map((n) => {
+            const selected = currentNiche === n.value
+            return (
+              <li key={n.value}>
+                <Link
+                  href={`${href}?niche=${encodeURIComponent(n.value)}`}
+                  onClick={onNavigate}
+                  aria-current={selected ? "page" : undefined}
+                  className={cn(
+                    "flex h-7 items-center gap-2 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground",
+                    selected && "bg-surface-2 font-medium text-foreground",
+                  )}
+                >
+                  <span className="truncate">{n.value}</span>
+                  <span className="ml-auto text-2xs tabular-nums">{countFmt.format(n.count)}</span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      ) : null}
+    </div>
   )
 }

@@ -54,13 +54,25 @@ function isOverdue(remindAt: string, doneAt: string | null): boolean {
   return doneAt === null && new Date(remindAt).getTime() < Date.now()
 }
 
+const AUTO_REASONS: Record<string, string> = {
+  generation_started: "geração do site iniciada",
+  generation_failed: "a geração falhou",
+  prototype_ready: "protótipo pronto",
+  prototype_deleted: "protótipo excluído",
+  share_link_created: "link do protótipo criado",
+  site_published: "site publicado",
+  site_unpublished: "site tirado do ar",
+}
+
 function activityText(type: string, payload: unknown): string {
   const p = typeof payload === "object" && payload !== null ? (payload as Record<string, unknown>) : {}
   switch (type) {
     case "created":
       return `criou o lead (${SOURCE_LABELS[String(p.source)] ?? "origem desconhecida"})`
     case "stage_changed":
-      return `moveu de “${String(p.from_name ?? p.from)}” para “${String(p.to_name ?? p.to)}”`
+      return p.auto === true
+        ? `foi para “${String(p.to_name ?? p.to)}” automaticamente (${AUTO_REASONS[String(p.reason)] ?? "atualização do sistema"})`
+        : `moveu de “${String(p.from_name ?? p.from)}” para “${String(p.to_name ?? p.to)}”`
     case "owner_changed":
       return p.to ? "alterou o responsável" : "removeu o responsável"
     case "note_added":

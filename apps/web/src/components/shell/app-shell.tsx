@@ -3,11 +3,11 @@
 import { can, type OrgRole } from "@leadstudio/security"
 import { Button } from "@leadstudio/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@leadstudio/ui/dialog"
-import { BookOpenText, Columns3, LayoutDashboard, LayoutTemplate, Menu, Radar, ScrollText, Settings, Users, UsersRound } from "lucide-react"
+import { BookOpenText, Columns3, Globe, LayoutDashboard, LayoutTemplate, Menu, Radar, ScrollText, Settings, Users, UsersRound } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 import { LogoMark } from "../logo"
-import { NavLink } from "./nav-link"
+import { NavGroup, NavLink, type NavNiche } from "./nav-link"
 import { OrgSwitcher, type OrgOption } from "./org-switcher"
 import { UserMenu } from "./user-menu"
 
@@ -15,17 +15,24 @@ export interface ShellProps {
   current: OrgOption | null
   organizations: OrgOption[]
   user: { name: string; email: string }
+  /** Contagem e nichos de protótipos em andamento e de sites publicados. */
+  library?: { drafts: LibraryList; published: LibraryList } | null
   children: React.ReactNode
 }
 
-function SidebarContent({ current, organizations, user, onNavigate }: Omit<ShellProps, "children"> & { onNavigate?: () => void }) {
+export interface LibraryList {
+  count: number
+  niches: NavNiche[]
+}
+
+function SidebarContent({ current, organizations, user, library, onNavigate }: Omit<ShellProps, "children"> & { onNavigate?: () => void }) {
   const base = current ? `/o/${current.slug}` : null
   const role: OrgRole | null = current?.role ?? null
   return (
     <div className="flex h-full flex-col gap-4 p-3">
       <OrgSwitcher current={current} organizations={organizations} />
       {base ? (
-        <nav aria-label="Navegação principal" className="grid gap-5">
+        <nav aria-label="Navegação principal" className="-mx-1 grid min-h-0 content-start gap-5 overflow-y-auto px-1">
           <div className="grid gap-0.5">
             <NavLink href={base} exact icon={<LayoutDashboard />} onNavigate={onNavigate}>
               Dashboard
@@ -44,9 +51,25 @@ function SidebarContent({ current, organizations, user, onNavigate }: Omit<Shell
             <NavLink href={`${base}/pipeline`} icon={<Columns3 />} onNavigate={onNavigate}>
               Pipeline
             </NavLink>
-            <NavLink href={`${base}/prototypes`} icon={<LayoutTemplate />} onNavigate={onNavigate}>
-              Protótipos
-            </NavLink>
+            {library ? (
+              <>
+                <NavGroup href={`${base}/prototypes`} icon={<LayoutTemplate />} count={library.drafts.count} niches={library.drafts.niches} onNavigate={onNavigate}>
+                  Protótipos
+                </NavGroup>
+                <NavGroup href={`${base}/sites`} icon={<Globe />} count={library.published.count} niches={library.published.niches} onNavigate={onNavigate}>
+                  Sites publicados
+                </NavGroup>
+              </>
+            ) : (
+              <>
+                <NavLink href={`${base}/prototypes`} icon={<LayoutTemplate />} onNavigate={onNavigate}>
+                  Protótipos
+                </NavLink>
+                <NavLink href={`${base}/sites`} icon={<Globe />} onNavigate={onNavigate}>
+                  Sites publicados
+                </NavLink>
+              </>
+            )}
           </div>
           <div className="grid gap-0.5">
             <p className="px-2.5 pb-1 text-2xs font-medium tracking-wide text-muted-foreground uppercase">Organização</p>
