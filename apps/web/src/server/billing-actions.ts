@@ -6,7 +6,7 @@ import Stripe from "stripe"
 import { z } from "zod"
 import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
 import { authorizeOrgAction } from "@/lib/auth"
-import { accountFlags, stripeClient } from "@/lib/billing/stripe"
+import { fetchAccountFlags, stripeClient } from "@/lib/billing/stripe"
 import { subscriptionPayload } from "@/lib/billing/stripe-map"
 import { publicEnv } from "@/lib/env"
 import { logger } from "@/lib/logger"
@@ -41,11 +41,20 @@ export async function connectStripeAction(input: unknown): Promise<ActionResult<
   try {
     let accountId = current?.stripe_account_id ?? null
     if (!accountId) {
-      // Conta com painel próprio do Stripe (a organização administra tudo lá).
-      const account = await stripe.accounts.create({
-        country: "BR",
-        controller: { stripe_dashboard: { type: "full" }, fees: { payer: "account" }, losses: { payments: "stripe" } },
-        business_profile: { name: ctx.org.name },
+      // Accounts v2: conta com painel próprio do Stripe (a organização administra
+      // tudo lá), taxas e perdas com a própria conta/Stripe, recebendo por cartão.
+      const account = await stripe.v2.core.accounts.create({
+        display_name: ctx.org.name.slice(0, 100),
+        contact_email: ctx.user.email ?? undefined,
+        identity: { country: "br" },
+        dashboard: "full",
+        defaults: {
+          currency: "brl",
+          locales: ["pt-BR"],
+          responsibilities: { fees_collector: "stripe", losses_collector: "stripe" },
+        },
+        configuration: { merchant: { capabilities: { card_payments: { requested: true } } } },
+        include: ["configuration.merchant", "requirements"],
         metadata: { organizationId: ctx.org.id },
       })
       accountId = account.id
@@ -56,11 +65,12 @@ export async function connectStripeAction(input: unknown): Promise<ActionResult<
       }
     }
     const base = `${publicEnv().NEXT_PUBLIC_APP_URL}/o/${ctx.org.slug}/settings/billing`
-    const link = await stripe.accountLinks.create({
+    const link = await stripe.v2.core.accountLinks.create({
       account: accountId,
-      type: "account_onboarding",
-      refresh_url: `${base}?stripe=refresh`,
-      return_url: `${base}?stripe=return`,
+      use_case: {
+        type: "account_onboarding",
+        account_onboarding: { refresh_url: `${base}?stripe=refresh`, return_url: `${base}?stripe=return` },
+      },
     })
     return success({ url: link.url })
   } catch (error) {
@@ -84,16 +94,22 @@ function stripeErrorMessage(error: unknown): string {
 }
 
 /** Atualiza a situação da conta conectada (ao voltar do cadastro no Stripe). */
-export async function refreshStripeAccount(orgId: string): Promise<void> {
+export async function refreshStripeAccount(orgId: string, options: { onlyIfPending?: boolean } = {}): Promise<void> {
   const ctx = await authorizeOrgAction(orgId, "billing.read")
   const stripe = stripeClient()
   const admin = createAdminClient()
   if (!ctx || !stripe || !admin) return
   const supabase = await createClient()
-  const { data } = await supabase.from("billing_accounts").select("stripe_account_id").eq("organization_id", ctx.org.id).maybeSingle()
+  const { data } = await supabase
+    .from("billing_accounts")
+    .select("stripe_account_id, charges_enabled, payouts_enabled, details_submitted")
+    .eq("organization_id", ctx.org.id)
+    .maybeSingle()
   if (!data?.stripe_account_id) return
+  // Conta já liberada: o webhook mantém atualizado, sem consultar o Stripe a cada visita.
+  if (options.onlyIfPending && data.charges_enabled && data.payouts_enabled && data.details_submitted) return
   try {
-    const flags = accountFlags(await stripe.accounts.retrieve(data.stripe_account_id))
+    const flags = await fetchAccountFlags(stripe, data.stripe_account_id)
     await admin.rpc("billing_account_status", { p_account: data.stripe_account_id, p_charges: flags.charges, p_payouts: flags.payouts, p_details: flags.details })
   } catch (error) {
     logger.warn({ err: error }, "stripe: não foi possível atualizar a conta")

@@ -71,3 +71,22 @@ export function invoicePayload(invoice: Stripe.Invoice): Record<string, string |
     createdAt: invoice.created,
   }
 }
+
+export interface AccountFlags {
+  charges: boolean
+  payouts: boolean
+  details: boolean
+}
+
+/**
+ * Situação da conta conectada (Accounts v2), no formato gravado no banco:
+ * cartão ativo → pode cobrar; saldo com saques ativos → pode transferir;
+ * nada pendente agora → dados enviados.
+ */
+export function accountFlags(account: Stripe.V2.Core.Account): AccountFlags {
+  const caps = account.configuration?.merchant?.capabilities
+  const charges = caps?.card_payments?.status === "active"
+  const payouts = caps?.stripe_balance?.payouts?.status === "active"
+  const due = account.requirements?.summary?.minimum_deadline?.status
+  return { charges, payouts, details: charges || (due !== "currently_due" && due !== "past_due") }
+}

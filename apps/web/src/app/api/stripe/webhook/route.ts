@@ -1,6 +1,6 @@
 import { revalidateTag } from "next/cache"
 import type Stripe from "stripe"
-import { accountFlags, stripeClient } from "@/lib/billing/stripe"
+import { fetchAccountFlags, stripeClient } from "@/lib/billing/stripe"
 import { invoicePayload, invoiceSubscriptionId, subscriptionPayload } from "@/lib/billing/stripe-map"
 import { serverEnv } from "@/lib/env"
 import { logger } from "@/lib/logger"
@@ -47,7 +47,8 @@ async function syncSubscription(admin: Admin, stripe: Stripe, account: string, s
 
 async function handle(event: Stripe.Event, admin: Admin, stripe: Stripe, account: string): Promise<boolean> {
   if (event.type === "account.updated") {
-    const flags = accountFlags(event.data.object)
+    // Conta criada pela API v2: a situação vem da própria conta, consultada na hora.
+    const flags = await fetchAccountFlags(stripe, account)
     await rpcOrThrow(admin.rpc("billing_account_status", { p_account: account, p_charges: flags.charges, p_payouts: flags.payouts, p_details: flags.details }))
     return false
   }

@@ -5,7 +5,7 @@
 **Alternativas.**
 1. Uma conta Stripe da plataforma recebendo tudo e repassando: a plataforma vira intermediária financeira (repasse, nota, risco).
 2. Cada organização colar a própria chave secreta do Stripe: guarda segredo de terceiros no banco e pede ao usuário para lidar com chaves.
-3. **Stripe Connect**: a plataforma cria uma conta conectada por organização (`controller`: painel completo, taxas e perdas com a conta), e o cadastro (CPF/CNPJ, banco) é feito na página do Stripe.
+3. **Stripe Connect (Accounts v2)**: a plataforma cria uma conta conectada por organização (`POST /v2/core/accounts`: `dashboard: full`, `responsibilities` de taxas e perdas com o Stripe, configuração `merchant` com cartão), e o cadastro (CPF/CNPJ, banco) é feito na página do Stripe (`/v2/core/account_links`). O Stripe não aceita mais criar contas pela API v1 em integrações novas.
 
 **Decisão.** Alternativa 3.
 - "Conectar Stripe" (admin) cria a conta e abre o *onboarding* hospedado pelo Stripe. Nenhum dado bancário passa pelo painel.

@@ -2,6 +2,7 @@ import "server-only"
 
 import Stripe from "stripe"
 import { serverEnv } from "../env"
+import { accountFlags, type AccountFlags } from "./stripe-map"
 
 let client: Stripe | null = null
 
@@ -19,7 +20,8 @@ export function billingConfigured(): { stripe: boolean; webhook: boolean; admin:
   return { stripe: Boolean(env.STRIPE_SECRET_KEY), webhook: Boolean(env.STRIPE_WEBHOOK_SECRET), admin: Boolean(env.SUPABASE_SECRET_KEY) }
 }
 
-/** Situação da conta conectada, no formato gravado no banco. */
-export function accountFlags(account: Stripe.Account): { charges: boolean; payouts: boolean; details: boolean } {
-  return { charges: account.charges_enabled ?? false, payouts: account.payouts_enabled ?? false, details: account.details_submitted ?? false }
+/** Busca a conta conectada no Stripe e devolve a situação dela. */
+export async function fetchAccountFlags(stripe: Stripe, accountId: string): Promise<AccountFlags> {
+  const account = await stripe.v2.core.accounts.retrieve(accountId, { include: ["configuration.merchant", "requirements"] })
+  return accountFlags(account)
 }

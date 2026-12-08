@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { csvRow, monthKey, summarizeFinance } from "./finance"
 import { formatPrice, monthlyCents, parseMoneyToCents, subscriptionLive } from "./format"
 import { proposalHtml, renderProposal, whatsappNumber, whatsappUrl } from "./proposal"
-import { invoicePayload, mapStatus, subscriptionPayload } from "./stripe-map"
+import { accountFlags, invoicePayload, mapStatus, subscriptionPayload } from "./stripe-map"
 
 const nbsp = (s: string) => s.replace(/\s/g, " ")
 
@@ -161,5 +161,17 @@ describe("stripe-map", () => {
     expect(invoicePayload(base)).toBeNull()
     const withSub = { ...base, parent: { subscription_details: { subscription: "sub_1" } }, amount_due: 10, amount_paid: 10 } as unknown as Stripe.Invoice
     expect(invoicePayload(withSub)).toMatchObject({ invoiceId: "in_1", subscriptionId: "sub_1", paidAt: 1 })
+  })
+
+  it("lê a situação da conta conectada (Accounts v2)", () => {
+    const acct = (card: string, payouts: string, due?: string) =>
+      ({
+        configuration: { merchant: { capabilities: { card_payments: { status: card }, stripe_balance: { payouts: { status: payouts } } } } },
+        requirements: due ? { summary: { minimum_deadline: { status: due } } } : {},
+      }) as unknown as Stripe.V2.Core.Account
+    expect(accountFlags(acct("active", "active"))).toEqual({ charges: true, payouts: true, details: true })
+    expect(accountFlags(acct("pending", "pending", "currently_due"))).toEqual({ charges: false, payouts: false, details: false })
+    expect(accountFlags(acct("pending", "pending", "eventually_due"))).toEqual({ charges: false, payouts: false, details: true })
+    expect(accountFlags({} as Stripe.V2.Core.Account)).toEqual({ charges: false, payouts: false, details: true })
   })
 })

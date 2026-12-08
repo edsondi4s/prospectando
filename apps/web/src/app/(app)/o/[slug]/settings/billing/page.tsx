@@ -21,6 +21,7 @@ export default async function BillingSettingsPage({
   const { stripe } = await searchParams
   // Voltando do cadastro no Stripe: atualiza a situação da conta na hora.
   if (stripe === "return" || stripe === "refresh") await refreshStripeAccount(ctx.org.id)
+  else await refreshStripeAccount(ctx.org.id, { onlyIfPending: true })
 
   const supabase = await createClient()
   const [{ data: account }, { data: plans }] = await Promise.all([
