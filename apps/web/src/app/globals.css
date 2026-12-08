@@ -547,3 +547,9 @@ html:has(.site-loader:not([data-contained]):not([data-state="out"])) { overflow:
   .site-menu[open] .site-menu-full, .site-menu[open] .site-menu-link, .site-menu[open] .site-menu-full-cta { animation: site-fade-in 0.2s ease both; animation-delay: 0s; }
   .site-menu-link:hover, .site-menu-link:focus-visible { translate: none; }
 }
+
+/* Barra de rolagem fina, sem setas (quadros e colunas do painel). */
+@utility scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent) transparent;
+}

@@ -229,6 +229,30 @@ export function PipelineBoard({
 
   const active = activeId ? cardById.get(activeId) : undefined
 
+  // O quadro vai do ponto onde começa até o fim da tela (com uma folga), sem
+  // criar rolagem na página: cada coluna rola por dentro.
+  const boardRef = React.useRef<HTMLDivElement>(null)
+  const [boardHeight, setBoardHeight] = React.useState<number | null>(null)
+  React.useLayoutEffect(() => {
+    const el = boardRef.current
+    if (!el) return
+    const fit = () => {
+      const rect = el.getBoundingClientRect()
+      const top = rect.top + window.scrollY
+      // Espaço da página abaixo do quadro (margens do conteúdo).
+      const below = Math.max(0, document.documentElement.scrollHeight - (rect.bottom + window.scrollY))
+      setBoardHeight(Math.max(352, Math.floor(window.innerHeight - top - below)))
+    }
+    fit()
+    window.addEventListener("resize", fit)
+    const ro = new ResizeObserver(fit)
+    if (el.parentElement) ro.observe(el.parentElement)
+    return () => {
+      window.removeEventListener("resize", fit)
+      ro.disconnect()
+    }
+  }, [])
+
   return (
     <DndContext
       sensors={sensors}
@@ -249,7 +273,9 @@ export function PipelineBoard({
       }}
     >
       <div
-        className="-mx-4 h-[calc(100dvh-12rem)] min-h-[26rem] overflow-x-auto overflow-y-hidden px-4 pb-3 sm:-mx-8 sm:px-8 lg:h-[calc(100dvh-13.5rem)]"
+        ref={boardRef}
+        style={boardHeight ? { height: boardHeight } : undefined}
+        className="scroll-thin -mx-4 h-[calc(100dvh-14rem)] min-h-[22rem] overflow-x-auto overflow-y-hidden px-4 pb-2 sm:-mx-8 sm:px-8"
         role="region"
         aria-label="Quadro do pipeline"
         tabIndex={0}
@@ -309,7 +335,7 @@ function Column({
         </h2>
       </div>
       <SortableContext id={stage.id} items={ids} strategy={verticalListSortingStrategy} disabled={!canWrite}>
-        <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain p-2 [scrollbar-width:thin]">
+        <ul className="scroll-thin flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain p-2">
           {ids.map((id) => {
             const card = cardById.get(id)
             return card ? <SortableCard key={id} card={card} slug={slug} canWrite={canWrite} stages={stages} onMove={onMove} /> : null

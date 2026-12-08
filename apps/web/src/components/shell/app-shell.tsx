@@ -124,7 +124,7 @@ export function AppShell({ children, ...props }: ShellProps) {
         </DialogContent>
       </Dialog>
 
-      <main id="conteudo" className="min-w-0">
+      <main id="conteudo" className="min-w-0 overflow-x-clip">
         <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 sm:py-10 print:max-w-none print:p-0">{children}</div>
       </main>
     </div>
