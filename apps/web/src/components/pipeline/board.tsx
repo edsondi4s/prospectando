@@ -239,8 +239,9 @@ export function PipelineBoard({
     const fit = () => {
       const rect = el.getBoundingClientRect()
       const top = rect.top + window.scrollY
-      // Espaço da página abaixo do quadro (margens do conteúdo).
-      const below = Math.max(0, document.documentElement.scrollHeight - (rect.bottom + window.scrollY))
+      // Margem do conteúdo abaixo do quadro (o bloco que envolve a página).
+      const wrapper = el.closest("main")?.firstElementChild
+      const below = wrapper ? Math.max(0, wrapper.getBoundingClientRect().bottom - rect.bottom) : 24
       setBoardHeight(Math.max(352, Math.floor(window.innerHeight - top - below)))
     }
     fit()
@@ -275,7 +276,7 @@ export function PipelineBoard({
       <div
         ref={boardRef}
         style={boardHeight ? { height: boardHeight } : undefined}
-        className="scroll-thin -mx-4 h-[calc(100dvh-14rem)] min-h-[22rem] overflow-x-auto overflow-y-hidden px-4 pb-2 sm:-mx-8 sm:px-8"
+        className="scroll-thin relative -mx-4 h-[calc(100dvh-14rem)] min-h-[22rem] overflow-x-auto overflow-y-hidden px-4 pb-2 sm:-mx-8 sm:px-8"
         role="region"
         aria-label="Quadro do pipeline"
         tabIndex={0}
@@ -335,7 +336,7 @@ function Column({
         </h2>
       </div>
       <SortableContext id={stage.id} items={ids} strategy={verticalListSortingStrategy} disabled={!canWrite}>
-        <ul className="scroll-thin flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain p-2">
+        <ul className="scroll-thin relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain p-2">
           {ids.map((id) => {
             const card = cardById.get(id)
             return card ? <SortableCard key={id} card={card} slug={slug} canWrite={canWrite} stages={stages} onMove={onMove} /> : null

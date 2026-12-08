@@ -80,22 +80,11 @@ export function NavGroup({
           active && !currentNiche && "bg-surface-2 text-foreground shadow-[inset_0_0_0_1px_var(--border)]",
         )}
       >
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-label={`${open ? "Recolher" : "Mostrar"} nichos de ${label}`}
-          disabled={niches.length === 0}
-          className="flex h-8 w-6 shrink-0 items-center justify-center rounded-l-md pl-1 text-muted-foreground hover:text-foreground disabled:opacity-40 [&_svg]:size-3.5"
-        >
-          <ChevronRight aria-hidden className={cn("transition-transform", open && niches.length > 0 && "rotate-90")} />
-        </button>
         <Link
           href={href}
           onClick={onNavigate}
           aria-current={here && !currentNiche ? "page" : undefined}
-          className={cn("flex h-8 min-w-0 flex-1 items-center gap-2.5 pr-2.5 pl-1 [&_svg]:size-4 [&_svg]:shrink-0", active && "[&_svg]:text-primary-text")}
+          className={cn("flex h-8 min-w-0 flex-1 items-center gap-2.5 pr-1.5 pl-2.5 [&_svg]:size-4 [&_svg]:shrink-0", active && "[&_svg]:text-primary-text")}
         >
           {icon}
           <span className="truncate">{children}</span>
@@ -103,9 +92,20 @@ export function NavGroup({
             {countFmt.format(count)}
           </span>
         </Link>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-label={`${open ? "Recolher" : "Mostrar"} nichos de ${label}`}
+          disabled={niches.length === 0}
+          className="mr-1 flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground disabled:opacity-40 [&_svg]:size-3.5"
+        >
+          <ChevronRight aria-hidden className={cn("transition-transform", open && niches.length > 0 && "rotate-90")} />
+        </button>
       </div>
       {open && niches.length > 0 ? (
-        <ul id={listId} className="mt-0.5 ml-[1.375rem] grid gap-0.5 border-l border-border pl-2">
+        <ul id={listId} className="mt-0.5 ml-[1.0625rem] grid gap-0.5 border-l border-border pl-2">
           {niches.map((n) => {
             const selected = currentNiche === n.value
             return (
