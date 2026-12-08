@@ -87,10 +87,15 @@ function stripeErrorMessage(error: unknown): string {
   if (error instanceof Stripe.errors.StripeAuthenticationError) {
     return "A chave do Stripe (STRIPE_SECRET_KEY) foi recusada. Confira o valor na hospedagem e faça um novo deploy."
   }
-  if (error instanceof Stripe.errors.StripeInvalidRequestError || error instanceof Stripe.errors.StripePermissionError) {
-    return `O Stripe recusou o pedido: ${error.message.slice(0, 400)}`
+  if (error instanceof Stripe.errors.StripeConnectionError) {
+    return "O Stripe não respondeu. Tente novamente em instantes."
   }
-  return "O Stripe não respondeu. Tente novamente em instantes."
+  if (error instanceof Stripe.errors.StripeError) {
+    const code = [error.type, error.code].filter(Boolean).join(" / ")
+    return `O Stripe recusou o pedido (${code}): ${(error.message || "sem detalhes").slice(0, 400)}`
+  }
+  const name = error instanceof Error ? error.name : typeof error
+  return `Falha inesperada ao falar com o Stripe (${name}). Tente novamente; se continuar, envie esta mensagem ao suporte.`
 }
 
 /** Atualiza a situação da conta conectada (ao voltar do cadastro no Stripe). */
