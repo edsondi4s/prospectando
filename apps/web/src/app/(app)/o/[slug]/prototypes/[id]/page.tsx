@@ -15,7 +15,8 @@ import { PublishCard } from "@/components/prototypes/publish-card"
 import { ShareCard } from "@/components/prototypes/share-card"
 import { fontLabel, SitePreview } from "@/components/prototypes/site-preview"
 import { requireOrg } from "@/lib/auth"
-import { publicEnv, serverEnv } from "@/lib/env"
+import { serverEnv } from "@/lib/env"
+import { appOrigin } from "@/lib/request-origin"
 import { decryptShareToken, shareKey } from "@/lib/share-token"
 import { loadPublishView } from "@/lib/site-workspace"
 import { createClient } from "@/lib/supabase/server"
@@ -127,9 +128,10 @@ export default async function PrototypePage({
   const canShareLinks = can(ctx.role, "generation.request")
   const linkKey = shareKey(serverEnv().SHARE_LINK_KEY)
   const shareKeyConfigured = linkKey !== null
+  const origin = await appOrigin()
   const shareUrl = (linkId: string, ciphertext: string | null) => {
     const token = linkKey && ciphertext ? decryptShareToken(ciphertext, linkId, linkKey) : null
-    return token ? `${publicEnv().NEXT_PUBLIC_APP_URL}/p/${token}` : null
+    return token ? `${origin}/p/${token}` : null
   }
   const publishView = await loadPublishView(supabase, ctx.org.id, id)
   if (!publishView) notFound()

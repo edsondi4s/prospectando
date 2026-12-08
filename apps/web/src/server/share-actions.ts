@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
 import { authorizeOrgAction } from "@/lib/auth"
-import { publicEnv, serverEnv } from "@/lib/env"
+import { serverEnv } from "@/lib/env"
+import { appOrigin } from "@/lib/request-origin"
 import { logger } from "@/lib/logger"
 import { encryptShareToken, shareKey } from "@/lib/share-token"
 import { checkRateLimit } from "@/lib/rate-limit"
@@ -48,7 +49,8 @@ export async function createShareLinkAction(input: unknown): Promise<ActionResul
   }
 
   revalidatePath(`/o/${ctx.org.slug}/prototypes/${parsed.data.prototypeId}`)
-  return success({ url: `${publicEnv().NEXT_PUBLIC_APP_URL}/p/${row.token}`, expiresAt: row.expires_at }, "Link criado.")
+  const origin = await appOrigin()
+  return success({ url: `${origin}/p/${row.token}`, expiresAt: row.expires_at }, "Link criado.")
 }
 
 const revokeSchema = z.object({ orgId: uuidSchema, prototypeId: uuidSchema, linkId: uuidSchema })

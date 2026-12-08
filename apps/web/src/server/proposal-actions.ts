@@ -7,7 +7,8 @@ import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@
 import { authorizeOrgAction } from "@/lib/auth"
 import { proposalHtml, whatsappNumber, whatsappUrl } from "@/lib/billing/proposal"
 import { isEmailConfigured, sendEmail } from "@/lib/email"
-import { publicEnv, serverEnv } from "@/lib/env"
+import { serverEnv } from "@/lib/env"
+import { appOrigin } from "@/lib/request-origin"
 import { logger } from "@/lib/logger"
 import { getMyProfile } from "@/lib/profile"
 import { checkRateLimit } from "@/lib/rate-limit"
@@ -110,7 +111,8 @@ export async function sendProposalAction(input: unknown): Promise<ActionResult<{
     const { error } = await supabase.rpc("set_share_link_ciphertext", { p_link: link.link_id, p_ciphertext: encryptShareToken(link.token, link.link_id, key) })
     if (error) logger.warn({ err: error }, "proposta: link criado sem cópia cifrada")
   }
-  const previewUrl = `${publicEnv().NEXT_PUBLIC_APP_URL}/p/${link.token}`
+  const origin = await appOrigin()
+  const previewUrl = `${origin}/p/${link.token}`
   const body = d.body.replace(/\{\{\s*link\s*\}\}/gi, previewUrl)
   // Sem {{link}} no texto, o link vai ao final (a proposta sempre leva a prévia).
   const finalBody = body.includes(previewUrl) ? body : `${body}\n\n${previewUrl}`
