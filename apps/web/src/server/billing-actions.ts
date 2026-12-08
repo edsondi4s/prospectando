@@ -84,15 +84,17 @@ export async function connectStripeAction(input: unknown): Promise<ActionResult<
  * que falta na conta da plataforma (ex.: ativar o Connect) e não contém segredos.
  */
 function stripeErrorMessage(error: unknown): string {
-  if (error instanceof Stripe.errors.StripeAuthenticationError) {
+  if (error instanceof Stripe.errors.StripeAuthenticationError || (error as { statusCode?: unknown } | null)?.statusCode === 401) {
     return "A chave do Stripe (STRIPE_SECRET_KEY) foi recusada. Confira o valor na hospedagem e faça um novo deploy."
   }
   if (error instanceof Stripe.errors.StripeConnectionError) {
     return "O Stripe não respondeu. Tente novamente em instantes."
   }
-  if (error instanceof Stripe.errors.StripeError) {
-    const code = [error.type, error.code].filter(Boolean).join(" / ")
-    return `O Stripe recusou o pedido (${code}): ${(error.message || "sem detalhes").slice(0, 400)}`
+  // Sem depender de instanceof/nomes de classe (a compilação encurta os nomes).
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
+    const e = error as { message: string; code?: unknown; statusCode?: unknown; rawType?: unknown }
+    const code = [e.rawType, e.code, e.statusCode].filter((v) => typeof v === "string" || typeof v === "number").join(" / ")
+    return `O Stripe recusou o pedido${code ? ` (${code})` : ""}: ${(e.message || "sem detalhes").slice(0, 400)}`
   }
   const name = error instanceof Error ? error.name : typeof error
   return `Falha inesperada ao falar com o Stripe (${name}). Tente novamente; se continuar, envie esta mensagem ao suporte.`
