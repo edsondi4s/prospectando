@@ -2,6 +2,7 @@
 
 import { dbErrorMessage, toDbErrorCode } from "@leadstudio/db"
 import { revalidatePath, updateTag } from "next/cache"
+import Stripe from "stripe"
 import { z } from "zod"
 import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
 import { authorizeOrgAction } from "@/lib/auth"
@@ -64,8 +65,22 @@ export async function connectStripeAction(input: unknown): Promise<ActionResult<
     return success({ url: link.url })
   } catch (error) {
     logger.error({ err: error }, "stripe: falha ao iniciar conexão")
-    return failure("O Stripe não respondeu. Tente novamente em instantes.")
+    return failure(stripeErrorMessage(error))
   }
+}
+
+/**
+ * Mensagem para o admin a partir do erro do Stripe. O texto do Stripe explica o
+ * que falta na conta da plataforma (ex.: ativar o Connect) e não contém segredos.
+ */
+function stripeErrorMessage(error: unknown): string {
+  if (error instanceof Stripe.errors.StripeAuthenticationError) {
+    return "A chave do Stripe (STRIPE_SECRET_KEY) foi recusada. Confira o valor na hospedagem e faça um novo deploy."
+  }
+  if (error instanceof Stripe.errors.StripeInvalidRequestError || error instanceof Stripe.errors.StripePermissionError) {
+    return `O Stripe recusou o pedido: ${error.message.slice(0, 400)}`
+  }
+  return "O Stripe não respondeu. Tente novamente em instantes."
 }
 
 /** Atualiza a situação da conta conectada (ao voltar do cadastro no Stripe). */
