@@ -25,7 +25,12 @@ export const PUBLIC_OVERPASS_URLS = [
   DEFAULT_OVERPASS_URL,
   "https://overpass.private.coffee/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ] as const
+/** Pausa antes da segunda rodada, quando todas as instâncias falharam por instabilidade. */
+export const OVERPASS_RETRY_DELAY_MS = 2_000
+/** Falhas passageiras (da instância, não da consulta): vale tentar de novo. */
+const TRANSIENT: ReadonlySet<OsmErrorCode> = new Set(["busy", "unavailable", "rate_limited", "invalid_response"])
 export const DEFAULT_NOMINATIM_URL = "https://nominatim.openstreetmap.org"
 export const OSM_ATTRIBUTION = "© colaboradores do OpenStreetMap (ODbL)"
 export const OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright"
@@ -535,6 +540,7 @@ const GEOCODE_TTL_MS = 24 * 60 * 60 * 1000
 const RESULT_TTL_MS = 10 * 60 * 1000
 const RESULT_CACHE_MAX = 100
 const UNHEALTHY_MS = 3 * 60 * 1000
+const NOMINATIM_TIMEOUT_MS = 15_000
 const GEOCODE_CACHE_MAX = 500
 
 /** Classifica uma página de erro (não JSON) devolvida por uma instância pública. */
@@ -590,11 +596,18 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
   /** Serializa as chamadas do processo e respeita 1 requisição/s (política do Nominatim). */
   function nominatim(params: Record<string, string>): Promise<unknown> {
     const run = nominatimQueue.then(async () => {
-      const wait = lastNominatim + interval - now()
-      if (wait > 0) await sleep(wait)
-      lastNominatim = now()
       const query = new URLSearchParams({ format: "jsonv2", limit: "1", countrycodes: "br", "accept-language": "pt-BR", ...params })
-      return request(`${nominatimUrl}/search?${query.toString()}`, { method: "GET" }, "Nominatim")
+      // Até 3 tentativas em falhas passageiras, respeitando o intervalo mínimo entre chamadas.
+      for (let attempt = 0; ; attempt++) {
+        const wait = lastNominatim + interval * (attempt + 1) - now()
+        if (wait > 0) await sleep(wait)
+        lastNominatim = now()
+        try {
+          return await request(`${nominatimUrl}/search?${query.toString()}`, { method: "GET" }, "Nominatim", NOMINATIM_TIMEOUT_MS)
+        } catch (error) {
+          if (attempt >= 2 || !(error instanceof OsmError) || !TRANSIENT.has(error.code) || error.code === "invalid_response") throw error
+        }
+      }
     })
     nominatimQueue = run.catch(() => undefined)
     return run
@@ -665,12 +678,29 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
     const hit = resultCache.get(query)
     if (hit && now() - hit.at < RESULT_TTL_MS) return hit.value
     const body = new URLSearchParams({ data: query }).toString()
-    const ordered = [...overpassUrls].sort((a, b) => Number((unhealthyUntil.get(a) ?? 0) > now()) - Number((unhealthyUntil.get(b) ?? 0) > now()))
-    const cancel = new AbortController()
     const attempts: OverpassAttempt[] = []
     const started = Date.now()
+    const ordered = [...overpassUrls].sort((a, b) => Number((unhealthyUntil.get(a) ?? 0) > now()) - Number((unhealthyUntil.get(b) ?? 0) > now()))
 
-    const json = await new Promise<unknown>((resolve, reject) => {
+    let json: unknown
+    try {
+      json = await race(ordered, body, requestTimeoutMs, attempts, started)
+    } catch (error) {
+      // Todas falharam por instabilidade: uma segunda rodada depois de uma pausa curta.
+      if (!(error instanceof OsmError) || !TRANSIENT.has(error.code)) throw error
+      await sleep(OVERPASS_RETRY_DELAY_MS)
+      json = await race([...overpassUrls], body, requestTimeoutMs, attempts, started)
+    }
+
+    if (resultCache.size >= RESULT_CACHE_MAX) resultCache.delete(resultCache.keys().next().value as string)
+    resultCache.set(query, { at: now(), value: json })
+    return json
+  }
+
+  /** Uma rodada pelas instâncias (ver runOverpass). */
+  function race(ordered: string[], body: string, requestTimeoutMs: number, attempts: OverpassAttempt[], started: number): Promise<unknown> {
+    const cancel = new AbortController()
+    return new Promise<unknown>((resolve, reject) => {
       let next = 0
       let pending = 0
       let settled = false
@@ -726,10 +756,6 @@ export function createOsmClient(options: OsmClientOptions): OsmClient {
       }
       launch()
     })
-
-    if (resultCache.size >= RESULT_CACHE_MAX) resultCache.delete(resultCache.keys().next().value as string)
-    resultCache.set(query, { at: now(), value: json })
-    return json
   }
 
   async function searchByText(keyword: string, regionText: string, maxResults: number | undefined): Promise<OsmSearchResult> {

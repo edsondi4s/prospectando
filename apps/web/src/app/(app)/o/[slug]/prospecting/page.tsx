@@ -9,6 +9,8 @@ import { requireOrg } from "@/lib/auth"
 import { createClient } from "@/lib/supabase/server"
 
 export const metadata: Metadata = { title: "Prospecção" }
+/** A busca (Server Action desta página) pode fazer duas rodadas pelas instâncias públicas do Overpass. */
+export const maxDuration = 120
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" })
 

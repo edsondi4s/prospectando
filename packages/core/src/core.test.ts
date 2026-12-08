@@ -13,6 +13,8 @@ import {
   parseNominatimResponse,
   parseOutline,
   parseOverpassResponse,
+  OVERPASS_RETRY_DELAY_MS,
+  PUBLIC_OVERPASS_URLS,
 } from "./osm"
 import { computeOpportunityScore, SCORE_VERSION, scoreBand } from "./scoring"
 
@@ -387,11 +389,34 @@ describe("osm: cliente", () => {
 
   it("registra as tentativas de cada instância quando todas falham", async () => {
     const fetch = fakeFetch(() => new Response("", { status: 504 }))
-    const client = createOsmClient({ userAgent: "x", fetch })
+    const sleep = vi.fn(async () => {})
+    const client = createOsmClient({ userAgent: "x", fetch, sleep })
     const error = await client.search({ keyword: "padaria", center: { latitude: -23.55, longitude: -46.63 } }).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(OsmError)
     expect((error as OsmError).code).toBe("busy")
-    expect((error as OsmError).attempts.map((a) => [a.code, a.status])).toEqual([["busy", 504], ["busy", 504], ["busy", 504]])
+    // Duas rodadas pelas instâncias públicas, com uma pausa entre elas.
+    expect((error as OsmError).attempts).toHaveLength(PUBLIC_OVERPASS_URLS.length * 2)
+    expect((error as OsmError).attempts.every((a) => a.code === "busy" && a.status === 504)).toBe(true)
+    expect(sleep).toHaveBeenCalledWith(OVERPASS_RETRY_DELAY_MS)
+  })
+
+  it("segunda rodada recupera quando as instâncias voltam", async () => {
+    let calls = 0
+    const fetch = fakeFetch(() => (++calls <= PUBLIC_OVERPASS_URLS.length ? new Response("", { status: 502 }) : new Response(JSON.stringify(overpassOk), { status: 200 })))
+    const client = createOsmClient({ userAgent: "x", fetch, sleep: async () => {} })
+    const r = await client.search({ keyword: "padaria", center: { latitude: -23.55, longitude: -46.63 } })
+    expect(r.places).toHaveLength(1)
+  })
+
+  it("tenta o Nominatim de novo em falha passageira", async () => {
+    let n = 0
+    const fetch = fakeFetch((url) => {
+      if (url.includes("nominatim")) return ++n === 1 ? new Response("", { status: 503 }) : new Response("[]", { status: 200 })
+      return new Response(JSON.stringify(overpassOk), { status: 200 })
+    })
+    const client = createOsmClient({ userAgent: "x", fetch, sleep: async () => {} })
+    await expect(client.geocode("Lugar Nenhum")).resolves.toBeNull()
+    expect(n).toBe(2)
   })
 
   it("instância que responde página de erro (200, não JSON) não interrompe a busca", async () => {
@@ -436,14 +461,15 @@ describe("osm: cliente", () => {
 
   it("mapeia erros HTTP, timeout do Overpass e rede", async () => {
     const center = { latitude: 0, longitude: 0 }
-    const c429 = createOsmClient({ userAgent: "x", fetch: fakeFetch(() => new Response("", { status: 429 })) })
+    const sleep = async () => {}
+    const c429 = createOsmClient({ userAgent: "x", sleep, fetch: fakeFetch(() => new Response("", { status: 429 })) })
     await expect(c429.search({ keyword: "padaria", center })).rejects.toMatchObject({ code: "rate_limited" })
     // 629: bloqueio/limite das instâncias da OSMF (Varnish)
-    const c629 = createOsmClient({ userAgent: "x", fetch: fakeFetch(() => ({ ok: false, status: 629 }) as Response) })
+    const c629 = createOsmClient({ userAgent: "x", sleep, fetch: fakeFetch(() => ({ ok: false, status: 629 }) as Response) })
     await expect(c629.search({ keyword: "padaria", center })).rejects.toMatchObject({ code: "rate_limited" })
-    const remark = createOsmClient({ userAgent: "x", fetch: fakeFetch(() => new Response(JSON.stringify({ elements: [], remark: "runtime error: Query timed out" }))) })
+    const remark = createOsmClient({ userAgent: "x", sleep, fetch: fakeFetch(() => new Response(JSON.stringify({ elements: [], remark: "runtime error: Query timed out" }))) })
     await expect(remark.search({ keyword: "padaria", center })).rejects.toMatchObject({ code: "timeout" })
-    const net = createOsmClient({ userAgent: "x", fetch: vi.fn(async () => { throw new TypeError("fetch failed") }) })
+    const net = createOsmClient({ userAgent: "x", sleep, fetch: vi.fn(async () => { throw new TypeError("fetch failed") }) })
     await expect(net.search({ keyword: "padaria", center })).rejects.toMatchObject({ code: "unavailable" })
   })
 
@@ -466,9 +492,9 @@ describe("osm: cliente", () => {
     expect(urls).toEqual(["https://overpass.private.coffee/api/interpreter"])
 
     const only = fakeFetch(() => new Response("", { status: 504 }))
-    const custom = createOsmClient({ userAgent: "x", fetch: only, overpassUrl: "https://meu-overpass.example/api/interpreter" })
+    const custom = createOsmClient({ userAgent: "x", fetch: only, sleep: async () => {}, overpassUrl: "https://meu-overpass.example/api/interpreter" })
     await expect(custom.search({ keyword: "padaria", center })).rejects.toMatchObject({ code: "busy" })
-    expect(only).toHaveBeenCalledTimes(1)
+    expect(only).toHaveBeenCalledTimes(2)
   })
 
   it("aceita somente URLs https para os serviços", () => {
