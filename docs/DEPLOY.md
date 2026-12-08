@@ -110,3 +110,9 @@ supabase start && supabase db reset             # requer Docker
 pnpm dev
 ```
 Sem Docker: `pnpm test:db` executa migrations + pgTAP em um Postgres local (`DATABASE_URL_ADMIN`).
+
+## Pendências de produção (configurar depois)
+1. **E-mails (Resend)**: SMTP no leadstudio-prod e template de confirmação com `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email` (funciona em qualquer aparelho).
+2. **Worker + Redis de produção**: hospedar o worker (Railway ou similar) e um Redis próprio de prod (ex.: Upstash, plano pago por causa do consumo do BullMQ); separar `REDIS_URL` de Production e Preview na Vercel.
+3. **Stripe live**: chaves live em Production, webhook live para `https://prospectando-web.vercel.app/api/stripe/webhook`, reconectar a conta e criar os planos em prod.
+4. **Promover `develop` → `main`** por PR (inclui a mensagem de confirmação em outro aparelho).
