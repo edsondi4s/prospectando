@@ -8,6 +8,8 @@ export const metadata: Metadata = { title: "Entrar" }
 
 const NOTICES: Record<string, string> = {
   link_invalid: "O link é inválido ou expirou. Solicite um novo.",
+  code_unverified:
+    "Não conseguimos concluir o login por este link — isso acontece ao abrir o e-mail em outro aparelho ou navegador. Se era a confirmação de cadastro, seu e-mail provavelmente já foi confirmado: entre com sua senha.",
 }
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
