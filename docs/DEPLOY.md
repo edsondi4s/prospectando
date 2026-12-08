@@ -1,11 +1,31 @@
 # Deploy e ambientes
 
 ## Ambientes
-| Ambiente | Supabase | App web | Observações |
-|---|---|---|---|
-| Desenvolvimento | `supabase start` (Docker) ou projeto `leadstudio-dev` | `pnpm dev` | Templates de e-mail locais em `supabase/templates` |
-| Homologação | projeto `leadstudio-staging` | Vercel (Preview/Staging) | Deploy automático a partir de `main` |
-| Produção | projeto `leadstudio-prod` (PITR ativo) | Vercel (Production) | Promoção manual com aprovação |
+| | Desenvolvimento | Produção |
+|---|---|---|
+| Branch | `develop` | `main` |
+| Vercel | Preview (domínio fixo `prospectando-dev.vercel.app` ligado à branch `develop`) | Production (`prospectando-web.vercel.app`) |
+| Supabase | projeto de desenvolvimento | projeto de produção |
+| Stripe | modo teste (`sk_test_`, webhook de teste) | modo real (`sk_live_`, webhook live) |
+| Redis / worker | próprios de dev | próprios de produção |
+| Sites publicados | `SITES_ROOT_DOMAIN` vazio ou domínio de testes | domínio real dos sites |
+
+Local: `pnpm dev` com `.env.local` apontando para o projeto de desenvolvimento.
+
+### Fluxo
+1. Todo trabalho vai para `develop` → a Vercel publica em `prospectando-dev.vercel.app`.
+2. Testar em dev (Stripe em modo teste).
+3. Migrations novas: aplicar no Supabase de dev durante o trabalho; **em produção, aplicar antes do merge** (o código novo pode depender delas).
+4. Pull Request `develop` → `main`; com o CI verde e aprovado, a Vercel publica em produção.
+5. Nunca fazer push direto na `main` (proteja a branch em *Settings → Branches* do GitHub).
+
+### Configuração única
+- **GitHub**: branch padrão `main`; proteção da `main` (exigir PR e CI).
+- **Vercel**: *Settings → Git → Production Branch* = `main`; *Settings → Domains* → `prospectando-dev.vercel.app` ligado ao Git branch `develop`.
+- **Variáveis** (*Settings → Environment Variables*): cada uma duas vezes, uma só em **Production** e outra só em **Preview**, com os valores do ambiente: `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `REDIS_URL`, `SHARE_LINK_KEY`, `RESEND_API_KEY`, `SITES_ROOT_DOMAIN` etc. Segredos como *Sensitive*. Mudou variável → novo deploy (as `NEXT_PUBLIC_` entram no build).
+- **Supabase**: em cada projeto, *Authentication → URL Configuration* com o endereço do próprio ambiente (Site URL e Redirect URLs). Sem isso, login e cadastro em dev voltam para produção.
+- **Stripe**: um webhook (eventos de contas conectadas, lista na seção 2) por ambiente: teste → `https://prospectando-dev.vercel.app/api/stripe/webhook`; live → `https://prospectando-web.vercel.app/api/stripe/webhook`. Ativar o Connect também no modo live.
+- **Worker** (Railway): um serviço por ambiente, cada um com Supabase e Redis do seu ambiente (dev é opcional se não for gerar sites por IA lá).
 
 ## 1. Supabase (por ambiente)
 > `leadstudio-dev` (ref `mvoqoacakzmvldzhoknc`, us-east-1) já está com todas as migrations aplicadas (incluindo a da Etapa 4). Faltam os passos 2–7 no painel.
