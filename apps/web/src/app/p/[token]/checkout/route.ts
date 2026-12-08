@@ -41,12 +41,13 @@ function back(url: string, status: string): Response {
 export async function POST(request: Request, { params }: { params: Promise<{ token: string }> }): Promise<Response> {
   const { token } = await params
   if (!TOKEN.test(token)) return new Response("Link inválido.", { status: 404 })
-  const appUrl = publicEnv().NEXT_PUBLIC_APP_URL
-  const page = `${appUrl}/p/${token}`
-
-  // Só o formulário da própria prévia (mesma origem) abre o pagamento.
+  // Só o formulário da própria prévia (mesma origem) abre o pagamento. Vale o
+  // endereço configurado e o endereço que recebeu o pedido (ex.: *.vercel.app).
+  const allowed = new Set([new URL(request.url).origin, new URL(publicEnv().NEXT_PUBLIC_APP_URL).origin])
   const origin = request.headers.get("origin")
-  if (origin && origin !== new URL(appUrl).origin) return new Response("Origem não permitida.", { status: 403 })
+  if (origin && !allowed.has(origin)) return new Response("Origem não permitida.", { status: 403 })
+  if (request.headers.get("sec-fetch-site") === "cross-site") return new Response("Origem não permitida.", { status: 403 })
+  const page = `${origin ?? new URL(request.url).origin}/p/${token}`
   if (!(await checkRateLimit("checkout", token))) return back(page, "limite")
 
   const stripe = stripeClient()
