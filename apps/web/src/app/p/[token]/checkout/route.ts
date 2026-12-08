@@ -44,10 +44,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   // Só o formulário da própria prévia (mesma origem) abre o pagamento. Vale o
   // endereço configurado e o endereço que recebeu o pedido (ex.: *.vercel.app).
   const allowed = new Set([new URL(request.url).origin, new URL(publicEnv().NEXT_PUBLIC_APP_URL).origin])
+  // A prévia usa referrer "no-referrer", então o navegador manda Origin "null";
+  // nesse caso vale o Sec-Fetch-Site, que o navegador preenche e a página não controla.
   const origin = request.headers.get("origin")
-  if (origin && !allowed.has(origin)) return new Response("Origem não permitida.", { status: 403 })
-  if (request.headers.get("sec-fetch-site") === "cross-site") return new Response("Origem não permitida.", { status: 403 })
-  const page = `${origin ?? new URL(request.url).origin}/p/${token}`
+  const fetchSite = request.headers.get("sec-fetch-site")
+  const sameSite = fetchSite === null || fetchSite === "same-origin" || fetchSite === "none"
+  const originOk = origin === null || allowed.has(origin) || (origin === "null" && fetchSite === "same-origin")
+  if (!sameSite || !originOk) return new Response("Origem não permitida.", { status: 403 })
+  const page = `${origin && origin !== "null" ? origin : new URL(request.url).origin}/p/${token}`
   if (!(await checkRateLimit("checkout", token))) return back(page, "limite")
 
   const stripe = stripeClient()
