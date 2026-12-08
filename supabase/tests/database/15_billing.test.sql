@@ -1,7 +1,7 @@
 -- Cobrança: planos, assinaturas (Stripe), carência, site suspenso e propostas.
 begin;
 \ir _helpers.psql
-select plan(22);
+select plan(25);
 
 create temp table ids (k text primary key, v uuid) on commit drop;
 grant all on ids to authenticated, anon, service_role;
@@ -16,7 +16,9 @@ with r as (select * from public.create_template_prototype((select v from ids whe
     "pages": [{"path": "/", "title": "Início", "seo": {"title": "x", "description": "y"}, "root": {"id": "n1", "type": "page", "props": {}}}]}'::jsonb,
   '{}'::jsonb, 'bill-proto-0001'))
 insert into ids select 'proto', prototype_id from r;
-select lives_ok(format('select * from public.publish_prototype(%L, %L)', (select v from ids where k = 'proto'), 'padaria-bill'), 'publica');
+select throws_ok(format('select * from public.publish_prototype(%L, %L)', (select v from ids where k = 'proto'), 'padaria-bill'), 'P0001', null,
+  'sem assinatura não publica');
+select is(public.prototype_subscription_live((select v from ids where k = 'proto')), false, 'equipe vê que falta a assinatura');
 
 -- Modelo padrão criado com a organização.
 select is((select count(*)::int from public.proposal_templates where organization_id = (select v from ids where k = 'org') and is_default), 1,
@@ -61,6 +63,11 @@ reset role;
 select ok((select billing_required from public.prototypes where id = (select v from ids where k = 'proto')), 'assinatura paga liga “exige assinatura”');
 select is((select s.kind::text from public.pipeline_cards c join public.pipeline_stages s on s.id = c.stage_id
   where c.lead_id = (select v from ids where k = 'lead')), 'won', 'assinatura paga → Fechado');
+select tests.authenticate_as((select v from ids where k = 'admin'));
+select lives_ok(format('select * from public.publish_prototype(%L, %L)', (select v from ids where k = 'proto'), 'padaria-bill'), 'com assinatura ativa publica');
+select tests.clear_authentication();
+select is((select s.kind::text from public.pipeline_cards c join public.pipeline_stages s on s.id = c.stage_id
+  where c.lead_id = (select v from ids where k = 'lead')), 'site_published', 'publicado → Site no ar');
 select ok(not (public.public_site('padaria-bill') ? 'suspended'), 'site no ar com assinatura ativa');
 
 -- Pagamento falhou: carência mantém o site no ar.

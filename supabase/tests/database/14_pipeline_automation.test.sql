@@ -37,6 +37,11 @@ select ok(exists (select 1 from public.lead_activities where lead_id = (select v
 select lives_ok(format('select public.create_prototype_share_link(%L, 30)', (select v from ids where k = 'proto')), 'cria link');
 select is((select kind from card_kind where lead_id = (select v from ids where k = 'lead1')), 'proposal_sent', 'link criado → Proposta enviada');
 
+-- Publicar exige assinatura em dia (ver 15_billing).
+select tests.clear_authentication();
+insert into public.subscriptions (organization_id, prototype_id, status, amount_cents, billing_interval, activated_at)
+values ((select v from ids where k = 'org_a'), (select v from ids where k = 'proto'), 'active', 9990, 'month', now());
+select tests.authenticate_as((select v from ids where k = 'admin'));
 select lives_ok(format('select * from public.publish_prototype(%L, %L)', (select v from ids where k = 'proto'), 'padaria-pipe'), 'publica');
 select is((select kind from card_kind where lead_id = (select v from ids where k = 'lead1')), 'site_published', 'publicado → Site no ar');
 

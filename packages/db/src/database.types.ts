@@ -918,6 +918,7 @@ export interface Database {
       request_domain_check: { Args: { p_domain: string }; Returns: undefined }
       set_domain_check_result: { Args: { p_domain: string; p_ok: boolean; p_error?: string | null }; Returns: DomainStatus | null }
       public_site: { Args: { p_slug?: string | null; p_host?: string | null }; Returns: Json }
+      prototype_subscription_live: { Args: { p_prototype: string }; Returns: boolean }
       save_billing_plan: {
         Args: {
           p_org: string

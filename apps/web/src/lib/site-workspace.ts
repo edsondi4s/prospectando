@@ -115,7 +115,7 @@ export async function loadTracking(supabase: Supabase, id: string, canScripts: b
 
 /** Estado de publicação e domínios (cartão de publicação). */
 export async function loadPublishView(supabase: Supabase, orgId: string, id: string): Promise<PublishView | null> {
-  const [{ data: proto }, domains] = await Promise.all([
+  const [{ data: proto }, domains, live] = await Promise.all([
     supabase
       .from("prototypes")
       .select("name, updated_at, site_slug, published_version_id, published_at, lead:leads(name)")
@@ -129,6 +129,7 @@ export async function loadPublishView(supabase: Supabase, orgId: string, id: str
       .eq("organization_id", orgId)
       .eq("prototype_id", id)
       .order("created_at"),
+    supabase.rpc("prototype_subscription_live", { p_prototype: id }),
   ])
   if (!proto) return null
   const env = serverEnv()
@@ -144,6 +145,7 @@ export async function loadPublishView(supabase: Supabase, orgId: string, id: str
     url: published ? publicSiteUrl({ slug: proto.site_slug, primaryHost: activeHost }) : null,
     subdomainSuffix: sample ? sample.replace(/^https?:\/\/x/, "") : null,
     // O rascunho mudou depois da publicação (salvar no editor atualiza o protótipo).
+    subscriptionLive: live.data === true,
     outdated: published && proto.published_at !== null && new Date(proto.updated_at).getTime() > new Date(proto.published_at).getTime() + 1000,
     domains: rows.map((d) => ({
       id: d.id,

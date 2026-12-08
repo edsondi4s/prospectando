@@ -36,6 +36,7 @@ export const DB_ERROR_MESSAGES = {
   invalid_script: "Script inválido: confira o nome, o tamanho (até 20 mil caracteres) e as origens (somente https).",
   invalid_slug: "Endereço inválido: use de 3 a 40 letras minúsculas, números ou hífen (sem hífen no início ou no fim).",
   home_required: "O site precisa de uma página inicial para ser publicado.",
+  subscription_required: "Este site só pode ser publicado depois que o cliente assinar e o pagamento for confirmado.",
   invalid_hostname: "Domínio inválido. Informe só o domínio, como www.seucliente.com.br.",
   domain_limit: "Este site já tem 5 domínios. Remova algum antes de adicionar outro.",
   domain_taken: "Este domínio já está ligado a outro site.",

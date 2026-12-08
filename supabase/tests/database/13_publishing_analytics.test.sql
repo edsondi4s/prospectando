@@ -19,6 +19,9 @@ with r as (select * from public.create_template_prototype((select v from ids whe
   '{}'::jsonb, 'publish-proto-0001'))
 insert into ids select 'proto', prototype_id from r;
 select tests.clear_authentication();
+-- Publicar exige assinatura em dia (ver 15_billing).
+insert into public.subscriptions (organization_id, prototype_id, status, amount_cents, billing_interval, activated_at)
+values ((select v from ids where k = 'org_a'), (select v from ids where k = 'proto'), 'active', 9990, 'month', now());
 
 -- ---------------------------------------------------------------- Publicação
 select tests.authenticate_as((select v from ids where k = 'other'));

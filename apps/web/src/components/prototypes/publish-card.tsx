@@ -33,6 +33,8 @@ export interface PublishView {
   subdomainSuffix: string | null
   /** Há alterações salvas no editor depois da última publicação. */
   outdated: boolean
+  /** A primeira publicação exige assinatura em dia do cliente. */
+  subscriptionLive: boolean
   domains: DomainView[]
   cnameTarget: string | null
   aRecords: string[]
@@ -217,7 +219,12 @@ export function PublishCard({
           <p className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-xs">Há alterações salvas (no editor ou nas configurações) que ainda não estão no ar.</p>
         ) : null}
 
-        {canPublish ? (
+        {canPublish && !view.published && !view.subscriptionLive ? (
+          <p className="rounded-md border border-border bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
+            O site só pode ser publicado depois que o cliente assinar pelo botão “Quero este site” da prévia e o pagamento for confirmado.
+            Envie a proposta com o link da prévia.
+          </p>
+        ) : canPublish ? (
           <form
             className="grid gap-2"
             onSubmit={(e) => {
