@@ -21,6 +21,11 @@ import { loadPublishView } from "@/lib/site-workspace"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
 import { DeletePrototypeButton } from "@/components/prototypes/delete-prototypes"
+import { SendProposalButton } from "@/components/billing/send-proposal"
+import { SiteBillingCard } from "@/components/billing/site-billing-card"
+import { subscriptionLive } from "@/lib/billing/format"
+import { isEmailConfigured } from "@/lib/email"
+import { getMyProfile } from "@/lib/profile"
 
 export const metadata: Metadata = { title: "Protótipo" }
 
@@ -81,14 +86,15 @@ export default async function PrototypePage({
 
   const { data: proto } = await supabase
     .from("prototypes")
-    .select("id, name, status, theme, globals, created_at, lead_id, current_version_id, lead:leads(name)")
+    .select("id, name, status, theme, globals, created_at, lead_id, current_version_id, billing_plan_id, billing_required, lead:leads(name, email, phone_e164, phone_display, do_not_contact)")
     .eq("organization_id", ctx.org.id)
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle()
   if (!proto) notFound()
 
-  const [pages, versions, job, shareLinks] = await Promise.all([
+  const canSeeBilling = can(ctx.role, "billing.read")
+  const [pages, versions, job, shareLinks, plans, templates, account, subscription, profile] = await Promise.all([
     supabase.from("prototype_pages").select("id, path, title, position, content, seo").eq("prototype_id", id).order("position"),
     supabase.from("prototype_versions").select("id, number, reason, created_at").eq("prototype_id", id).order("number", { ascending: false }),
     supabase.from("generation_jobs").select("cost_micros, steps, finished_at, engine, guidelines").eq("prototype_id", id).maybeSingle(),
@@ -99,7 +105,24 @@ export default async function PrototypePage({
       .eq("prototype_id", id)
       .order("created_at", { ascending: false })
       .limit(20),
+    supabase.from("billing_plans").select("id, name, amount_cents, billing_interval").eq("organization_id", ctx.org.id).eq("active", true).order("amount_cents"),
+    supabase.from("proposal_templates").select("id, name, email_subject, email_body, whatsapp_body, is_default").eq("organization_id", ctx.org.id).order("name"),
+    canSeeBilling ? supabase.from("billing_accounts").select("charges_enabled").eq("organization_id", ctx.org.id).maybeSingle() : Promise.resolve({ data: null }),
+    canSeeBilling
+      ? supabase
+          .from("subscriptions")
+          .select("status, amount_cents, billing_interval, current_period_end, grace_until, activated_at")
+          .eq("organization_id", ctx.org.id)
+          .eq("prototype_id", id)
+          .neq("status", "pending")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    getMyProfile(),
   ])
+  const planOptions = (plans.data ?? []).map((p) => ({ id: p.id, name: p.name, amountCents: p.amount_cents, interval: p.billing_interval }))
+  const sub = subscription.data
 
   const canShareLinks = can(ctx.role, "generation.request")
   const linkKey = shareKey(serverEnv().SHARE_LINK_KEY)
@@ -140,6 +163,31 @@ export default async function PrototypePage({
               <Link href={`${base}/prototypes/${id}/settings`} className={buttonVariants({ size: "sm", variant: "secondary" })}>
                 <Settings2 aria-hidden /> Configurações
               </Link>
+            ) : null}
+            {proto.lead_id && proto.lead && can(ctx.role, "proposals.send") ? (
+              <SendProposalButton
+                orgId={ctx.org.id}
+                orgName={ctx.org.name}
+                sellerName={profile?.full_name || ctx.user.email || ""}
+                leadId={proto.lead_id}
+                leadName={proto.lead.name}
+                leadEmail={proto.lead.email}
+                leadPhone={proto.lead.phone_e164 ?? proto.lead.phone_display}
+                doNotContact={proto.lead.do_not_contact}
+                prototypeId={id}
+                emailConfigured={isEmailConfigured()}
+                paymentsReady={account.data?.charges_enabled ?? true}
+                currentPlanId={proto.billing_plan_id}
+                plans={planOptions}
+                templates={(templates.data ?? []).map((t) => ({
+                  id: t.id,
+                  name: t.name,
+                  subject: t.email_subject,
+                  emailBody: t.email_body,
+                  whatsappBody: t.whatsapp_body,
+                  isDefault: t.is_default,
+                }))}
+              />
             ) : null}
             {can(ctx.role, "prototypes.edit") ? (
               <Link href={`${base}/prototypes/${id}/edit`} className={buttonVariants({ size: "sm" })}>
@@ -198,6 +246,31 @@ export default async function PrototypePage({
             showDomains={false}
             settingsHref={published && can(ctx.role, "prototypes.edit") ? `${base}/prototypes/${id}/settings` : undefined}
           />
+          {canSeeBilling ? (
+            <SiteBillingCard
+              orgId={ctx.org.id}
+              prototypeId={id}
+              canManage={canSeeBilling}
+              billingHref={`${base}/settings/billing`}
+              subscriptionsHref={`${base}/subscriptions`}
+              paymentsReady={account.data?.charges_enabled ?? false}
+              planId={proto.billing_plan_id}
+              required={proto.billing_required}
+              plans={planOptions}
+              subscription={
+                sub
+                  ? {
+                      status: sub.status,
+                      live: subscriptionLive({ status: sub.status, activated_at: sub.activated_at, grace_until: sub.grace_until }),
+                      amountCents: sub.amount_cents,
+                      interval: sub.billing_interval,
+                      periodEnd: sub.current_period_end,
+                      graceUntil: sub.grace_until,
+                    }
+                  : null
+              }
+            />
+          ) : null}
           <ShareCard
             orgId={ctx.org.id}
             prototypeId={id}

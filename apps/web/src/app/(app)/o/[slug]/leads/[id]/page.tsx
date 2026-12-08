@@ -62,6 +62,8 @@ const AUTO_REASONS: Record<string, string> = {
   share_link_created: "link do protótipo criado",
   site_published: "site publicado",
   site_unpublished: "site tirado do ar",
+  proposal_sent: "proposta enviada",
+  subscription_paid: "assinatura paga",
 }
 
 function activityText(type: string, payload: unknown): string {
@@ -89,6 +91,12 @@ function activityText(type: string, payload: unknown): string {
       return "concluiu a geração do site"
     case "generation_failed":
       return "teve a geração do site interrompida por erro"
+    case "proposal_sent":
+      return `enviou uma proposta por ${p.channel === "whatsapp" ? "WhatsApp" : "e-mail"}`
+    case "subscription_started":
+      return "registrou: o cliente assinou o site e o pagamento foi confirmado"
+    case "subscription_ended":
+      return "registrou: a assinatura do site deixou de estar em dia"
     case "prototype_viewed":
       return "registrou: o cliente abriu o protótipo pelo link compartilhado"
     default:

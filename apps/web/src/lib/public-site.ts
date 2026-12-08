@@ -100,8 +100,7 @@ export function snapshotDocument(snapshot: unknown, siteId: string): SiteDocumen
   return doc.document
 }
 
-/** Site publicado pela chave interna da rota (subdomínio ou domínio). Uma leitura por requisição. */
-export const loadPublishedSite = cache(async (key: string): Promise<PublishedSite | null> => {
+const readPublicSite = cache(async (key: string): Promise<unknown> => {
   const target = parseSiteKey(key)
   if (!target) return null
   // GET (função `stable`): a resposta entra no cache de dados do Next.
@@ -110,6 +109,18 @@ export const loadPublishedSite = cache(async (key: string): Promise<PublishedSit
     logger.error({ err: error }, "falha ao carregar site publicado")
     throw new Error("Site temporariamente indisponível.")
   }
+  return data
+})
+
+/** Site publicado fora do ar por falta de pagamento da assinatura. */
+export async function isSiteSuspended(key: string): Promise<boolean> {
+  const data = await readPublicSite(key)
+  return z.object({ suspended: z.literal(true) }).safeParse(data).success
+}
+
+/** Site publicado pela chave interna da rota (subdomínio ou domínio). Uma leitura por requisição. */
+export const loadPublishedSite = cache(async (key: string): Promise<PublishedSite | null> => {
+  const data = await readPublicSite(key)
   if (!data) return null
   const parsed = resultSchema.safeParse(data)
   if (!parsed.success) return null

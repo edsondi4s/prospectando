@@ -5,7 +5,7 @@ import { notFound, permanentRedirect } from "next/navigation"
 import { SitePreview } from "@/components/prototypes/site-preview"
 import { SiteIntegrations } from "@/components/sites/site-integrations"
 import { SiteTracker } from "@/components/sites/site-tracker"
-import { loadPublishedSite, pagePath } from "@/lib/public-site"
+import { isSiteSuspended, loadPublishedSite, pagePath } from "@/lib/public-site"
 import { publishedPageMetadata } from "@/lib/site-seo"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { parseSiteKey, publicSiteUrl } from "@/lib/site-host"
@@ -35,6 +35,7 @@ export async function generateViewport({ params }: { params: Params }): Promise<
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const found = await resolve(params)
+  if (!found && (await isSiteSuspended((await params).site))) return { title: { absolute: "Site temporariamente indisponível" }, robots: { index: false, follow: false } }
   if (!found?.page) return { title: { absolute: "Página não encontrada" }, robots: { index: false, follow: false } }
   const { site, page } = found
   return publishedPageMetadata({ doc: site.document, settings: site.settings, page, base: publicSiteUrl({ slug: site.slug, primaryHost: site.primaryHost }) })
@@ -47,6 +48,17 @@ export default async function PublishedSitePage({ params }: { params: Params }) 
     )
   }
   const found = await resolve(params)
+  if (!found && (await isSiteSuspended((await params).site))) {
+    // Assinatura vencida: sem conteúdo nem dados do cliente.
+    return (
+      <main className="grid min-h-dvh place-items-center bg-white p-6 text-center text-neutral-800">
+        <div className="grid max-w-sm gap-2">
+          <h1 className="text-lg font-semibold">Site temporariamente indisponível</h1>
+          <p className="text-sm text-neutral-600">Este site está fora do ar no momento. Tente novamente mais tarde.</p>
+        </div>
+      </main>
+    )
+  }
   if (!found?.page) notFound()
   const { key, site, page, current } = found
   // Com domínio próprio ativo, o subdomínio redireciona para ele (um endereço só para o Google).

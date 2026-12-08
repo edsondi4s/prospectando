@@ -19,6 +19,10 @@ Referências: OWASP ASVS 4.0 (alvo nível 2), OWASP Top 10, LGPD.
 | Domínios custom | ✅ | — | ✅ | — |
 | Scripts custom em sites | ✅ | — | ✅ (requer aprovação Admin para ativar) | — |
 | Integrações tipadas (pixels/analytics) | ✅ | ✅ | ✅ | — |
+| Enviar propostas (e-mail/WhatsApp) | ✅ | ✅ | — | ✅ |
+| Editar modelos de proposta | ✅ | ✅ | — | — |
+| Ver assinaturas e financeiro | ✅ | ✅ | — | — |
+| Conectar Stripe, planos, cancelar assinaturas | ✅ | — | — | — |
 | Ver audit logs | ✅ | — | — | — |
 
 Implementação: `packages/security/permissions.ts` (fonte única) usada pelo servidor; as mesmas regras espelhadas em policies RLS. Teste automatizado compara matriz × policies.
@@ -83,7 +87,7 @@ Implementação: `packages/security/permissions.ts` (fonte única) usada pelo se
 3. Validação pós-geração: URLs só `https`/`tel`/`mailto`, textos com limites de tamanho, sem HTML.
 4. Quotas de tokens e custo por organização verificadas antes do enfileiramento; limites de `max_tokens` por etapa.
 5. Todas as chamadas registradas em `ai_generations` (modelo, versão do prompt, tokens, custo) sem logar segredos.
-6. Implementado (Etapa 4): a chave do LLM e a chave secreta do Supabase existem **somente no worker**; o app web só enfileira. RPCs `worker_*` são executáveis apenas por `service_role`. Saídas brutas e custos (`ai_generations`) são visíveis só para admin/gestor. Links gerados passam pelo `hrefSchema` (http/https/mailto/tel, caminhos internos, âncoras); CTAs sem destino real viram "contato". Orientações do usuário (≤ 1000 caracteres) também entram delimitadas como dados.
+6. Implementado (Etapa 4): a chave do LLM existe **somente no worker**; o app web só enfileira. A chave secreta do Supabase fica no worker e, no app web, só no webhook e no checkout do Stripe (ADR-015), restrita às RPCs `billing_*`. RPCs `worker_*` são executáveis apenas por `service_role`. Saídas brutas e custos (`ai_generations`) são visíveis só para admin/gestor. Links gerados passam pelo `hrefSchema` (http/https/mailto/tel, caminhos internos, âncoras); CTAs sem destino real viram "contato". Orientações do usuário (≤ 1000 caracteres) também entram delimitadas como dados.
 7. Assistente de IA do editor retorna **operações** (patches) sobre nós existentes, validadas antes de aplicar — preservando elementos não modificados.
 
 ## 4. Scripts de terceiros

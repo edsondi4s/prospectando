@@ -43,4 +43,10 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "profile.updated": "Perfil atualizado",
   "lead.deleted": "Lead excluído",
   "prototype.deleted": "Protótipo excluído",
+  "prototype.billing_changed": "Cobrança do site alterada",
+  "billing.account_linked": "Conta Stripe conectada",
+  "billing.grace_changed": "Carência de pagamento alterada",
+  "billing.plan_saved": "Plano de assinatura salvo",
+  "proposal.template_saved": "Modelo de proposta salvo",
+  "proposal.template_deleted": "Modelo de proposta excluído",
 }

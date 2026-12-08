@@ -34,9 +34,16 @@
 3. Defina `SITES_ROOT_DOMAIN=meusites.com.br` e faça um novo deploy. Os sites passam a abrir em `https://<endereco>.meusites.com.br`.
 4. Domínios dos clientes (funcionam mesmo sem o passo 3): o `NEXT_PUBLIC_APP_URL` precisa ser o endereço do painel, porque todo outro host (exceto `*.vercel.app`) é tratado como site de cliente. Adicione cada um também em *Settings → Domains* (a Vercel só serve e emite SSL para domínios cadastrados) e use `SITES_CNAME_TARGET=cname.vercel-dns.com` e `SITES_A_RECORDS=76.76.21.21` nas instruções de DNS.
 
+**Assinaturas dos sites (Stripe Connect, ADR-015)** — opcional; sem as variáveis, a cobrança fica desativada.
+1. No Stripe da plataforma, ative o **Connect** (*Settings → Connect*). Comece no **modo de teste**.
+2. *Developers → Webhooks → Add endpoint*: URL `https://<painel>/api/stripe/webhook`, escuta **eventos de contas conectadas** ("Connected accounts"), com: `account.updated`, `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.created`, `invoice.paid`, `invoice.payment_failed`, `invoice.finalized`, `invoice.updated`, `invoice.voided`, `invoice.marked_uncollectible`.
+3. Na Vercel (marcadas como *Sensitive*): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (o `whsec_` do endpoint), `SUPABASE_SECRET_KEY` e, se quiser cobrar taxa, `STRIPE_PLATFORM_FEE_PERCENT`. Faça um novo deploy.
+4. No painel: *Organização → Pagamentos → Conectar Stripe* (admin) e crie os planos. Teste com o cartão `4242 4242 4242 4242`; para simular falha, `4000 0000 0000 0341` e avance o relógio de teste no Stripe.
+5. Para produção, repita os passos 2 e 3 no modo *live* (`sk_live_`, novo `whsec_`).
+
 ## 2.1 Worker de IA (Railway ou similar, processo Node contínuo)
 - Build: `pnpm install --frozen-lockfile && pnpm --filter @leadstudio/worker build`; start: `pnpm --filter @leadstudio/worker start` (Node 22).
-- Variáveis (ver `apps/worker/.env.example`): `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (chave secreta — **nunca** no app web), `REDIS_URL` (o mesmo do app web), `ANTHROPIC_API_KEY` ou `OPENROUTER_API_KEY`, opcionais `AI_PROVIDER`, `ANTHROPIC_MODEL`, `OPENROUTER_MODEL`, `OPENROUTER_MAX_TOKENS`, `UNSPLASH_ACCESS_KEY`, `UNSPLASH_APP_NAME` (fotos reais), `WORKER_CONCURRENCY`.
+- Variáveis (ver `apps/worker/.env.example`): `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (chave secreta; no app web só para a cobrança, ver ADR-015), `REDIS_URL` (o mesmo do app web), `ANTHROPIC_API_KEY` ou `OPENROUTER_API_KEY`, opcionais `AI_PROVIDER`, `ANTHROPIC_MODEL`, `OPENROUTER_MODEL`, `OPENROUTER_MAX_TOKENS`, `UNSPLASH_ACCESS_KEY`, `UNSPLASH_APP_NAME` (fotos reais), `WORKER_CONCURRENCY`.
 - `SIGTERM` aguarda os jobs ativos; jobs interrompidos são retomados pelo reconciliador a partir do último checkpoint.
 - Orçamento mensal de IA por organização: `organizations.ai_monthly_budget_micros` (padrão US$ 20; alterar via SQL/service role).
 

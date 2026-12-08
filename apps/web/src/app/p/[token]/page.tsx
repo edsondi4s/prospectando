@@ -2,7 +2,9 @@ import { nodeTreeSchema, themeSchema, type SiteNode } from "@leadstudio/site-sch
 import type { Metadata } from "next"
 import { cache } from "react"
 import { z } from "zod"
+import { CheckoutBar } from "@/components/billing/checkout-bar"
 import { SitePreview } from "@/components/prototypes/site-preview"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { logger } from "@/lib/logger"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { createClient } from "@/lib/supabase/server"
@@ -53,6 +55,24 @@ const load = cache(async (token: string): Promise<Shared | null | "rate_limited"
   return parsed.success ? parsed.data : null
 })
 
+const offerSchema = z.object({
+  live: z.boolean(),
+  plan: z.object({ name: z.string(), amountCents: z.number(), setupFeeCents: z.number(), interval: z.enum(["month", "year"]) }),
+})
+
+/** Plano oferecido no link (só com Stripe conectado e plano escolhido); null = sem botão. */
+async function loadOffer(token: string): Promise<z.infer<typeof offerSchema> | null> {
+  const admin = createAdminClient()
+  if (!admin) return null
+  const { data, error } = await admin.rpc("billing_checkout_target", { p_token: token })
+  if (error) {
+    logger.warn({ err: error }, "prévia: falha ao ler a oferta")
+    return null
+  }
+  const parsed = offerSchema.safeParse(data)
+  return parsed.success ? parsed.data : null
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params
   const shared = await load(token)
@@ -82,10 +102,10 @@ export default async function SharedPrototypePage({
   searchParams,
 }: {
   params: Promise<{ token: string }>
-  searchParams: Promise<{ page?: string }>
+  searchParams: Promise<{ page?: string; assinatura?: string }>
 }) {
   const { token } = await params
-  const { page: pagePath } = await searchParams
+  const { page: pagePath, assinatura } = await searchParams
   const shared = await load(token)
   if (shared === "rate_limited") {
     return <Unavailable title="Muitos acessos em pouco tempo" text="Aguarde um minuto e recarregue a página." />
@@ -102,6 +122,7 @@ export default async function SharedPrototypePage({
   }
 
   const base = `/p/${token}`
+  const offer = await loadOffer(token)
   return (
     <>
       <SitePreview
@@ -116,9 +137,13 @@ export default async function SharedPrototypePage({
           disableHeroVideo: shared.performance?.disableHeroVideo === true,
         }}
       />
-      <p className="pointer-events-none fixed right-3 bottom-3 rounded-full border border-black/10 bg-white/90 px-3 py-1 text-xs text-neutral-700 shadow-sm backdrop-blur">
-        Prévia do protótipo, ainda não publicada
-      </p>
+      {offer || assinatura ? (
+        <CheckoutBar token={token} plan={offer && !offer.live ? offer.plan : null} status={offer?.live ? "ativa" : assinatura} />
+      ) : (
+        <p className="pointer-events-none fixed right-3 bottom-3 rounded-full border border-black/10 bg-white/90 px-3 py-1 text-xs text-neutral-700 shadow-sm backdrop-blur">
+          Prévia do protótipo, ainda não publicada
+        </p>
+      )}
     </>
   )
 }

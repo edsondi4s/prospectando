@@ -8,6 +8,8 @@ export interface EmailMessage {
   subject: string
   html: string
   text: string
+  /** Respostas do destinatário vão para este endereço (ex.: o vendedor). */
+  replyTo?: string | undefined
 }
 
 export type EmailResult = { delivered: true } | { delivered: false; reason: "not_configured" | "provider_error" }
@@ -32,6 +34,7 @@ export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
         subject: message.subject,
         html: message.html,
         text: message.text,
+        ...(message.replyTo ? { reply_to: message.replyTo } : {}),
       }),
       signal: AbortSignal.timeout(10_000),
     })

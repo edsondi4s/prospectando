@@ -3,7 +3,7 @@
 import { can, type OrgRole } from "@leadstudio/security"
 import { Button } from "@leadstudio/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@leadstudio/ui/dialog"
-import { BookOpenText, Columns3, Globe, LayoutDashboard, LayoutTemplate, Menu, Radar, ScrollText, Settings, Users, UsersRound } from "lucide-react"
+import { BookOpenText, Columns3, CreditCard, FileText, Globe, LayoutDashboard, LayoutTemplate, Menu, Radar, Repeat, ScrollText, Settings, Users, UsersRound, Wallet } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 import { LogoMark } from "../logo"
@@ -71,6 +71,17 @@ function SidebarContent({ current, organizations, user, library, onNavigate }: O
               </>
             )}
           </div>
+          {can(role, "billing.read") ? (
+            <div className="grid gap-0.5">
+              <p className="px-2.5 pb-1 text-2xs font-medium tracking-wide text-muted-foreground uppercase">Financeiro</p>
+              <NavLink href={`${base}/subscriptions`} icon={<Repeat />} onNavigate={onNavigate}>
+                Assinaturas
+              </NavLink>
+              <NavLink href={`${base}/finance`} icon={<Wallet />} onNavigate={onNavigate}>
+                Financeiro
+              </NavLink>
+            </div>
+          ) : null}
           <div className="grid gap-0.5">
             <p className="px-2.5 pb-1 text-2xs font-medium tracking-wide text-muted-foreground uppercase">Organização</p>
             <NavLink href={`${base}/settings`} exact icon={<Settings />} onNavigate={onNavigate}>
@@ -82,6 +93,16 @@ function SidebarContent({ current, organizations, user, library, onNavigate }: O
             <NavLink href={`${base}/settings/guidelines`} icon={<BookOpenText />} onNavigate={onNavigate}>
               Diretrizes de IA
             </NavLink>
+            {can(role, "proposals.send") ? (
+              <NavLink href={`${base}/settings/proposals`} icon={<FileText />} onNavigate={onNavigate}>
+                Modelos de proposta
+              </NavLink>
+            ) : null}
+            {can(role, "billing.read") ? (
+              <NavLink href={`${base}/settings/billing`} icon={<CreditCard />} onNavigate={onNavigate}>
+                Pagamentos
+              </NavLink>
+            ) : null}
             {can(role, "audit.read") ? (
               <NavLink href={`${base}/settings/audit`} icon={<ScrollText />} onNavigate={onNavigate}>
                 Auditoria

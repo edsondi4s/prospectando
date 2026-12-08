@@ -42,6 +42,19 @@ const serverSchema = z.object({
     .regex(/^\d{1,3}(\.\d{1,3}){3}(,\s*\d{1,3}(\.\d{1,3}){3})*$/)
     .optional()
     .or(z.literal("").transform(() => undefined)),
+  /**
+   * Assinaturas dos sites (Stripe Connect). Só no servidor. A chave secreta é
+   * da conta da plataforma; cada organização conecta a própria conta Stripe.
+   */
+  STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(test|live)_[A-Za-z0-9]{10,}$/).optional().or(z.literal("").transform(() => undefined)),
+  STRIPE_WEBHOOK_SECRET: z.string().regex(/^whsec_[A-Za-z0-9+/=]{10,}$/).optional().or(z.literal("").transform(() => undefined)),
+  /** Percentual retido pela plataforma em cada cobrança (0 = nenhum). */
+  STRIPE_PLATFORM_FEE_PERCENT: z.coerce.number().min(0).max(50).default(0).catch(0),
+  /**
+   * Chave secreta do Supabase (service_role), usada só pelo webhook e pelo
+   * checkout do Stripe, que não têm usuário logado. Nunca vai ao navegador.
+   */
+  SUPABASE_SECRET_KEY: z.string().min(20).optional().or(z.literal("").transform(() => undefined)),
   SHARE_LINK_KEY: z
     .string()
     .refine((v) => Buffer.from(v, "base64").length === 32, "SHARE_LINK_KEY precisa ter 32 bytes em base64 (gere com o comando indicado em apps/web/.env.example).")

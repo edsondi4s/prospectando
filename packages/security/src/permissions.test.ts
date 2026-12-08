@@ -24,6 +24,12 @@ describe("RBAC", () => {
     ["manager", "domains.manage", false],
     ["manager", "leads.assign", true],
     ["manager", "audit.read", false],
+    ["sales", "proposals.send", true],
+    ["sales", "proposals.templates", false],
+    ["sales", "billing.read", false],
+    ["manager", "billing.read", true],
+    ["manager", "billing.manage", false],
+    ["developer", "proposals.send", false],
   ] as const)("%s → %s = %s", (role, permission, expected) => {
     expect(can(role, permission)).toBe(expected)
   })

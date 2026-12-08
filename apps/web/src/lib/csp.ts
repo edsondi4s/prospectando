@@ -38,7 +38,8 @@ export function buildAdminCsp(options: {
     "frame-ancestors": ["'none'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
-    "form-action": ["'self'"],
+    // O botão "Quero este site" (POST) redireciona para a página de pagamento do Stripe.
+    "form-action": ["'self'", "https://checkout.stripe.com"],
     "worker-src": ["'self'", "blob:"],
     "manifest-src": ["'self'"],
   }

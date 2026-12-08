@@ -26,6 +26,10 @@ export const PERMISSIONS = {
   "scripts.manage": ["admin", "developer"],
   "scripts.approve": ["admin"],
   "integrations.site": ["admin", "manager", "developer"],
+  "proposals.send": ["admin", "manager", "sales"],
+  "proposals.templates": ["admin", "manager"],
+  "billing.read": ["admin", "manager"],
+  "billing.manage": ["admin"],
 } as const satisfies Record<string, readonly OrgRole[]>
 
 export type Permission = keyof typeof PERMISSIONS

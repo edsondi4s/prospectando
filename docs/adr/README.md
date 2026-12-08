@@ -18,3 +18,4 @@ Formato: contexto → alternativas → decisão → consequências. Status: `pro
 | 012 | Fontes auto-hospedadas em catálogo curado | proposto |
 | [013](./013-publicacao-metricas.md) | Publicação por host no mesmo app e métricas próprias | aceito (2026-12-06) |
 | [014](./014-referencia-visual.md) | Referência visual: estilo de outro site traduzido em tokens | aceito (2026-12-07) |
+| [015](./015-cobranca-stripe-connect.md) | Assinaturas dos sites com Stripe Connect | aceito (2026-12-08) |

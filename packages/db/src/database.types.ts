@@ -28,6 +28,9 @@ export type PrototypeStatusEnum = "generating" | "draft" | "published" | "archiv
 export type IntegrationProvider = "ga4" | "gtm" | "google_ads" | "meta_pixel" | "tiktok_pixel" | "clarity" | "hotjar"
 export type DomainStatus = "pending" | "verifying" | "active" | "failed"
 export type SiteConversion = "whatsapp" | "phone" | "email" | "form" | "cta" | "map"
+export type BillingInterval = "month" | "year"
+export type SubscriptionStatus = "pending" | "incomplete" | "trialing" | "active" | "past_due" | "unpaid" | "paused" | "canceled" | "incomplete_expired"
+export type ProposalChannel = "email" | "whatsapp"
 export type TagColor = "neutral" | "primary" | "success" | "warning" | "danger" | "violet"
 
 type Rel<Name extends string, Col extends string, Ref extends string, One extends boolean = false> = {
@@ -437,6 +440,8 @@ export interface Database {
           site_slug: string | null
           published_version_id: string | null
           published_at: string | null
+          billing_required: boolean
+          billing_plan_id: string | null
           created_by: string | null
           deleted_at: string | null
           created_at: string
@@ -445,6 +450,136 @@ export interface Database {
         Insert: never
         Update: never
         Relationships: [Rel<"prototypes_organization_id_lead_id_fkey", "lead_id", "leads">]
+      }
+      billing_accounts: {
+        Row: {
+          organization_id: string
+          stripe_account_id: string | null
+          charges_enabled: boolean
+          payouts_enabled: boolean
+          details_submitted: boolean
+          grace_days: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      billing_plans: {
+        Row: {
+          id: string
+          organization_id: string
+          name: string
+          description: string
+          amount_cents: number
+          setup_fee_cents: number
+          currency: string
+          billing_interval: BillingInterval
+          active: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      subscriptions: {
+        Row: {
+          id: string
+          organization_id: string
+          prototype_id: string
+          lead_id: string | null
+          plan_id: string | null
+          status: SubscriptionStatus
+          stripe_checkout_session_id: string | null
+          stripe_subscription_id: string | null
+          stripe_customer_id: string | null
+          amount_cents: number
+          currency: string
+          billing_interval: BillingInterval
+          customer_name: string | null
+          customer_email: string | null
+          current_period_end: string | null
+          cancel_at_period_end: boolean
+          canceled_at: string | null
+          activated_at: string | null
+          grace_until: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [
+          Rel<"subscriptions_organization_id_prototype_id_fkey", "prototype_id", "prototypes">,
+          Rel<"subscriptions_organization_id_lead_id_fkey", "lead_id", "leads">,
+          Rel<"subscriptions_organization_id_plan_id_fkey", "plan_id", "billing_plans">,
+        ]
+      }
+      billing_invoices: {
+        Row: {
+          id: string
+          organization_id: string
+          subscription_id: string | null
+          stripe_invoice_id: string
+          status: "draft" | "open" | "paid" | "uncollectible" | "void"
+          amount_due_cents: number
+          amount_paid_cents: number
+          fee_cents: number
+          currency: string
+          number: string | null
+          hosted_invoice_url: string | null
+          attempt_count: number
+          period_start: string | null
+          period_end: string | null
+          due_at: string | null
+          paid_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [Rel<"billing_invoices_organization_id_subscription_id_fkey", "subscription_id", "subscriptions">]
+      }
+      proposal_templates: {
+        Row: {
+          id: string
+          organization_id: string
+          name: string
+          email_subject: string
+          email_body: string
+          whatsapp_body: string
+          is_default: boolean
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      proposals: {
+        Row: {
+          id: string
+          organization_id: string
+          lead_id: string
+          prototype_id: string | null
+          template_id: string | null
+          plan_id: string | null
+          share_link_id: string | null
+          channel: ProposalChannel
+          recipient: string
+          subject: string | null
+          body: string
+          sent_by: string | null
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: [
+          Rel<"proposals_organization_id_lead_id_fkey", "lead_id", "leads">,
+          Rel<"proposals_organization_id_prototype_id_fkey", "prototype_id", "prototypes">,
+        ]
       }
       prototype_domains: {
         Row: {
@@ -783,6 +918,51 @@ export interface Database {
       request_domain_check: { Args: { p_domain: string }; Returns: undefined }
       set_domain_check_result: { Args: { p_domain: string; p_ok: boolean; p_error?: string | null }; Returns: DomainStatus | null }
       public_site: { Args: { p_slug?: string | null; p_host?: string | null }; Returns: Json }
+      save_billing_plan: {
+        Args: {
+          p_org: string
+          p_plan: string | null
+          p_name: string
+          p_description: string
+          p_amount_cents: number
+          p_setup_fee_cents: number
+          p_interval: BillingInterval
+          p_active: boolean
+        }
+        Returns: string
+      }
+      set_billing_grace_days: { Args: { p_org: string; p_days: number }; Returns: undefined }
+      set_prototype_billing: { Args: { p_prototype: string; p_plan: string | null; p_required: boolean }; Returns: undefined }
+      save_proposal_template: {
+        Args: { p_org: string; p_template: string | null; p_name: string; p_subject: string; p_email_body: string; p_whatsapp_body: string; p_default: boolean }
+        Returns: string
+      }
+      delete_proposal_template: { Args: { p_template: string }; Returns: undefined }
+      record_proposal: {
+        Args: {
+          p_lead: string
+          p_prototype: string | null
+          p_template: string | null
+          p_plan: string | null
+          p_share_link: string | null
+          p_channel: ProposalChannel
+          p_recipient: string
+          p_subject: string | null
+          p_body: string
+        }
+        Returns: string
+      }
+      billing_link_account: { Args: { p_org: string; p_account: string }; Returns: undefined }
+      billing_account_status: { Args: { p_account: string; p_charges: boolean; p_payouts: boolean; p_details: boolean }; Returns: undefined }
+      billing_checkout_target: { Args: { p_token: string }; Returns: Json }
+      billing_record_checkout: {
+        Args: { p_org: string; p_prototype: string; p_lead: string | null; p_plan: string; p_session: string; p_amount: number; p_interval: BillingInterval }
+        Returns: string
+      }
+      billing_claim_event: { Args: { p_event: string; p_account: string | null; p_type: string }; Returns: boolean }
+      billing_release_event: { Args: { p_event: string }; Returns: undefined }
+      billing_sync_subscription: { Args: { p_account: string; p_data: Json }; Returns: string }
+      billing_sync_invoice: { Args: { p_account: string; p_data: Json }; Returns: undefined }
       domain_is_served: { Args: { p_host: string }; Returns: boolean }
       track_site_events: { Args: { p_site: string; p_ip: string; p_ua: string; p_ctx: Json; p_events: Json }; Returns: number }
       site_insights: { Args: { p_prototype: string; p_days?: number; p_tz?: string }; Returns: Json }
@@ -816,6 +996,9 @@ export interface Database {
       consent_status: ConsentStatusEnum
       generation_status: GenerationStatusEnum
       prototype_status: PrototypeStatusEnum
+      billing_interval: BillingInterval
+      subscription_status: SubscriptionStatus
+      proposal_channel: ProposalChannel
     }
     CompositeTypes: Record<never, never>
   }
