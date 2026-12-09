@@ -100,7 +100,14 @@ export function LeadFilters({ stages, members, canSeeOwners }: { stages: Option[
             size="sm"
             onClick={() => {
               setQ("")
-              startTransition(() => router.replace(pathname, { scroll: false }))
+              // Mantém a pasta aberta e a visualização escolhidas.
+              const keep = new URLSearchParams()
+              for (const k of ["view", "niche", "city"]) {
+                const v = params.get(k)
+                if (v) keep.set(k, v)
+              }
+              const qs = keep.toString()
+              startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }))
             }}
           >
             <X aria-hidden /> Limpar filtros

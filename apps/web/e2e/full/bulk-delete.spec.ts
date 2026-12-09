@@ -11,7 +11,7 @@ const run = `${Date.now().toString(36)}b`
 const slug = `bulk-${run}`
 
 async function createLead(page: Page, name: string, withSite: boolean) {
-  await page.goto(`/o/${slug}/leads`)
+  await page.goto(`/o/${slug}/leads?view=list`)
   await page.getByRole("button", { name: "Novo lead" }).click()
   const dialog = page.getByRole("dialog", { name: "Novo lead" })
   await dialog.getByLabel("Nome da empresa").fill(name)
@@ -64,7 +64,7 @@ test("seleciona e exclui vários protótipos e vários leads", async ({ page }) 
   await expect(page.getByRole("checkbox", { name: /Selecionar .*(Alfa Pães|Beta Motos)/ })).toHaveCount(0)
 
   // Leads: "selecionar todos" + desmarcar um; exclusão definitiva leva o site junto.
-  await page.goto(`/o/${slug}/leads`)
+  await page.goto(`/o/${slug}/leads?view=list`)
   await page.getByRole("checkbox", { name: "Selecionar todos os leads desta página" }).check()
   await page.getByRole("checkbox", { name: "Selecionar Alfa Pães" }).uncheck()
   await page.getByRole("checkbox", { name: "Selecionar Beta Motos" }).uncheck()
