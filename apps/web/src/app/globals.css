@@ -600,6 +600,8 @@ html:has(.site-loader:not([data-contained]):not([data-state="out"])) { overflow:
 /* Com a abertura "vitrine", o menu sobre a foto acompanha o recuo do card. */
 [data-hero="showcase"] header[data-overlay] { padding: 0.5rem 1.25rem 0; }
 @container (min-width: 48rem) { [data-hero="showcase"] header[data-overlay] { padding: 1rem 2rem 0; } }
+/* Ao rolar, o recuo do cabeçalho também ganha fundo (sem o conteúdo aparecendo pelas bordas). */
+[data-hero="showcase"] header[data-overlay]:not([data-top]) { background: var(--site-background); transition: background-color 0.3s ease; }
 
 /* Menu em pílulas. */
 .site-pill-nav > * {
@@ -611,9 +613,10 @@ html:has(.site-loader:not([data-contained]):not([data-state="out"])) { overflow:
   transition: background 0.2s ease;
 }
 .site-pill-nav > *:hover { background: color-mix(in srgb, currentColor 24%, transparent); }
-.site-pill-nav > *:first-child { background: #ffffff; color: #111111; }
+.site-pill-nav > *:first-child { background: var(--site-text); color: var(--site-background); }
+header[data-top] .site-pill-nav > *:first-child { background: #ffffff; color: #111111; }
 .site-pill-cta a, .site-pill-cta > span > a { border-radius: 999px !important; }
-[data-hero="showcase"] header[data-overlay] .site-pill-cta [data-site-btn] { background: #ffffff !important; color: #111111 !important; border-color: #ffffff !important; }
+[data-hero="showcase"] header[data-overlay][data-top] .site-pill-cta [data-site-btn] { background: #ffffff !important; color: #111111 !important; border-color: #ffffff !important; }
 
 /* Faixa "etapas com hachuras". */
 .site-hatch { display: flex; align-items: center; gap: 0.75rem; overflow: hidden; padding: 0 1.25rem; font-size: 0.875rem; font-weight: 500; }

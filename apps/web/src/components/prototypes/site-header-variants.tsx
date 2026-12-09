@@ -62,7 +62,7 @@ export function ExtraHeader({
   if (variant === "pills") {
     // Cada link é uma pílula de vidro; o primeiro fica preenchido, e o botão à direita em pílula clara.
     return (
-      <div className={shell} style={{ ...shellStyle, background: "transparent", backdropFilter: "none", boxShadow: "none" }}>
+      <div className={shell} style={shellStyle}>
         <div className="mx-auto grid h-16 w-full max-w-6xl grid-cols-[1fr_auto] items-center gap-4 @3xl:h-20 @3xl:grid-cols-[1fr_auto_1fr]">
           {brand}
           <nav aria-label="Principal" className="site-pill-nav hidden items-center gap-1.5 text-sm font-medium @3xl:flex">{links}</nav>
