@@ -23,7 +23,7 @@ export function TemplateThumb({ template }: { template: StarterTemplate }) {
   const seed = template.seed ?? SEGMENT_SAMPLE
   const c = { border: "#e2e0db", onPrimary: "#ffffff", ...seed.colors }
   const hero = template.plan?.hero[0] ?? "split"
-  const onMedia = hero === "immersive" || hero === "background-center"
+  const onMedia = hero === "immersive" || hero === "background-center" || hero === "showcase"
   const panel = hero === "panel"
   const centered = hero === "background-center" || hero === "centered"
   const brandHeader = template.layout?.header === "brand"

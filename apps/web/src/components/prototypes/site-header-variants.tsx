@@ -9,10 +9,10 @@ import type * as React from "react"
  * - minimal: só o nome e o botão "Menu", que abre um painel em tela cheia.
  * As peças (marca, links, botão, menu recolhido) vêm prontas do SiteHeader.
  */
-export type ExtraHeaderVariant = "floating" | "split" | "minimal"
+export type ExtraHeaderVariant = "floating" | "split" | "minimal" | "pills"
 
 export function isExtraHeaderVariant(v: string): v is ExtraHeaderVariant {
-  return v === "floating" || v === "split" || v === "minimal"
+  return v === "floating" || v === "split" || v === "minimal" || v === "pills"
 }
 
 export function ExtraHeader({
@@ -52,6 +52,21 @@ export function ExtraHeader({
           {brand}
           <span className="flex items-center gap-6 text-sm font-medium">
             <nav aria-label="Principal" className="hidden items-center gap-6 @3xl:flex">{links}</nav>
+            {cta}
+            {menu}
+          </span>
+        </div>
+      </div>
+    )
+  }
+  if (variant === "pills") {
+    // Cada link é uma pílula de vidro; o primeiro fica preenchido, e o botão à direita em pílula clara.
+    return (
+      <div className={shell} style={{ ...shellStyle, background: "transparent", backdropFilter: "none", boxShadow: "none" }}>
+        <div className="mx-auto grid h-16 w-full max-w-6xl grid-cols-[1fr_auto] items-center gap-4 @3xl:h-20 @3xl:grid-cols-[1fr_auto_1fr]">
+          {brand}
+          <nav aria-label="Principal" className="site-pill-nav hidden items-center gap-1.5 text-sm font-medium @3xl:flex">{links}</nav>
+          <span className="site-pill-cta flex items-center justify-end gap-3 text-sm font-medium">
             {cta}
             {menu}
           </span>

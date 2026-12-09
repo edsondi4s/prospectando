@@ -457,8 +457,8 @@ export function starterPresetFor(lead: Pick<StarterLead, "category" | "niche" | 
 const RECOMMENDED: Record<string, readonly StarterTemplateId[]> = {
   padaria: ["acolhedor", "pop", "natural", "editorial"],
   restaurante: ["acolhedor", "luxo", "romantico", "editorial"],
-  beleza: ["romantico", "sereno", "atelie", "luxo"],
-  saude: ["clinico", "natural", "minimal", "corporativo"],
+  beleza: ["romantico", "vitrine", "sereno", "atelie"],
+  saude: ["vitrine", "clinico", "natural", "minimal"],
   pet: ["pop", "natural", "vibrante", "acolhedor"],
   fitness: ["industrial", "neon", "vibrante", "brutalista"],
   automotivo: ["industrial", "noturno", "corporativo", "suico"],
@@ -683,6 +683,7 @@ export function buildStarterSite(
         subheadline: preset.sub,
         primaryCta: { label: contactLabel(preset.cta.label, preset.cta.target), target: target(preset.cta.target) },
         imageDescription: preset.heroImage,
+        tags: preset.items.slice(0, 5).map((i) => fit(i.title, 40)),
       },
     },
     {

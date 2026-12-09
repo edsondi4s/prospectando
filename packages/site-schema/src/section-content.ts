@@ -25,6 +25,8 @@ export const SECTION_CONTENT_SCHEMAS = {
       subheadline: text(240),
       primaryCta: ctaSchema,
       imageDescription: text(200),
+      /** Etiquetas curtas (serviços) sobre a foto, no modelo "vitrine". Opcional. */
+      tags: z.array(text(40)).max(6).optional(),
     })
     .strict(),
   about: z
@@ -116,6 +118,7 @@ export const SECTION_VARIANTS = {
     { id: "panel", label: "Painel dividido", description: "Metade na cor da marca com o texto, metade foto." },
     { id: "banner", label: "Faixa de cor", description: "Faixa na cor da marca, sem foto." },
     { id: "minimal", label: "Tipográfico", description: "Só texto, com título grande." },
+    { id: "showcase", label: "Vitrine", description: "Foto num card arredondado, etiquetas de serviços, nota do Google e barra inferior." },
   ],
   about: [
     { id: "image-left", label: "Imagem à esquerda", description: "Foto ao lado do texto." },
@@ -126,6 +129,7 @@ export const SECTION_VARIANTS = {
     { id: "editorial", label: "Editorial", description: "Título grande à esquerda, texto à direita, sem foto." },
     { id: "text-only", label: "Só texto", description: "Coluna de leitura, sem foto." },
     { id: "highlights", label: "Destaques em cards", description: "Texto e destaques em cards ao lado." },
+    { id: "statement", label: "Frase em destaque", description: "Rótulo e foto pequena à esquerda, título e texto grandes em dois tons à direita." },
   ],
   services: FEATURE_VARIANTS,
   benefits: FEATURE_VARIANTS,
@@ -167,6 +171,7 @@ export const SECTION_VARIANTS = {
     { id: "outline", label: "Contorno", description: "Letras vazadas, só o contorno, em movimento." },
     { id: "pills", label: "Etiquetas", description: "Etiquetas arredondadas passando devagar." },
     { id: "band", label: "Faixa de cor", description: "Faixa na cor da marca com as palavras em movimento." },
+    { id: "hatch", label: "Etapas com hachuras", description: "Palavras paradas, separadas por faixas de linhas finas." },
   ],
 } as const satisfies Record<SectionKind, readonly { id: string; label: string; description: string }[]>
 

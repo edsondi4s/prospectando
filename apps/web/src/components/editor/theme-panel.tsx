@@ -41,7 +41,7 @@ import { ImagePicker } from "./image-picker"
 import { LoaderControls } from "./loader-controls"
 import type { EditorApi } from "./use-editor"
 
-const HEADER_LAYOUTS: Record<HeaderVariant, string> = { classic: "Clássico (logo à esquerda, menu à direita)", centered: "Centralizado (logo no centro, menu abaixo)", compact: "Compacto (menu sempre recolhido)", floating: "Flutuante (pílula afastada do topo)", split: "Dividido (links dos dois lados, logo no centro)", minimal: "Minimalista (botão Menu abre tela cheia)" }
+const HEADER_LAYOUTS: Record<HeaderVariant, string> = { classic: "Clássico (logo à esquerda, menu à direita)", centered: "Centralizado (logo no centro, menu abaixo)", compact: "Compacto (menu sempre recolhido)", floating: "Flutuante (pílula afastada do topo)", split: "Dividido (links dos dois lados, logo no centro)", minimal: "Minimalista (botão Menu abre tela cheia)", pills: "Pílulas (cada link em uma pílula, sobre a foto)" }
 const FOOTER_LAYOUTS: Record<FooterVariant, string> = { columns: "Colunas (marca, navegação e contato)", centered: "Centralizado", compact: "Compacto (uma linha)" }
 const FOOTER_TONE_LABELS: Record<FooterTone, string> = { contrast: "Contraste (cor do texto)", soft: "Suave (superfície)", brand: "Cor da marca" }
 const LOGO_SIZES = { sm: "Pequeno", md: "Médio", lg: "Grande" } as const
