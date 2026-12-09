@@ -93,8 +93,8 @@ export function StarterTemplatePicker({
           <LayoutTemplate aria-hidden /> Criar site com modelo pronto
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl">
-        <form onSubmit={create} className="grid gap-4">
+      <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-5xl">
+        <form onSubmit={create} className="flex min-h-0 flex-1 flex-col gap-4">
           <DialogHeader>
             <DialogTitle>Escolha um modelo de site</DialogTitle>
             <DialogDescription>
@@ -102,6 +102,7 @@ export function StarterTemplatePicker({
               quando configurado. Dá para trocar cores, fontes e seções depois, no editor.
             </DialogDescription>
           </DialogHeader>
+          <div className="scroll-thin -mx-6 grid min-h-0 flex-1 gap-4 overflow-y-auto px-6 py-1">
           <ReferencePicker
             orgId={orgId}
             result={reference}
@@ -147,7 +148,8 @@ export function StarterTemplatePicker({
               />
             ))}
           </fieldset>
-          <DialogFooter>
+          </div>
+          <DialogFooter className="-mx-6 -mb-6 border-t border-border px-6 py-4">
             <Button type="submit" disabled={pending}>
               {pending ? <Spinner aria-hidden /> : <LayoutTemplate aria-hidden />} Criar site
             </Button>

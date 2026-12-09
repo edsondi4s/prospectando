@@ -33,14 +33,14 @@ export function TemplateSwitcher({ editor }: { editor: EditorApi }) {
           <LayoutTemplate /> <span className="sr-only xl:not-sr-only">Trocar modelo</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl">
+      <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>Trocar o modelo do site</DialogTitle>
           <DialogDescription>
             Muda cores, fontes, menu e o desenho de cada seção. Os textos, as fotos, o logotipo e as páginas continuam os mesmos. Dá para desfazer depois.
           </DialogDescription>
         </DialogHeader>
-        <div role="radiogroup" aria-label="Modelos" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div role="radiogroup" aria-label="Modelos" className="scroll-thin -mx-6 grid min-h-0 flex-1 gap-3 overflow-y-auto px-6 py-1 sm:grid-cols-2 lg:grid-cols-4">
           {APPLICABLE.map((t) => {
             const selected = choice === t.id
             return (
@@ -63,7 +63,7 @@ export function TemplateSwitcher({ editor }: { editor: EditorApi }) {
             )
           })}
         </div>
-        <DialogFooter>
+        <DialogFooter className="-mx-6 -mb-6 border-t border-border px-6 py-4">
           <Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button>
           <Button disabled={!choice} onClick={apply}>
             <LayoutTemplate /> Aplicar modelo
