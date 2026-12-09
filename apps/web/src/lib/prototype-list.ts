@@ -7,6 +7,8 @@ export const prototypeListParamsSchema = z.object({
   city: z.string().trim().max(160).optional().catch(undefined),
   origin: z.enum(["ai", "template"]).optional().catch(undefined),
   status: z.enum(["draft", "published", "archived"]).optional().catch(undefined),
+  /** Com assinatura ativa (inclui em teste e com pagamento atrasado) ou sem assinatura. */
+  subscription: z.enum(["active", "none"]).optional().catch(undefined),
   sort: z.enum(["recent", "oldest", "name"]).default("recent").catch("recent"),
   page: z.coerce.number().int().min(1).max(10_000).default(1).catch(1),
   view: z.enum(["list", "grid"]).default("list").catch("list"),
@@ -28,10 +30,16 @@ export interface PrototypeRow {
   pages: { count: number }[]
 }
 
+/** Assinaturas que mantêm o cliente ativo. */
+export const LIVE_SUBSCRIPTION_STATUSES = ["active", "trialing", "past_due"] as const
+export type LiveSubscriptionStatus = (typeof LIVE_SUBSCRIPTION_STATUSES)[number]
+
 export interface PrototypeListItem extends PrototypeRow {
   niche: string | null
   place: string | null
   origin: "ai" | "template"
+  /** Assinatura viva do protótipo (null = sem assinatura ou sem permissão para ver). */
+  subscription?: LiveSubscriptionStatus | null
 }
 
 /** Busca sem diferenciar maiúsculas e acentos. */
@@ -79,6 +87,8 @@ export function applyPrototypeFilters(
     if (params.city && item.place !== params.city) return false
     if (params.origin && item.origin !== params.origin) return false
     if (params.status && item.status !== params.status) return false
+    if (params.subscription === "active" && !item.subscription) return false
+    if (params.subscription === "none" && item.subscription) return false
     return true
   })
   const sorted = [...filtered].sort((a, b) => {
@@ -92,7 +102,7 @@ export function applyPrototypeFilters(
 }
 
 export function hasPrototypeFilters(params: PrototypeListParams): boolean {
-  return Boolean(params.q || params.niche || params.city || params.origin || params.status)
+  return Boolean(params.q || params.niche || params.city || params.origin || params.status || params.subscription)
 }
 
 export interface LibraryRow {

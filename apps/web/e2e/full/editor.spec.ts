@@ -26,7 +26,7 @@ test("edita, salva e recarrega o site; conflito entre abas é detectado", async 
   await page.getByRole("button", { name: "Criar organização" }).click()
   await expect(page).toHaveURL(new RegExp(`/o/${slug}$`))
 
-  await page.goto(`/o/${slug}/leads`)
+  await page.goto(`/o/${slug}/leads?view=list`)
   await page.getByRole("button", { name: "Novo lead" }).click()
   const dialog = page.getByRole("dialog", { name: "Novo lead" })
   await dialog.getByLabel("Nome da empresa").fill("Oficina Central")

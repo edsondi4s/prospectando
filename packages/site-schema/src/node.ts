@@ -72,7 +72,7 @@ export type ImageSource = z.infer<typeof imageSourceSchema>
 export { ICONS, iconSchema, type IconName } from "./icons"
 
 /** Disposições do cabeçalho e do rodapé (editáveis no painel Site). */
-export const HEADER_VARIANTS = ["classic", "centered", "compact", "floating", "split", "minimal"] as const
+export const HEADER_VARIANTS = ["classic", "centered", "compact", "floating", "split", "minimal", "pills"] as const
 export type HeaderVariant = (typeof HEADER_VARIANTS)[number]
 export const FOOTER_VARIANTS = ["columns", "centered", "compact"] as const
 export type FooterVariant = (typeof FOOTER_VARIANTS)[number]
@@ -234,7 +234,7 @@ export const PROPS_SCHEMAS = {
     .object({
       items: z.array(plain(80).pipe(z.string().min(1))).min(1).max(16),
       /** text = palavras grandes; outline = só o contorno das letras; pill = etiquetas. */
-      look: z.enum(["text", "outline", "pill"]).optional(),
+      look: z.enum(["text", "outline", "pill", "hatch"]).optional(),
       speed: z.enum(["slow", "normal", "fast"]).optional(),
       separator: z.enum(["dot", "star", "slash", "none"]).optional(),
       reverse: z.boolean().optional(),

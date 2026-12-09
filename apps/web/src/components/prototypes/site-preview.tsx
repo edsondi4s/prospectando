@@ -10,6 +10,7 @@ import {
   type Layout,
   type Palette,
   type Photo,
+  type SectionContent,
   type SiteNode,
   type StockImage,
   type Style,
@@ -19,7 +20,7 @@ import {
 } from "@leadstudio/site-schema"
 import { cn } from "@leadstudio/ui/cn"
 import {
-  ArrowRight, ArrowUpRight, Award, Briefcase, Calendar, Camera, Car, Check, Clock, Coffee, Dumbbell, GraduationCap, Heart, House, ImageIcon, Leaf, Mail,
+  ArrowDown, ArrowRight, ArrowUpRight, Award, Briefcase, Calendar, Camera, Car, Check, Clock, Coffee, Dumbbell, GraduationCap, Heart, House, ImageIcon, Leaf, Mail,
   MapPin, MessageCircle, Music, PawPrint, Phone, Scissors, Shield, ShoppingBag, Sparkles, Star, Stethoscope, Truck, Users,
   Menu, Plus, Utensils, Wrench, type LucideIcon,
 } from "lucide-react"
@@ -108,6 +109,7 @@ function lookAttrs(l: NonNullable<Theme["look"]>): Record<string, string> {
   return {
     "data-eyebrow": l.eyebrow, "data-cards": l.cards, "data-btn-look": l.buttons, "data-titles": l.titles, "data-bg": l.background, "data-scroll": l.scroll,
     ...(l.glass === "liquid" ? { "data-glass": "liquid" } : {}),
+    ...(l.media === "arch" ? { "data-media": "arch" } : {}),
   }
 }
 const SHADOWS: Record<string, string | undefined> = {
@@ -358,6 +360,40 @@ function Heading({ level, sized, children, className, style, ctx, anim: animNode
 }
 
 /** Sem foto: composição em degradê com as cores da marca, em vez de caixa tracejada. */
+/** Parte de baixo da abertura "vitrine": nota do Google, etiquetas de serviços e barra com o lugar. */
+function ShowcaseBottom({ content, rating }: { content: SectionContent<"hero">; rating?: { value: number; count: number } | undefined }) {
+  const tags = content.tags ?? []
+  return (
+    <div className="relative mx-auto grid w-full max-w-6xl gap-6 pt-10">
+      <div className="flex flex-wrap items-end justify-between gap-6">
+        {rating ? (
+          <div className="site-glass-card grid w-56 gap-1.5 rounded-2xl p-4 text-sm">
+            <span className="leading-snug">Avaliação dos clientes no Google</span>
+            <span className="flex items-center gap-1.5 font-semibold">
+              <Star aria-hidden className="size-4 fill-[#f5b400] text-[#f5b400]" />
+              {rating.value.toFixed(1).replace(".", ",")}
+              <span className="font-normal opacity-75">({rating.count} avaliações)</span>
+            </span>
+          </div>
+        ) : (
+          <span />
+        )}
+        {tags.length > 0 ? (
+          <ul aria-label="Serviços" className="flex max-w-xl flex-wrap justify-end gap-2">
+            {tags.map((t, i) => (
+              <li key={i} className={cn("site-chip rounded-full px-4 py-2 text-sm", i === 0 && "site-chip-active")}>{t}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      <div className="flex items-center justify-between gap-4 border-t pt-4 text-sm" style={{ borderColor: "color-mix(in srgb, currentColor 28%, transparent)" }}>
+        <span className="opacity-85">{content.eyebrow || "\u00a0"}</span>
+        <span className="flex items-center gap-1.5 opacity-85">Role para ver mais <ArrowDown aria-hidden className="size-4" /></span>
+      </div>
+    </div>
+  )
+}
+
 function Placeholder({ description, ratio, fill = false }: { description: string; ratio?: string | undefined; fill?: boolean }) {
   const aspect = fill ? "h-full" : ASPECT[ratio ?? "4:3"]
   return (
@@ -679,12 +715,22 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
         const dark = backdrop.overlay === "dark"
         const inner: Ctx = { ...ctx, onMedia: dark && hero }
         const showVideo = Boolean(backdrop.video) && !mode.disableHeroVideo && !mode.editor
-        return (
+        const source = node.props.source
+        const showcase = hero && source?.variant === "showcase"
+        const sectionEl = (
           <section
             {...(mode.editor ? { "data-section-id": node.id } : {})}
             id={mode.interactive ? node.props.anchor : undefined}
             aria-label={node.props.label ? `Seção ${node.props.label}` : undefined}
-            className={cn("flex items-center", className, "relative isolate overflow-hidden", dark && "site-on-media", hero && (mode.interactive ? "min-h-[82svh]" : "min-h-[560px]"), mode.interactive && "scroll-mt-20", editorOutline(node, mode))}
+            className={cn(
+              showcase ? "site-showcase flex flex-col justify-between rounded-[1.75rem] @3xl:rounded-[2.25rem]" : "flex items-center",
+              className,
+              "relative isolate overflow-hidden",
+              dark && "site-on-media",
+              hero && (mode.interactive ? (showcase ? "min-h-[calc(100svh-1rem)] @3xl:min-h-[calc(100svh-2rem)]" : "min-h-[82svh]") : showcase ? "min-h-[640px]" : "min-h-[560px]"),
+              mode.interactive && "scroll-mt-20",
+              editorOutline(node, mode),
+            )}
             style={{ ...css, background: undefined, ...(dark ? ON_DARK : {}) }}
           >
             <BackdropLayer backdrop={backdrop} hero={hero} video={showVideo} />
@@ -692,6 +738,7 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
             <div className={cn("w-full", hero && ctx.overlayHeader && "pt-[var(--site-header-h,4rem)] @3xl:pt-[var(--site-header-h,5rem)]")}>
               {node.children?.map((c) => <Node key={c.id} node={c} ctx={inner} />)}
             </div>
+            {showcase && source ? <ShowcaseBottom content={source.content as SectionContent<"hero">} rating={source.rating} /> : null}
             {showVideo && backdrop.video && backdrop.video.provider !== "youtube" ? (
               <span className="absolute right-3 bottom-2 text-[10px] text-white/70">Vídeo: {backdrop.video.credit.name} / {STOCK_PROVIDER_LABEL[backdrop.video.provider]}</span>
             ) : backdrop.image?.kind === "stock" ? (
@@ -699,6 +746,8 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
             ) : null}
           </section>
         )
+        // Vitrine: a abertura vira um card arredondado, afastado das bordas da página.
+        return showcase ? <div className="p-2 @3xl:p-4">{sectionEl}</div> : sectionEl
       }
       return (
         <section
@@ -965,6 +1014,7 @@ export function SitePreview({
     mode.interactive && header && first?.type === "section" && first.props.label === "hero" && first.props.backdrop?.overlay === "dark",
   )
   const glass = theme.look?.glass === "liquid"
+  const showcaseHero = first?.type === "section" && first.props.source?.variant === "showcase"
   const ctx: Ctx = { mode, scale: theme.typography.scale, layout: theme.layout ?? LAYOUT_DEFAULTS, radius: theme.radius, overlayHeader, glass }
   const loader = mode.interactive && !mode.editor && theme.loader?.enabled ? theme.loader : null
   const heroVideo = Boolean(first?.type === "section" && first.props.backdrop?.video && !mode.disableHeroVideo)
@@ -984,6 +1034,7 @@ export function SitePreview({
       // Efeitos de rolagem (view timeline) só no site de verdade: nas miniaturas e no editor
       // a referência seria o painel com rolagem e o conteúdo ficaria invisível.
       data-scroll={mode.interactive ? theme.look?.scroll : undefined}
+      data-hero={showcaseHero ? "showcase" : undefined}
       className={cn("@container break-words antialiased", mode.interactive ? "min-h-dvh overflow-x-clip" : "overflow-clip rounded-lg border border-border")}
       style={{ ...vars, background: "var(--site-background)", color: "var(--site-text)", fontFamily: "var(--site-font-body)" }}
     >

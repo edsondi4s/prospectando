@@ -41,7 +41,7 @@ import { ImagePicker } from "./image-picker"
 import { LoaderControls } from "./loader-controls"
 import type { EditorApi } from "./use-editor"
 
-const HEADER_LAYOUTS: Record<HeaderVariant, string> = { classic: "Clássico (logo à esquerda, menu à direita)", centered: "Centralizado (logo no centro, menu abaixo)", compact: "Compacto (menu sempre recolhido)", floating: "Flutuante (pílula afastada do topo)", split: "Dividido (links dos dois lados, logo no centro)", minimal: "Minimalista (botão Menu abre tela cheia)" }
+const HEADER_LAYOUTS: Record<HeaderVariant, string> = { classic: "Clássico (logo à esquerda, menu à direita)", centered: "Centralizado (logo no centro, menu abaixo)", compact: "Compacto (menu sempre recolhido)", floating: "Flutuante (pílula afastada do topo)", split: "Dividido (links dos dois lados, logo no centro)", minimal: "Minimalista (botão Menu abre tela cheia)", pills: "Pílulas (cada link em uma pílula, sobre a foto)" }
 const FOOTER_LAYOUTS: Record<FooterVariant, string> = { columns: "Colunas (marca, navegação e contato)", centered: "Centralizado", compact: "Compacto (uma linha)" }
 const FOOTER_TONE_LABELS: Record<FooterTone, string> = { contrast: "Contraste (cor do texto)", soft: "Suave (superfície)", brand: "Cor da marca" }
 const LOGO_SIZES = { sm: "Pequeno", md: "Médio", lg: "Grande" } as const
@@ -131,6 +131,7 @@ const LOOK_LABELS: { [K in keyof Look]-?: Record<NonNullable<Look[K]>, string> }
   scroll: { none: "Nenhum", zoom: "Zoom nas fotos", parallax: "Parallax nas fotos", reveal: "Revelar blocos", tilt: "Inclinar cards" },
   progress: { none: "Sem barra", bar: "Barra de leitura no topo" },
   glass: { none: "Sem efeito", liquid: "Liquid glass" },
+  media: { theme: "Do tema", arch: "Em arco" },
 }
 
 export function ThemePanel({ editor }: { editor: EditorApi }) {
@@ -214,6 +215,7 @@ export function ThemePanel({ editor }: { editor: EditorApi }) {
           <Select id="look-scroll" label="Efeito ao rolar" value={look.scroll} options={LOOK_LABELS.scroll} onChange={(scroll) => setLook({ scroll })} />
           <Select id="look-progress" label="Progresso" value={look.progress} options={LOOK_LABELS.progress} onChange={(progress) => setLook({ progress })} />
           <Select id="look-glass" label="Vidro" value={look.glass ?? "none"} options={LOOK_LABELS.glass} onChange={(glass) => setLook({ glass })} />
+          <Select id="look-media" label="Fotos ao lado do texto" value={look.media ?? "theme"} options={LOOK_LABELS.media} onChange={(media) => setLook({ media })} />
         </div>
         {look.glass === "liquid" ? (
           <p className="text-xs text-muted-foreground">

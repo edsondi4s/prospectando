@@ -454,7 +454,8 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
       const video = ctx.media?.heroVideo
       const preferred: Bg = layout.rhythm === "contrast" ? "primary" : "background"
       // Foto/vídeo de fundo com camada escura: texto claro (o renderer ajusta os tons base).
-      const onMedia = variant === "immersive" || variant === "background-center" || variant === "video"
+      const showcase = variant === "showcase"
+      const onMedia = variant === "immersive" || variant === "background-center" || variant === "video" || showcase
       const overlap = variant === "overlap"
       const panel = variant === "panel"
       const banner = variant === "banner"
@@ -465,7 +466,7 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
       const primaryHref = resolveCta(c.primaryCta.target, ctx)
       const contactHref = resolveCta("contact", ctx)
       const textCol: SiteNode[] = [
-        ...(c.eyebrow ? [n(ctx, "text", { content: [{ text: c.eyebrow }], variant: "eyebrow" }, { style: { base: { color: filled ? "onPrimary" : onMedia ? "text" : "primary", textAlign: align } } })] : []),
+        ...(c.eyebrow && !showcase ? [n(ctx, "text", { content: [{ text: c.eyebrow }], variant: "eyebrow" }, { style: { base: { color: filled ? "onPrimary" : onMedia ? "text" : "primary", textAlign: align } } })] : []),
         n(ctx, "heading", { level: level1 ? 1 : 2, text: c.headline }, {
           style: { base: { fontSize: overlap || panel ? "4xl" : "5xl", color: filled ? "onPrimary" : "text", textAlign: align } },
         }),
@@ -474,18 +475,18 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
           style: { base: { direction: "row", gap: "3", wrap: true, align: "center", ...(centered ? { justify: "center" as const } : {}) } },
           children: [
             n(ctx, "button", { label: c.primaryCta.label, href: primaryHref, variant: filled ? "secondary" : "primary" }),
-            ...(primaryHref !== contactHref
+            ...(primaryHref !== contactHref && !showcase
               ? [n(ctx, "button", { label: "Ver contatos", href: contactHref, variant: "outline" }, filled ? { style: { base: { color: "onPrimary" } } } : {})]
               : []),
           ],
         }),
-        ...(ctx.rating
+        ...(ctx.rating && !showcase
           ? [n(ctx, "text", { content: [{ text: `★ ${ctx.rating.value.toFixed(1).replace(".", ",")}`, bold: true }, { text: ` · ${String(ctx.rating.count)} avaliações no Google` }] },
               { style: { base: { color: filled ? "onPrimary" : "mutedText", fontSize: "sm", textAlign: align } } })]
           : []),
       ]
       const text = n(ctx, "stack", {}, {
-        style: { base: { direction: "column", gap: "6", ...(centered ? { align: "center" as const, maxWidth: "lg" as const } : minimal ? { maxWidth: "lg" as const } : {}) } },
+        style: { base: { direction: "column", gap: "6", ...(centered ? { align: "center" as const, maxWidth: "lg" as const } : minimal ? { maxWidth: "lg" as const } : showcase ? { maxWidth: "xl" as const } : {}) } },
         animation: { kind: "slide-up", delayMs: 0 },
         children: textCol,
       })
@@ -494,7 +495,7 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
         const withVideo = variant === "video" || variant === "immersive" ? video : undefined
         const backdrop: SiteBackdrop = { ...(photo ? { image: photo } : {}), ...(withVideo ? { video: withVideo } : {}), overlay: "dark" }
         // Texto à esquerda: limitado a meia tela; centralizado: coluna central.
-        const body = centered ? text : n(ctx, "grid", {}, { style: { base: { columns: 1 }, lg: { columns: 2 } }, children: [text] })
+        const body = centered || showcase ? text : n(ctx, "grid", {}, { style: { base: { columns: 1 }, lg: { columns: 2 } }, children: [text] })
         const node = section(ctx, kind, [body], "primary", backdrop)
         // Vídeo: texto ancorado na parte de baixo da tela, estilo cinema.
         return variant === "video" && node.style ? { ...node, style: { ...node.style, base: { ...node.style.base, align: "end" } } } : node
@@ -547,6 +548,36 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
         n(ctx, "text", { content: [{ text: p }], variant: "lead" }, { style: { base: { color: tone === "inverse" ? "onPrimary" : "text", textAlign: align } } })
       const paragraphs = (align: "left" | "center" = "left") => c.paragraphs.map((p, i) => (i === 0 ? lead(p, align) : paragraph(ctx, p, true, align, tone)))
       const highlightList = c.highlights.length > 0 ? [n(ctx, "list", { items: c.highlights, ordered: false, icon: "check" })] : []
+      if (variant === "statement") {
+        const bgS = bgFor("background")
+        const toneS = toneOn(bgS)
+        const [first, ...rest] = c.paragraphs
+        return section(ctx, kind, [
+          n(ctx, "grid", {}, {
+            style: { base: { columns: 1, gap: "12", align: "start" }, lg: { columns: 2 } },
+            children: [
+              n(ctx, "stack", {}, {
+                style: { base: { direction: "column", gap: "8" } },
+                animation: { kind: "slide-up", delayMs: 0 },
+                children: [
+                  n(ctx, "text", { content: [{ text: SECTION_EYEBROW.about ?? "Sobre" }], variant: "eyebrow" }, { style: { base: { color: toneS === "inverse" ? "onPrimary" : "text" } } }),
+                  ...(photo ? [placeholderImage(ctx, c.imageDescription, "4:3")] : []),
+                ],
+              }),
+              n(ctx, "stack", {}, {
+                style: { base: { direction: "column", gap: "6" } },
+                animation: { kind: "slide-up", delayMs: 120 },
+                children: [
+                  n(ctx, "heading", { level: level1 ? 1 : 2, text: c.heading }, { style: { base: { fontSize: "4xl", color: toneS === "inverse" ? "onPrimary" : "text" } } }),
+                  ...(first ? [n(ctx, "text", { content: [{ text: first }] }, { style: { base: { fontSize: "2xl", color: toneS === "inverse" ? "onPrimary" : "mutedText" } } })] : []),
+                  ...rest.map((p) => paragraph(ctx, p, true, "left", toneS)),
+                  ...highlightList,
+                ],
+              }),
+            ],
+          }),
+        ], bgS)
+      }
       if (onPhoto) {
         return section(ctx, kind, [
           n(ctx, "stack", {}, {
@@ -865,7 +896,7 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
       const c = content as SectionContent<"ticker">
       const band = variant === "band"
       const bg: Bg = band ? "primary" : (options.background ?? "background")
-      const look = variant === "outline" ? "outline" : variant === "pills" ? "pill" : "text"
+      const look = variant === "outline" ? "outline" : variant === "pills" ? "pill" : variant === "hatch" ? "hatch" : "text"
       return n(ctx, "section", { anchor: SECTION_ANCHORS.ticker, label: "ticker" }, {
         style: { base: { paddingY: variant === "pills" ? "8" : "6", background: bg, color: toneOn(bg) === "inverse" ? "onPrimary" : "text" }, md: { paddingY: variant === "pills" ? "12" : "8" } },
         children: [

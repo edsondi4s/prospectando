@@ -1,3 +1,4 @@
+import { recommendedTemplates } from "@leadstudio/site-schema"
 import { can } from "@leadstudio/security"
 import { Alert } from "@leadstudio/ui/alert"
 import { Avatar } from "@leadstudio/ui/avatar"
@@ -355,6 +356,7 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
                 activeGuidelines={guidelines.count ?? 0}
                 generatorProblem={can(ctx.role, "generation.request") ? generatorProblem(generator) : null}
                 modelChoice={modelChoice}
+                recommended={recommendedTemplates({ niche: lead.niche, category: lead.category, name: lead.name })}
               />
             </CardContent>
           </Card>

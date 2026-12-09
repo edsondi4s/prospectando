@@ -15,11 +15,25 @@ export function SiteMarquee({
   reverse = false,
 }: {
   items: string[]
-  look?: "text" | "outline" | "pill" | undefined
+  look?: "text" | "outline" | "pill" | "hatch" | undefined
   speed?: "slow" | "normal" | "fast" | undefined
   separator?: keyof typeof SEPARATOR | undefined
   reverse?: boolean | undefined
 }) {
+  // Etapas paradas, separadas por faixas de linhas finas (sem movimento).
+  if (look === "hatch") {
+    return (
+      <ol className="site-hatch" aria-label={items.join(" · ")}>
+        <li aria-hidden className="site-hatch-fill" />
+        {items.map((text, i) => (
+          <li key={i} className="contents">
+            <span className="site-hatch-label">{text}</span>
+            <span aria-hidden className="site-hatch-fill" />
+          </li>
+        ))}
+      </ol>
+    )
+  }
   // Repete as palavras para a faixa nunca ficar com buraco em telas largas.
   const min = look === "pill" ? 10 : 8
   const filled = Array.from({ length: Math.max(1, Math.ceil(min / items.length)) }, () => items).flat()

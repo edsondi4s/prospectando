@@ -230,3 +230,16 @@ describe("modelos com estilo próprio", () => {
     expect(signatures.size).toBe(STARTER_TEMPLATES.filter((x) => "look" in x).length)
   })
 })
+
+describe("modelos recomendados por segmento", () => {
+  it("indica vários modelos válidos e distintos para cada segmento", async () => {
+    const { recommendedTemplates } = await import("./starter")
+    const { isStarterTemplateId } = await import("./starter-templates")
+    for (const niche of ["padaria", "barbearia", "clínica odontológica", "pet shop", "academia", "oficina", "advogado", "escola", "pousada", "loja de roupas", "xyz"]) {
+      const r = recommendedTemplates({ niche, category: null, name: "Teste" })
+      expect(r.ids.length, niche).toBeGreaterThanOrEqual(3)
+      expect(new Set(r.ids).size).toBe(r.ids.length)
+      for (const id of r.ids) expect(isStarterTemplateId(id), id).toBe(true)
+    }
+  })
+})

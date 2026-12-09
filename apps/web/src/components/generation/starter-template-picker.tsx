@@ -6,7 +6,7 @@ import { cn } from "@leadstudio/ui/cn"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@leadstudio/ui/dialog"
 import { Spinner } from "@leadstudio/ui/spinner"
 import { toast } from "@leadstudio/ui/toaster"
-import { Check, LayoutTemplate } from "lucide-react"
+import { Check, LayoutTemplate, Sparkles } from "lucide-react"
 import { useRouter } from "next/navigation"
 import * as React from "react"
 import { createStarterSiteAction } from "@/server/generation-actions"
@@ -41,9 +41,24 @@ function TemplateCard({ template, selected, onSelect }: { template: StarterTempl
 }
 
 /** Galeria de modelos antes de criar o site pronto (sem IA, criado na hora). */
-export function StarterTemplatePicker({ orgId, slug, leadId, primary }: { orgId: string; slug: string; leadId: string; primary: boolean }) {
+export function StarterTemplatePicker({
+  orgId,
+  slug,
+  leadId,
+  primary,
+  recommended,
+}: {
+  orgId: string
+  slug: string
+  leadId: string
+  primary: boolean
+  recommended?: { segment: string; ids: StarterTemplateId[] } | undefined
+}) {
+  const recIds = recommended?.ids ?? []
+  const recTemplates = recIds.map((id) => STARTER_TEMPLATES.find((t) => t.id === id)).filter((t): t is (typeof STARTER_TEMPLATES)[number] => Boolean(t))
+  const others = STARTER_TEMPLATES.filter((t) => !recIds.includes(t.id))
   const [open, setOpen] = React.useState(false)
-  const [templateId, setTemplateId] = React.useState<StarterTemplateId>("editorial")
+  const [templateId, setTemplateId] = React.useState<StarterTemplateId>(recIds[0] ?? "editorial")
   const [reference, setReference] = React.useState<ReferenceResult | null>(null)
   const [useReference, setUseReference] = React.useState(false)
   const [key, setKey] = React.useState("")
@@ -78,8 +93,8 @@ export function StarterTemplatePicker({ orgId, slug, leadId, primary }: { orgId:
           <LayoutTemplate aria-hidden /> Criar site com modelo pronto
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
-        <form onSubmit={create} className="grid gap-4">
+      <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-5xl">
+        <form onSubmit={create} className="flex min-h-0 flex-1 flex-col gap-4">
           <DialogHeader>
             <DialogTitle>Escolha um modelo de site</DialogTitle>
             <DialogDescription>
@@ -87,6 +102,7 @@ export function StarterTemplatePicker({ orgId, slug, leadId, primary }: { orgId:
               quando configurado. Dá para trocar cores, fontes e seções depois, no editor.
             </DialogDescription>
           </DialogHeader>
+          <div className="scroll-thin -mx-6 grid min-h-0 flex-1 gap-4 overflow-y-auto px-6 py-1">
           <ReferencePicker
             orgId={orgId}
             result={reference}
@@ -97,9 +113,30 @@ export function StarterTemplatePicker({ orgId, slug, leadId, primary }: { orgId:
             }}
             onSelect={() => setUseReference(true)}
           />
+          {recTemplates.length ? (
+            <fieldset className="grid gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 sm:grid-cols-2 lg:grid-cols-4">
+              <legend className="mb-2 flex items-center gap-1.5 px-1 text-sm font-semibold">
+                <Sparkles aria-hidden className="size-4 text-primary-text" /> Recomendados para {recommended?.segment}
+              </legend>
+              {recTemplates.map((t, i) => (
+                <div key={t.id} className="relative">
+                  {i === 0 ? <span className="absolute top-3 left-3 z-10 rounded-full bg-primary px-2 py-0.5 text-2xs font-semibold text-primary-foreground">Mais indicado</span> : null}
+                  <TemplateCard
+                
+                template={t}
+                selected={!(useReference && reference) && t.id === templateId}
+                onSelect={() => {
+                  setTemplateId(t.id)
+                  setUseReference(false)
+                }}
+              />
+                </div>
+              ))}
+            </fieldset>
+          ) : null}
           <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <legend className="mb-2 text-sm font-semibold">{reference ? "Ou escolha um dos nossos modelos" : "Modelos"}</legend>
-            {STARTER_TEMPLATES.map((t) => (
+            <legend className="mb-2 text-sm font-semibold">{recTemplates.length ? "Outros modelos" : reference ? "Ou escolha um dos nossos modelos" : "Modelos"}</legend>
+            {(recTemplates.length ? others : STARTER_TEMPLATES).map((t) => (
               <TemplateCard
                 key={t.id}
                 template={t}
@@ -111,7 +148,8 @@ export function StarterTemplatePicker({ orgId, slug, leadId, primary }: { orgId:
               />
             ))}
           </fieldset>
-          <DialogFooter>
+          </div>
+          <DialogFooter className="-mx-6 -mb-6 border-t border-border px-6 py-4">
             <Button type="submit" disabled={pending}>
               {pending ? <Spinner aria-hidden /> : <LayoutTemplate aria-hidden />} Criar site
             </Button>

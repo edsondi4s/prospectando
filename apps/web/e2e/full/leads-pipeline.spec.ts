@@ -20,7 +20,7 @@ test("cria organização e um lead manual", async ({ page }) => {
   await page.getByRole("button", { name: "Criar organização" }).click()
   await expect(page).toHaveURL(new RegExp(`/o/${slug}$`))
 
-  await page.goto(`/o/${slug}/leads`)
+  await page.goto(`/o/${slug}/leads?view=list`)
   await expect(page.getByText("Nenhum lead ainda")).toBeVisible()
   await page.getByRole("button", { name: "Novo lead" }).click()
   const dialog = page.getByRole("dialog", { name: "Novo lead" })

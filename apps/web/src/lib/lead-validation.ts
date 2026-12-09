@@ -106,6 +106,11 @@ export const leadListParamsSchema = z.object({
   website: z.enum(["with", "without"]).optional().catch(undefined),
   minScore: z.coerce.number().int().min(0).max(100).optional().catch(undefined),
   sort: z.enum(["recent", "score", "name"]).default("recent").catch("recent"),
+  /** Visualização: pastas (nicho → região → leads) ou lista completa. */
+  view: z.enum(["folders", "list"]).optional().catch(undefined),
+  /** Pasta de nicho e de cidade abertas ("__none" = sem nicho/cidade). */
+  niche: z.string().trim().min(1).max(120).optional().catch(undefined),
+  city: z.string().trim().min(1).max(120).optional().catch(undefined),
   page: z.coerce.number().int().min(1).max(10_000).default(1).catch(1),
 })
 

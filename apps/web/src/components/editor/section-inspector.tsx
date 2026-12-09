@@ -42,7 +42,7 @@ import { SectionThumb } from "./variant-preview"
 /** Modelos que não exibem a foto da seção (a descrição continua guardada). */
 const NO_IMAGE: Record<string, readonly string[]> = { hero: ["banner", "minimal"], about: ["text-only", "highlights", "editorial"], cta: ["card", "minimal"] }
 /** Modelos com foto de fundo: sem foto, o fundo usa as cores da marca. */
-const BACKDROP: Record<string, readonly string[]> = { hero: ["immersive", "background-center", "video", "overlap"], about: ["background", "overlap"], cta: ["background"] }
+const BACKDROP: Record<string, readonly string[]> = { hero: ["immersive", "background-center", "video", "overlap", "showcase"], about: ["background", "overlap"], cta: ["background"] }
 /** Modelos de abertura que tocam o vídeo de fundo. */
 const VIDEO_VARIANTS: readonly string[] = ["video", "immersive"]
 
@@ -135,7 +135,7 @@ function SourceInspector({ editor, pageId, section, index, orgId, prototypeId, a
   )
 }
 
-function imageSlots(src: SectionSource): { slot: string; label: string }[] {
+export function imageSlots(src: SectionSource): { slot: string; label: string }[] {
   if (src.kind === "hero" || src.kind === "about") {
     const c = src.content as SectionContent<"hero" | "about">
     return [{ slot: c.imageDescription, label: "Foto principal" }]

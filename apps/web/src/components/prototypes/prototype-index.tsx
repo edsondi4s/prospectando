@@ -7,7 +7,7 @@ import { cn } from "@leadstudio/ui/cn"
 import { EmptyState } from "@leadstudio/ui/empty-state"
 import { PageHeader } from "@leadstudio/ui/page-header"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@leadstudio/ui/table"
-import { BarChart3, ChevronLeft, ChevronRight, ExternalLink, Globe, LayoutGrid, LayoutTemplate, List, SearchX, Sparkles } from "lucide-react"
+import { BadgeCheck, BarChart3, ChevronLeft, ChevronRight, ExternalLink, Globe, LayoutGrid, LayoutTemplate, List, SearchX, Sparkles } from "lucide-react"
 import Link from "next/link"
 import type * as React from "react"
 import { z } from "zod"
@@ -16,7 +16,16 @@ import { PrototypeBulkActions } from "@/components/prototypes/delete-prototypes"
 import { PrototypeFilters } from "@/components/prototypes/prototype-filters"
 import { SiteThumb } from "@/components/prototypes/site-thumb"
 import type { OrgContext } from "@/lib/auth"
-import { applyPrototypeFilters, enrichPrototypes, filterOptions, hasPrototypeFilters, prototypeListParamsSchema, type PrototypeListItem } from "@/lib/prototype-list"
+import {
+  applyPrototypeFilters,
+  enrichPrototypes,
+  filterOptions,
+  hasPrototypeFilters,
+  LIVE_SUBSCRIPTION_STATUSES,
+  type LiveSubscriptionStatus,
+  prototypeListParamsSchema,
+  type PrototypeListItem,
+} from "@/lib/prototype-list"
 import { publicSiteUrl } from "@/lib/site-host"
 import { createClient } from "@/lib/supabase/server"
 
@@ -118,6 +127,25 @@ function OriginBadge({ origin }: { origin: PrototypeListItem["origin"] }) {
   )
 }
 
+const SUBSCRIPTION_BADGE: Record<LiveSubscriptionStatus, { label: string; tone: "success" | "warning" }> = {
+  active: { label: "Assinatura ativa", tone: "success" },
+  trialing: { label: "Assinatura em teste", tone: "success" },
+  past_due: { label: "Pagamento atrasado", tone: "warning" },
+}
+
+/** Ordem de prioridade quando um protótipo tem mais de uma assinatura viva. */
+const SUBSCRIPTION_RANK: Record<LiveSubscriptionStatus, number> = { active: 3, trialing: 2, past_due: 1 }
+
+function SubscriptionBadge({ status }: { status: LiveSubscriptionStatus | null | undefined }) {
+  if (!status) return null
+  const { label, tone } = SUBSCRIPTION_BADGE[status]
+  return (
+    <Badge tone={tone}>
+      <BadgeCheck aria-hidden /> {label}
+    </Badge>
+  )
+}
+
 function ViewToggle({ view, href }: { view: "list" | "grid"; href: (view: "list" | "grid") => string }) {
   const option = (value: "list" | "grid", label: string, icon: React.ReactNode) => (
     <Link
@@ -170,13 +198,27 @@ export async function PrototypeIndex({
     .is("deleted_at", null)
   query = scope === "published" ? query.not("published_version_id", "is", null) : query.is("published_version_id", null)
 
-  const [prototypes, generated] = await Promise.all([
+  const showSubscriptions = can(ctx.role, "billing.read")
+  const [prototypes, generated, subscriptions] = await Promise.all([
     query.order("created_at", { ascending: false }).limit(MAX_PROTOTYPES),
     // Protótipos que saíram de uma geração com IA (os demais vieram do modelo pronto).
     supabase.from("generation_jobs").select("prototype_id").eq("organization_id", ctx.org.id).eq("status", "succeeded").not("prototype_id", "is", null),
+    // Assinaturas vivas (só para quem vê o financeiro).
+    showSubscriptions
+      ? supabase.from("subscriptions").select("prototype_id, status").eq("organization_id", ctx.org.id).in("status", [...LIVE_SUBSCRIPTION_STATUSES]).limit(5000)
+      : Promise.resolve({ data: [] as { prototype_id: string; status: string }[] }),
   ])
 
-  const all = enrichPrototypes(prototypes.data ?? [], new Set((generated.data ?? []).flatMap((j) => (j.prototype_id ? [j.prototype_id] : []))))
+  const subByPrototype = new Map<string, LiveSubscriptionStatus>()
+  for (const s of subscriptions.data ?? []) {
+    const status = s.status as LiveSubscriptionStatus
+    const current = subByPrototype.get(s.prototype_id)
+    if (!current || SUBSCRIPTION_RANK[status] > SUBSCRIPTION_RANK[current]) subByPrototype.set(s.prototype_id, status)
+  }
+  const all = enrichPrototypes(prototypes.data ?? [], new Set((generated.data ?? []).flatMap((j) => (j.prototype_id ? [j.prototype_id] : [])))).map(
+    (p) => ({ ...p, subscription: subByPrototype.get(p.id) ?? null }),
+  )
+  const subscribedCount = all.filter((p) => p.subscription).length
   const options = filterOptions(all)
   const { items, total, page, pages } = applyPrototypeFilters(all, filters)
   const filtering = hasPrototypeFilters(filters)
@@ -207,7 +249,7 @@ export async function PrototypeIndex({
       ? copy.intro
       : filtering
         ? `${total.toLocaleString("pt-BR")} de ${all.length.toLocaleString("pt-BR")} ${noun(all.length)} com os filtros.`
-        : `${all.length.toLocaleString("pt-BR")} ${noun(all.length)}. ${copy.intro}`
+        : `${all.length.toLocaleString("pt-BR")} ${noun(all.length)}${showSubscriptions && subscribedCount > 0 ? `, ${subscribedCount.toLocaleString("pt-BR")} com assinatura ativa` : ""}. ${copy.intro}`
 
   const statusBadge = (p: PrototypeListItem) =>
     scope === "drafts" && p.status !== "draft" ? (
@@ -251,7 +293,7 @@ export async function PrototypeIndex({
         <>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
             <div className="min-w-0 flex-1">
-              <PrototypeFilters niches={options.niches} places={options.places} />
+              <PrototypeFilters niches={options.niches} places={options.places} subscribed={showSubscriptions ? subscribedCount : undefined} />
             </div>
             <ViewToggle view={filters.view} href={viewHref} />
           </div>
@@ -264,7 +306,13 @@ export async function PrototypeIndex({
                   {items.map((p) => {
                     const thumb = thumbs.get(p.id)
                     return (
-                      <li key={p.id} className="group relative overflow-hidden rounded-xl border border-border bg-surface shadow-xs transition-shadow hover:shadow-md">
+                      <li
+                        key={p.id}
+                        className={cn(
+                          "group relative overflow-hidden rounded-xl border border-border bg-surface shadow-xs transition-shadow hover:shadow-md",
+                          p.subscription === "active" || p.subscription === "trialing" ? "border-success/50 ring-1 ring-success/30" : null,
+                        )}
+                      >
                         <div className="border-b border-border">
                           {thumb ? (
                             <SiteThumb theme={thumb.theme} header={thumb.header} root={thumb.root} />
@@ -290,7 +338,12 @@ export async function PrototypeIndex({
                           <p className="line-clamp-1 text-xs text-muted-foreground">
                             {[p.niche, p.place].filter(Boolean).join(" · ") || "Sem nicho"} · {when(p)}
                           </p>
-                          {statusBadge(p) ? <div>{statusBadge(p)}</div> : null}
+                          {statusBadge(p) || p.subscription ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {statusBadge(p)}
+                              <SubscriptionBadge status={p.subscription} />
+                            </div>
+                          ) : null}
                           {scope === "published" ? <p className="truncate text-xs">{siteLinks(p)}</p> : null}
                         </div>
                       </li>
@@ -329,6 +382,11 @@ export async function PrototypeIndex({
                               {p.name}
                             </Link>
                             {statusBadge(p) ? <span className="ml-2">{statusBadge(p)}</span> : null}
+                            {p.subscription ? (
+                              <span className="ml-2">
+                                <SubscriptionBadge status={p.subscription} />
+                              </span>
+                            ) : null}
                             {scope === "published" ? <div className="mt-0.5 text-xs font-normal">{siteLinks(p)}</div> : null}
                           </TableCell>
                           <TableCell>{client(p)}</TableCell>

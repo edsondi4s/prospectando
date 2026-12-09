@@ -26,7 +26,7 @@ export function SiteCarousel({ items, slide = "card", label, controls = true }: 
       <div
         ref={track}
         tabIndex={0}
-        className="-mx-5 -my-10 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 py-10 [scrollbar-width:none] @md:-mx-8 @md:scroll-px-8 @md:px-8 [&::-webkit-scrollbar]:hidden"
+        className="-mx-5 -my-16 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 py-16 [scrollbar-width:none] @md:-mx-8 @md:scroll-px-8 @md:px-8 [&::-webkit-scrollbar]:hidden"
       >
         {items.map((item, i) => (
           <div

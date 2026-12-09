@@ -553,3 +553,78 @@ html:has(.site-loader:not([data-contained]):not([data-state="out"])) { overflow:
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent) transparent;
 }
+
+/* Menu lateral em pílula: só ícones; expande ao passar o mouse ou focar. */
+.side-rail { width: 3.75rem; transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease; }
+.side-rail:hover, .side-rail:focus-within { width: 15.5rem; box-shadow: 0 24px 60px -24px rgb(0 0 0 / 0.45); }
+.side-rail .side-fade { opacity: 0; transition: opacity 0.15s ease; }
+.side-rail:hover .side-fade, .side-rail:focus-within .side-fade { opacity: 1; transition-delay: 0.08s; }
+.side-rail:not(:hover):not(:focus-within) .side-hide { display: none; }
+.side-rail:hover .side-dot, .side-rail:focus-within .side-dot { display: none; }
+@media (prefers-reduced-motion: reduce) { .side-rail, .side-rail .side-fade { transition: none; } }
+
+/* Editor: edição direta na prévia (texto e foto). */
+.inline-edit [data-section-id] :is(h1, h2, h3, h4, h5, h6, p, li, dt, dd, summary, blockquote) { cursor: text; }
+.inline-edit [data-section-id] :is(h1, h2, h3, h4, h5, h6, p, li, summary):hover { outline: 1px dashed color-mix(in srgb, var(--primary) 75%, transparent); outline-offset: 3px; border-radius: 3px; }
+.inline-edit [data-section-id] :is(img, [role="img"]) { cursor: pointer; }
+.inline-edit [data-section-id] :is(img, [role="img"]):hover { outline: 2px solid var(--primary); outline-offset: 2px; }
+.inline-edit .inline-editing { outline: 2px solid var(--primary) !important; outline-offset: 4px; border-radius: 4px; cursor: text; caret-color: currentColor; }
+
+/* Fotos em arco ao lado do texto (abertura e "sobre"). */
+[data-media="arch"] :is(section[aria-label="Seção hero"], section[aria-label="Seção about"]) :is(figure, [role="img"]) {
+  aspect-ratio: 4 / 5;
+  height: auto;
+  border-radius: 999px 999px var(--site-radius) var(--site-radius) !important;
+}
+
+/* Abertura "vitrine": card arredondado, título com recuo na segunda linha, etiquetas e card de vidro. */
+.site-showcase :is(h1, h2) { padding-left: 1.6em; text-indent: -1.6em; letter-spacing: -0.035em; line-height: 1.02; max-width: 15em; }
+@container (min-width: 64rem) { .site-showcase :is(h1, h2) { font-size: clamp(3.5rem, 6.4cqi, 6rem); } }
+.site-showcase p { max-width: 34rem; }
+/* Botão da abertura: pílula branca com a seta em círculo na cor da marca. */
+.site-showcase [data-site-btn] { background: #ffffff !important; color: #111111 !important; border-color: #ffffff !important; }
+.site-showcase [data-site-btn] .site-btn-arrow { background: var(--site-primary) !important; color: #ffffff !important; }
+.site-chip {
+  background: color-mix(in srgb, #ffffff 16%, transparent);
+  border: 1px solid color-mix(in srgb, #ffffff 22%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.site-chip-active { background: #ffffff; color: #111111; border-color: #ffffff; }
+.site-glass-card {
+  background: color-mix(in srgb, #ffffff 14%, transparent);
+  border: 1px solid color-mix(in srgb, #ffffff 22%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+/* Com a abertura "vitrine", o menu sobre a foto acompanha o recuo do card. */
+[data-hero="showcase"] header[data-overlay] { padding: 0.5rem 1.25rem 0; }
+@container (min-width: 48rem) { [data-hero="showcase"] header[data-overlay] { padding: 1rem 2rem 0; } }
+/* Ao rolar, o recuo do cabeçalho também ganha fundo (sem o conteúdo aparecendo pelas bordas). */
+[data-hero="showcase"] header[data-overlay]:not([data-top]) { background: var(--site-background); transition: background-color 0.3s ease; }
+
+/* Menu em pílulas. */
+.site-pill-nav > * {
+  border-radius: 999px;
+  padding: 0.55rem 1.05rem;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: background 0.2s ease;
+}
+.site-pill-nav > *:hover { background: color-mix(in srgb, currentColor 24%, transparent); }
+.site-pill-nav > *:first-child { background: var(--site-text); color: var(--site-background); }
+header[data-top] .site-pill-nav > *:first-child { background: #ffffff; color: #111111; }
+.site-pill-cta a, .site-pill-cta > span > a { border-radius: 999px !important; }
+[data-hero="showcase"] header[data-overlay][data-top] .site-pill-cta [data-site-btn] { background: #ffffff !important; color: #111111 !important; border-color: #ffffff !important; }
+
+/* Faixa "etapas com hachuras". */
+.site-hatch { display: flex; align-items: center; gap: 0.75rem; overflow: hidden; padding: 0 1.25rem; font-size: 0.875rem; font-weight: 500; }
+.site-hatch-fill {
+  flex: 1 1 2rem;
+  min-width: 1.5rem;
+  height: 1.25rem;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, currentColor 32%, transparent) 0 1px, transparent 1px 4px);
+}
+.site-hatch-label { flex: none; white-space: nowrap; padding: 0 0.25rem; border-inline: 1px solid color-mix(in srgb, currentColor 35%, transparent); }
+@container (max-width: 40rem) { .site-hatch { flex-wrap: wrap; } .site-hatch-fill { flex-basis: 1.5rem; } }

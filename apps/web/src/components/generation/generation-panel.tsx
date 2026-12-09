@@ -1,5 +1,6 @@
 "use client"
 
+import type { StarterTemplateId } from "@leadstudio/site-schema"
 import { GENERATION_STEPS, STEP_LABELS } from "@leadstudio/ai/steps"
 import { Alert } from "@leadstudio/ui/alert"
 import { Badge } from "@leadstudio/ui/badge"
@@ -38,6 +39,8 @@ interface Props {
   generatorProblem?: string | null
   /** Modelos do OpenRouter para escolher (null = provedor sem escolha de modelo). */
   modelChoice?: ModelChoice | null
+  /** Modelos de site indicados para o segmento do lead. */
+  recommended?: { segment: string; ids: StarterTemplateId[] }
 }
 
 export interface ModelChoice {
@@ -390,7 +393,7 @@ function RetryModelDialog({ orgId, jobId, current, modelChoice, disabled }: { or
   )
 }
 
-export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canRequest, generatorAvailable, budget, leadDeleted, activeGuidelines, generatorProblem, modelChoice }: Props) {
+export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canRequest, generatorAvailable, budget, leadDeleted, activeGuidelines, generatorProblem, modelChoice, recommended }: Props) {
   const job = useLiveJob(initialJob)
   const [pending, startTransition] = React.useTransition()
   const router = useRouter()
@@ -457,10 +460,10 @@ export function GenerationPanel({ orgId, slug, leadId, job: initialJob, canReque
             {generatorAvailable && !overBudget ? (
               <>
                 <RequestDialog orgId={orgId} slug={slug} activeGuidelines={activeGuidelines} leadId={leadId} disabled={false} modelChoice={modelChoice} label={job?.status === "succeeded" ? "Gerar novamente com IA" : "Gerar site com IA"} />
-                <StarterTemplatePicker orgId={orgId} slug={slug} leadId={leadId} primary={false} />
+                <StarterTemplatePicker orgId={orgId} slug={slug} leadId={leadId} primary={false} recommended={recommended} />
               </>
             ) : (
-              <StarterTemplatePicker orgId={orgId} slug={slug} leadId={leadId} primary />
+              <StarterTemplatePicker orgId={orgId} slug={slug} leadId={leadId} primary recommended={recommended} />
             )}
           </div>
           {!generatorAvailable && generatorProblem ? (

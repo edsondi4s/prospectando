@@ -21,7 +21,11 @@ export function resolveAppUrl(env: Record<string, string | undefined> = process.
   const host = hostOf(configured)
   const onVercel = env.VERCEL === "1"
   if (onVercel && (!configured || (host !== null && LOCAL.test(host)))) {
-    const vercelHost = env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || env.VERCEL_URL?.trim()
+    // Em Preview, o domínio de produção levaria links do dev para a produção.
+    const vercelHost =
+      env.VERCEL_ENV === "preview"
+        ? env.VERCEL_BRANCH_URL?.trim() || env.VERCEL_URL?.trim()
+        : env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || env.VERCEL_URL?.trim()
     if (vercelHost && /^[a-z0-9.-]{3,253}$/i.test(vercelHost)) return `https://${vercelHost.toLowerCase()}`
   }
   return configured?.replace(/\/$/, "")

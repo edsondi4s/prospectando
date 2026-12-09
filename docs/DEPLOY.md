@@ -24,7 +24,7 @@ Local: `pnpm dev` com `.env.local` apontando para o projeto de desenvolvimento.
 - **Vercel**: *Settings → Git → Production Branch* = `main`; *Settings → Domains* → `prospectando-dev.vercel.app` ligado ao Git branch `develop`.
 - **Variáveis** (*Settings → Environment Variables*): cada uma duas vezes, uma só em **Production** e outra só em **Preview**, com os valores do ambiente: `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `REDIS_URL`, `SHARE_LINK_KEY`, `RESEND_API_KEY`, `SITES_ROOT_DOMAIN` etc. Segredos como *Sensitive*. Mudou variável → novo deploy (as `NEXT_PUBLIC_` entram no build).
 - **Supabase**: em cada projeto, *Authentication → URL Configuration* com o endereço do próprio ambiente (Site URL e Redirect URLs). Sem isso, login e cadastro em dev voltam para produção.
-- **Stripe**: um webhook (eventos de contas conectadas, lista na seção 2) por ambiente: teste → `https://prospectando-dev.vercel.app/api/stripe/webhook`; live → `https://prospectando-web.vercel.app/api/stripe/webhook`. Ativar o Connect também no modo live.
+- **Stripe**: um webhook (eventos de contas conectadas, lista na seção 2) por ambiente: teste (na área restrita cujas chaves estão em Preview) → `https://prospectando-dev.vercel.app/api/stripe/webhook?x-vercel-protection-bypass=<chave>`, pois o Preview tem proteção de acesso da Vercel e responde 401 sem ela (*Settings → Deployment Protection → Protection Bypass for Automation*); live → `https://prospectando-web.vercel.app/api/stripe/webhook`. Ativar o Connect também no modo live.
 - **Worker** (Railway): um serviço por ambiente, cada um com Supabase e Redis do seu ambiente (dev é opcional se não for gerar sites por IA lá).
 
 ## 1. Supabase (por ambiente)
@@ -110,3 +110,9 @@ supabase start && supabase db reset             # requer Docker
 pnpm dev
 ```
 Sem Docker: `pnpm test:db` executa migrations + pgTAP em um Postgres local (`DATABASE_URL_ADMIN`).
+
+## Pendências de produção (configurar depois)
+1. **E-mails (Resend)**: SMTP no leadstudio-prod e template de confirmação com `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email` (funciona em qualquer aparelho).
+2. **Worker + Redis de produção**: hospedar o worker (Railway ou similar) e um Redis próprio de prod (ex.: Upstash, plano pago por causa do consumo do BullMQ); separar `REDIS_URL` de Production e Preview na Vercel.
+3. **Stripe live**: chaves live em Production, webhook live para `https://prospectando-web.vercel.app/api/stripe/webhook` (o destino que já existe no modo live aponta para o dev: trocar a URL e usar o `whsec_` dele em Production), reconectar a conta e criar os planos em prod.
+4. **Promover `develop` → `main`** por PR (inclui a mensagem de confirmação em outro aparelho).

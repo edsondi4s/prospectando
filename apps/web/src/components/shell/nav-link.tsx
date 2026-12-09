@@ -27,12 +27,12 @@ export function NavLink({
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground [&_svg]:size-4 [&_svg]:shrink-0",
+        "group flex h-9 items-center gap-3 rounded-full px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground [&_svg]:size-4 [&_svg]:shrink-0",
         active && "bg-surface-2 text-foreground shadow-[inset_0_0_0_1px_var(--border)] [&_svg]:text-primary-text",
       )}
     >
       {icon}
-      <span className="truncate">{children}</span>
+      <span className="side-fade truncate">{children}</span>
     </Link>
   )
 }
@@ -76,7 +76,7 @@ export function NavGroup({
     <div>
       <div
         className={cn(
-          "group flex h-8 items-center rounded-md text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground",
+          "group flex h-9 items-center rounded-full text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground",
           active && !currentNiche && "bg-surface-2 text-foreground shadow-[inset_0_0_0_1px_var(--border)]",
         )}
       >
@@ -84,11 +84,11 @@ export function NavGroup({
           href={href}
           onClick={onNavigate}
           aria-current={here && !currentNiche ? "page" : undefined}
-          className={cn("flex h-8 min-w-0 flex-1 items-center gap-2.5 pr-1.5 pl-2.5 [&_svg]:size-4 [&_svg]:shrink-0", active && "[&_svg]:text-primary-text")}
+          className={cn("flex h-9 min-w-0 flex-1 items-center gap-3 pr-1.5 pl-3 [&_svg]:size-4 [&_svg]:shrink-0", active && "[&_svg]:text-primary-text")}
         >
           {icon}
-          <span className="truncate">{children}</span>
-          <span className="ml-auto rounded-full bg-surface-3 px-1.5 text-2xs leading-4 text-muted-foreground tabular-nums" aria-label={`${countFmt.format(count)} no total`}>
+          <span className="side-fade truncate">{children}</span>
+          <span className="side-hide ml-auto rounded-full bg-surface-3 px-1.5 text-2xs leading-4 text-muted-foreground tabular-nums" aria-label={`${countFmt.format(count)} no total`}>
             {countFmt.format(count)}
           </span>
         </Link>
@@ -99,13 +99,13 @@ export function NavGroup({
           aria-controls={listId}
           aria-label={`${open ? "Recolher" : "Mostrar"} nichos de ${label}`}
           disabled={niches.length === 0}
-          className="mr-1 flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground disabled:opacity-40 [&_svg]:size-3.5"
+          className="side-hide mr-1 flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground disabled:opacity-40 [&_svg]:size-3.5"
         >
           <ChevronRight aria-hidden className={cn("transition-transform", open && niches.length > 0 && "rotate-90")} />
         </button>
       </div>
       {open && niches.length > 0 ? (
-        <ul id={listId} className="mt-0.5 ml-[1.0625rem] grid gap-0.5 border-l border-border pl-2">
+        <ul id={listId} className="side-hide mt-0.5 ml-[1.0625rem] grid gap-0.5 border-l border-border pl-2">
           {niches.map((n) => {
             const selected = currentNiche === n.value
             return (

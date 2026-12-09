@@ -40,6 +40,7 @@ const SPECS: Record<SectionKind, FieldSpec[]> = {
     { key: "subheadline", label: "Subtítulo", type: "textarea", max: 240 },
     { key: "primaryCta", label: "Botão", type: "cta" },
     { key: "imageDescription", label: "Descrição da foto", type: "text", max: 200, hint: "Também é o texto alternativo (acessibilidade e SEO)." },
+    { key: "tags", label: "Etiquetas sobre a foto", type: "strings", min: 0, max: 6, itemMax: 40, multiline: false, itemLabel: "Etiqueta" },
   ],
   about: [
     { key: "heading", label: "Título", type: "text", max: 80 },

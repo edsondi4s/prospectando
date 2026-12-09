@@ -95,6 +95,8 @@ export async function listLeads(
   else if (params.owner) query = query.eq("owner_id", params.owner)
   if (params.website) query = query.eq("has_website", params.website === "with")
   if (params.minScore !== undefined) query = query.gte("opportunity_score", params.minScore)
+  if (params.niche) query = params.niche === NO_FOLDER ? query.is("niche", null) : query.eq("niche", params.niche)
+  if (params.city) query = params.city === NO_FOLDER ? query.is("city", null) : query.eq("city", params.city)
 
   if (params.sort === "score") query = query.order("opportunity_score", { ascending: false }).order("created_at", { ascending: false })
   else if (params.sort === "name") query = query.order("name")
@@ -122,6 +124,75 @@ export async function listLeads(
       tags: l.lead_tags.flatMap((t) => (t.tag ? [t.tag] : [])),
     })),
   }
+}
+
+/** Valor de filtro para leads sem nicho ou sem cidade. */
+export const NO_FOLDER = "__none"
+
+export interface LeadRegionFolder {
+  /** Valor do filtro de cidade (nome da cidade ou NO_FOLDER). */
+  city: string
+  label: string
+  state: string | null
+  count: number
+}
+
+export interface LeadNicheFolder {
+  /** Valor do filtro de nicho (nome do nicho ou NO_FOLDER). */
+  niche: string
+  label: string
+  count: number
+  regions: LeadRegionFolder[]
+}
+
+const FOLDER_BATCH = 1000
+const FOLDER_MAX = 20_000
+
+const folderKey = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase()
+
+/**
+ * Pastas de leads: nichos e, em cada um, as cidades já prospectadas. A mesma
+ * cidade com e sem UF fica numa pasta só. Lê só nicho, cidade e UF (em lotes).
+ */
+export async function getLeadFolders(orgId: string): Promise<LeadNicheFolder[]> {
+  const supabase = await createClient()
+  const rows: { niche: string | null; city: string | null; state: string | null }[] = []
+  for (let from = 0; from < FOLDER_MAX; from += FOLDER_BATCH) {
+    const { data, error } = await supabase
+      .from("leads")
+      .select("niche, city, state")
+      .eq("organization_id", orgId)
+      .is("deleted_at", null)
+      .order("id")
+      .range(from, from + FOLDER_BATCH - 1)
+    if (error) throw new Error("Falha ao carregar as pastas de leads")
+    rows.push(...(data ?? []))
+    if ((data?.length ?? 0) < FOLDER_BATCH) break
+  }
+
+  const niches = new Map<string, LeadNicheFolder & { byCity: Map<string, LeadRegionFolder> }>()
+  for (const r of rows) {
+    const niche = r.niche?.trim() || null
+    const nk = niche ? folderKey(niche) : NO_FOLDER
+    let folder = niches.get(nk)
+    if (!folder) {
+      folder = { niche: niche ?? NO_FOLDER, label: niche ?? "Sem nicho", count: 0, regions: [], byCity: new Map() }
+      niches.set(nk, folder)
+    }
+    folder.count++
+    const city = r.city?.trim() || null
+    const ck = city ? folderKey(city) : NO_FOLDER
+    let region = folder.byCity.get(ck)
+    if (!region) {
+      region = { city: city ?? NO_FOLDER, label: city ?? "Sem cidade", state: null, count: 0 }
+      folder.byCity.set(ck, region)
+    }
+    region.count++
+    if (!region.state && r.state) region.state = r.state
+  }
+  return [...niches.values()]
+    .map(({ byCity, ...f }) => ({ ...f, regions: [...byCity.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "pt-BR")) }))
+    .sort((a, b) => (a.niche === NO_FOLDER ? 1 : b.niche === NO_FOLDER ? -1 : b.count - a.count || a.label.localeCompare(b.label, "pt-BR")))
 }
 
 export const SOURCE_LABELS: Record<string, string> = {

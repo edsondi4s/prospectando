@@ -85,7 +85,7 @@ export function SiteBillingCard(props: {
         <label className="flex items-start justify-between gap-3">
           <span>
             <span className="font-medium">Exige assinatura</span>
-            <span className="block text-xs text-muted-foreground">Sem pagamento em dia, o site publicado sai do ar sozinho. Liga automaticamente quando o cliente assina.</span>
+            <span className="block text-xs text-muted-foreground">Sem pagamento em dia, o site publicado sai do ar sozinho. Vem ligado em todo protótipo novo.</span>
           </span>
           <Switch checked={required} onCheckedChange={setRequired} disabled={!props.canManage} aria-label="Exige assinatura" />
         </label>

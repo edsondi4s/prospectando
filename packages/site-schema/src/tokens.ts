@@ -228,6 +228,8 @@ export const LOOK_OPTIONS = {
   progress: ["none", "bar"],
   /** Liquid glass (vidro com reflexo e refração) no menu e nos elementos transparentes. */
   glass: ["none", "liquid"],
+  /** Formato das fotos ao lado do texto (abertura e "sobre"): do tema ou em arco. */
+  media: ["theme", "arch"],
 } as const
 export const lookSchema = z
   .object({
@@ -240,6 +242,7 @@ export const lookSchema = z
     progress: z.enum(LOOK_OPTIONS.progress),
     /** Opcional: documentos antigos não têm. */
     glass: z.enum(LOOK_OPTIONS.glass).optional(),
+    media: z.enum(LOOK_OPTIONS.media).optional(),
   })
   .strict()
 export type Look = z.infer<typeof lookSchema>
