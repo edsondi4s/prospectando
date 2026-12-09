@@ -15,6 +15,7 @@ import { ImagePicker } from "./image-picker"
 import { imageKey, matchEditable, setAt, type ContentPath } from "./inline-edit"
 import { imageSlots, SectionInspector } from "./section-inspector"
 import { SectionsPanel } from "./sections-panel"
+import { TemplateSwitcher } from "./template-switcher"
 import { SitePanel, ThemePanel } from "./theme-panel"
 import { useEditor, type SaveStatus } from "./use-editor"
 
@@ -240,6 +241,7 @@ export function SiteEditor(props: SiteEditorProps) {
         <div className="flex items-center gap-1">
           <Button size="icon-sm" variant="ghost" aria-label="Desfazer (Ctrl+Z)" title="Desfazer (Ctrl+Z)" disabled={!editor.canUndo} onClick={editor.undo}><Undo2 /></Button>
           <Button size="icon-sm" variant="ghost" aria-label="Refazer (Ctrl+Shift+Z)" title="Refazer (Ctrl+Shift+Z)" disabled={!editor.canRedo} onClick={editor.redo}><Redo2 /></Button>
+          <TemplateSwitcher editor={editor} />
           {props.settingsHref ? (
             <Button size="sm" variant="ghost" asChild title="Domínio, páginas e SEO, ícone, velocidade, pixels e scripts">
               <Link href={props.settingsHref} onClick={() => void editor.save()}>
