@@ -36,9 +36,12 @@ export function LeadGlobe({ points, showClients }: { points: GlobePoint[]; showC
   const cities = useMemo(() => {
     const byCity = new Map<string, { city: string; lead: number; client: number; at: [number, number] }>()
     for (const p of visible) {
-      const c = byCity.get(p.city) ?? { city: p.city, lead: 0, client: 0, at: [p.lat, p.lng] }
+      // Alguns leads vêm sem UF: agrupa pelo nome da cidade e mostra a UF quando houver.
+      const key = (p.city.split(" · ")[0] ?? p.city).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase()
+      const c = byCity.get(key) ?? { city: p.city, lead: 0, client: 0, at: [p.lat, p.lng] }
+      if (!c.city.includes(" · ") && p.city.includes(" · ")) c.city = p.city
       c[p.kind] += p.count
-      byCity.set(p.city, c)
+      byCity.set(key, c)
     }
     return [...byCity.values()].sort((a, b) => b.lead + b.client - (a.lead + a.client)).slice(0, 6)
   }, [visible])
