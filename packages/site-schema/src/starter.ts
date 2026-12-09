@@ -453,6 +453,29 @@ export function starterPresetFor(lead: Pick<StarterLead, "category" | "niche" | 
   return STARTER_PRESETS.find((p) => p.match.test(text)) ?? STARTER_PRESETS.find((p) => p.match.test(normalize(lead.name))) ?? GENERIC
 }
 
+/** Modelos que combinam com cada segmento, do mais indicado ao menos. */
+const RECOMMENDED: Record<string, readonly StarterTemplateId[]> = {
+  padaria: ["acolhedor", "pop", "natural", "editorial"],
+  restaurante: ["acolhedor", "luxo", "editorial", "vibrante"],
+  beleza: ["sereno", "atelie", "pop", "luxo"],
+  saude: ["clinico", "natural", "minimal", "corporativo"],
+  pet: ["pop", "natural", "vibrante", "acolhedor"],
+  fitness: ["industrial", "neon", "vibrante", "brutalista"],
+  automotivo: ["industrial", "noturno", "corporativo", "suico"],
+  profissional: ["corporativo", "editorial", "suico", "minimal"],
+  casa: ["industrial", "corporativo", "natural", "minimal"],
+  educacao: ["clinico", "pop", "tech", "vibrante"],
+  hospedagem: ["sereno", "luxo", "natural", "atelie"],
+  loja: ["minimal", "pop", "vidro", "atelie"],
+  geral: ["minimal", "corporativo", "vidro", "editorial"],
+}
+
+/** Segmento do lead e os modelos recomendados para ele (vários, em ordem). */
+export function recommendedTemplates(lead: Pick<StarterLead, "category" | "niche" | "name">): { segment: string; ids: StarterTemplateId[] } {
+  const preset = starterPresetFor(lead)
+  return { segment: preset.id === "geral" ? "negócios locais" : preset.label.toLowerCase(), ids: [...(RECOMMENDED[preset.id] ?? RECOMMENDED.geral ?? [])] }
+}
+
 /** Hash estável (FNV-1a) para escolher a variante pelo nome do lead. */
 function variantOf(name: string): 0 | 1 {
   let h = 0x811c9dc5
