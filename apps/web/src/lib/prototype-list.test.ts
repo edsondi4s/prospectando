@@ -40,6 +40,13 @@ describe("listagem de protótipos", () => {
     expect(applyPrototypeFilters(items, params({ status: "published" })).items.map((i) => i.id)).toEqual(["2"])
   })
 
+  it("filtra por assinatura ativa e sem assinatura", () => {
+    const withSubs = items.map((i) => ({ ...i, subscription: i.id === "2" ? ("past_due" as const) : i.id === "1" ? ("active" as const) : null }))
+    expect(applyPrototypeFilters(withSubs, params({ subscription: "active" })).items.map((i) => i.id)).toEqual(["1", "2"])
+    expect(applyPrototypeFilters(withSubs, params({ subscription: "none" })).items.map((i) => i.id)).toEqual(["3"])
+    expect(params({ subscription: "x" }).subscription).toBeUndefined()
+  })
+
   it("ordena por mais antigos e por nome do cliente", () => {
     expect(applyPrototypeFilters(items, params({ sort: "oldest" })).items.map((i) => i.id)).toEqual(["3", "2", "1"])
     expect(applyPrototypeFilters(items, params({ sort: "name" })).items.map((i) => i.id)).toEqual(["1", "2", "3"])

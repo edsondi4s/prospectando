@@ -12,10 +12,10 @@ interface Option {
   count: number
 }
 
-const FILTER_KEYS = ["q", "niche", "city", "origin", "status"]
+const FILTER_KEYS = ["q", "niche", "city", "origin", "status", "subscription"]
 
 /** Busca e filtros da listagem de protótipos, refletidos na URL. */
-export function PrototypeFilters({ niches, places }: { niches: Option[]; places: Option[] }) {
+export function PrototypeFilters({ niches, places, subscribed }: { niches: Option[]; places: Option[]; subscribed?: number | undefined }) {
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
@@ -65,7 +65,7 @@ export function PrototypeFilters({ niches, places }: { niches: Option[]; places:
           maxLength={100}
         />
       </form>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+      <div className={subscribed === undefined ? "grid grid-cols-2 gap-2 md:grid-cols-4" : "grid grid-cols-2 gap-2 md:grid-cols-5"}>
         <NativeSelect aria-label="Nicho" value={params.get("niche") ?? ""} onChange={(e) => update("niche", e.target.value || null)}>
           <option value="">Todos os nichos</option>
           {niches.map((n) => (
@@ -87,6 +87,13 @@ export function PrototypeFilters({ niches, places }: { niches: Option[]; places:
           <option value="ai">Gerados com IA</option>
           <option value="template">Modelo pronto</option>
         </NativeSelect>
+        {subscribed !== undefined ? (
+          <NativeSelect aria-label="Assinatura" value={params.get("subscription") ?? ""} onChange={(e) => update("subscription", e.target.value || null)}>
+            <option value="">Com e sem assinatura</option>
+            <option value="active">Com assinatura ativa ({subscribed})</option>
+            <option value="none">Sem assinatura</option>
+          </NativeSelect>
+        ) : null}
         <NativeSelect
           aria-label="Ordenação"
           className="col-span-2 md:col-span-1"
