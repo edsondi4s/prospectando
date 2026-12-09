@@ -9,6 +9,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { z } from "zod"
 import { BarList, DailyColumns } from "@/components/dashboard/charts"
+import { type GlobePoint, LeadGlobe } from "@/components/dashboard/lead-globe"
 import { requireOrg } from "@/lib/auth"
 import { integrationStatuses } from "@/lib/integrations"
 import { SOURCE_LABELS } from "@/lib/leads"
@@ -41,6 +42,22 @@ const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyl
 function pct(part: number, whole: number): string {
   if (whole === 0) return "—"
   return `${Math.round((part / whole) * 100).toLocaleString("pt-BR")}%`
+}
+
+type Located = { id: string; city: string | null; state: string | null; latitude: number | null; longitude: number | null }
+
+/** Agrupa pontos próximos (~5 km) para o globo não ficar pesado. */
+function toPoints(rows: Located[], kind: GlobePoint["kind"]): GlobePoint[] {
+  const groups = new Map<string, GlobePoint>()
+  for (const r of rows) {
+    if (r.latitude == null || r.longitude == null) continue
+    const key = `${Math.round(r.latitude * 20)}:${Math.round(r.longitude * 20)}`
+    const city = [r.city, r.state].filter(Boolean).join(" · ") || "Sem cidade"
+    const g = groups.get(key)
+    if (g) g.count += 1
+    else groups.set(key, { lat: r.latitude, lng: r.longitude, count: 1, city, kind })
+  }
+  return [...groups.values()]
 }
 
 /** Server Component: avaliado uma vez por requisição. */
@@ -87,6 +104,30 @@ export default async function DashboardPage({
       .limit(8),
     getMyProfile(),
   ])
+  const showClients = can(ctx.role, "billing.read")
+  const [located, clientSubs] = await Promise.all([
+    supabase
+      .from("leads")
+      .select("id, city, state, latitude, longitude")
+      .eq("organization_id", ctx.org.id)
+      .is("deleted_at", null)
+      .not("latitude", "is", null)
+      .limit(5000),
+    showClients
+      ? supabase
+          .from("subscriptions")
+          .select("lead:leads!inner(id, city, state, latitude, longitude)")
+          .eq("organization_id", ctx.org.id)
+          .in("status", ["active", "trialing", "past_due"])
+          .limit(2000)
+      : Promise.resolve({ data: [] as { lead: Located }[] }),
+  ])
+  const clientLeads = (clientSubs.data ?? []).map((s) => s.lead as Located)
+  const clientIds = new Set(clientLeads.map((l) => l.id))
+  const globePoints = [
+    ...toPoints((located.data ?? []).filter((l) => !clientIds.has(l.id)), "lead"),
+    ...toPoints(clientLeads, "client"),
+  ]
   const parsed = metricsSchema.safeParse(metricsResult.data)
   if (!parsed.success) throw new Error("Falha ao carregar métricas")
   const m = parsed.data
@@ -151,6 +192,16 @@ export default async function DashboardPage({
           hint={`${m.totals.won} convertidos · ${m.totals.lost} perdidos (${m.totals.won_in_range} no período)`}
         />
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Mapa de oportunidades</CardTitle>
+          <CardDescription>{showClients ? "Onde estão seus leads e os clientes com site no ar." : "Onde estão seus leads."}</CardDescription>
+        </CardHeader>
+        <CardContent className="pt-5">
+          <LeadGlobe points={globePoints} showClients={showClients} />
+        </CardContent>
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card>
