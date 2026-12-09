@@ -1,6 +1,6 @@
 "use client"
 
-import type { AssetImage, SiteDocument, SiteSettings } from "@leadstudio/site-schema"
+import { findSection, sectionSource, setSectionPhoto, updateSection, type AssetImage, type SiteDocument, type SiteSettings } from "@leadstudio/site-schema"
 import { Badge } from "@leadstudio/ui/badge"
 import { Button } from "@leadstudio/ui/button"
 import { cn } from "@leadstudio/ui/cn"
@@ -11,7 +11,9 @@ import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { SitePreview } from "@/components/prototypes/site-preview"
 import { createVersionAction } from "@/server/editor-actions"
-import { SectionInspector } from "./section-inspector"
+import { ImagePicker } from "./image-picker"
+import { imageKey, matchEditable, setAt, type ContentPath } from "./inline-edit"
+import { imageSlots, SectionInspector } from "./section-inspector"
 import { SectionsPanel } from "./sections-panel"
 import { SitePanel, ThemePanel } from "./theme-panel"
 import { useEditor, type SaveStatus } from "./use-editor"
@@ -74,6 +76,9 @@ export function SiteEditor(props: SiteEditorProps) {
   const [assets, setAssets] = useState(props.assets)
   const [versioning, startVersion] = useTransition()
   const previewRef = useRef<HTMLDivElement>(null)
+  // Edição direta na prévia: foto escolhida ao clicar e contador para remontar a prévia após editar um texto.
+  const [picking, setPicking] = useState<{ sectionId: string; slot: string; label: string } | null>(null)
+  const [previewKey, setPreviewKey] = useState(0)
 
   const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0]
   const sections = page?.root.children ?? []
@@ -95,7 +100,7 @@ export function SiteEditor(props: SiteEditorProps) {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey
       if (!mod) return
-      const typing = e.target instanceof HTMLElement && (e.target.closest("input, textarea, [contenteditable=true]") !== null)
+      const typing = e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable]:not([contenteditable="false"])') !== null
       const key = e.key.toLowerCase()
       if (key === "s") {
         e.preventDefault()
@@ -124,6 +129,78 @@ export function SiteEditor(props: SiteEditorProps) {
     }),
     [selectedId],
   )
+
+  /** Torna o texto clicado editável ali mesmo; Enter ou clicar fora grava, Esc cancela. */
+  const startInline = (el: HTMLElement, sectionId: string, path: ContentPath) => {
+    const original = el.textContent.trim()
+    let done = false
+    try {
+      el.contentEditable = "plaintext-only"
+    } catch {
+      el.contentEditable = "true"
+    }
+    el.classList.add("inline-editing")
+    el.spellcheck = true
+    el.focus()
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const sel = window.getSelection()
+    sel?.removeAllRanges()
+    sel?.addRange(range)
+    const finish = (save: boolean) => {
+      if (done) return
+      done = true
+      el.removeEventListener("blur", onBlur)
+      el.removeEventListener("keydown", onKey)
+      el.removeAttribute("contenteditable")
+      el.classList.remove("inline-editing")
+      const text = el.innerText.replace(/\s+/g, " ").trim()
+      if (save && text && text !== original && page) {
+        editor.apply((d) => {
+          const node = findSection(d, page.id, sectionId)
+          const src = node ? sectionSource(node) : null
+          return src ? updateSection(d, page.id, sectionId, { content: setAt(src.content, path, text) }) : d
+        })
+      }
+      // Recria a prévia a partir do documento (o React volta a controlar o texto).
+      setPreviewKey((k) => k + 1)
+    }
+    const onBlur = () => finish(true)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault()
+        el.blur()
+      } else if (e.key === "Escape") {
+        e.preventDefault()
+        finish(false)
+      }
+    }
+    el.addEventListener("blur", onBlur)
+    el.addEventListener("keydown", onKey)
+  }
+
+  const onPreviewClick = (e: React.MouseEvent) => {
+    const target = e.target as HTMLElement
+    if (target.closest('[contenteditable]:not([contenteditable="false"])')) return
+    const sectionEl = target.closest("[data-section-id]")
+    const id = sectionEl?.getAttribute("data-section-id")
+    if (!sectionEl || !id) return
+    select(id)
+    const node = sections.find((s) => s.id === id)
+    const src = node ? sectionSource(node) : null
+    if (!src) return
+    const img = target.closest("img, [role=img]")
+    if (img && sectionEl.contains(img)) {
+      const key = imageKey(img)
+      const slot = imageSlots(src).find((s) => s.slot === key)
+      if (slot) {
+        setPicking({ sectionId: id, ...slot })
+        return
+      }
+    }
+    const match = matchEditable(target, sectionEl, src.content)
+    if (match) startInline(match.el, id, match.leaf.path)
+  }
 
   const createVersion = () =>
     startVersion(async () => {
@@ -236,19 +313,22 @@ export function SiteEditor(props: SiteEditorProps) {
         <main className="min-h-0 overflow-auto bg-surface-2 p-4" aria-label="Pré-visualização do site">
           <div
             ref={previewRef}
-            className="mx-auto transition-[width] duration-300"
+            className="inline-edit mx-auto transition-[width] duration-300"
             style={{ width: deviceWidth ? `${String(deviceWidth)}px` : "100%", maxWidth: "100%" }}
-            onClick={(e) => {
-              const target = (e.target as HTMLElement).closest("[data-section-id]")
-              if (target) select(target.getAttribute("data-section-id"))
-            }}
+            onClick={onPreviewClick}
           >
-            {page ? <SitePreview theme={doc.theme} header={doc.globals.header} footer={doc.globals.footer} root={page.root} mode={mode} /> : null}
+            {page ? <SitePreview key={previewKey} theme={doc.theme} header={doc.globals.header} footer={doc.globals.footer} root={page.root} mode={mode} /> : null}
           </div>
           <p className="mt-3 text-center text-xs text-muted-foreground">
-            Clique numa seção para editar. Seções ocultas na tela atual aparecem esmaecidas. Animações e vídeo ficam pausados no editor.
+            Clique num texto para editar ali mesmo (Enter grava, Esc cancela) ou numa foto para trocar. Seções ocultas na tela atual aparecem esmaecidas. Animações e vídeo ficam pausados no editor.
           </p>
         </main>
+
+        {picking && page ? (
+          <ImagePicker open onOpenChange={(o) => !o && setPicking(null)} orgId={props.orgId} prototypeId={props.prototypeId} assets={assets}
+            onAssetAdded={(a) => setAssets((list) => [a, ...list])} title={`Trocar ${picking.label.toLowerCase()}`}
+            onPick={(photo) => editor.apply((d) => setSectionPhoto(d, page.id, picking.sectionId, picking.slot, photo))} />
+        ) : null}
 
         {/* Painel da seção */}
         {selected && page ? (

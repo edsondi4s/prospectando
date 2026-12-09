@@ -135,7 +135,7 @@ function SourceInspector({ editor, pageId, section, index, orgId, prototypeId, a
   )
 }
 
-function imageSlots(src: SectionSource): { slot: string; label: string }[] {
+export function imageSlots(src: SectionSource): { slot: string; label: string }[] {
   if (src.kind === "hero" || src.kind === "about") {
     const c = src.content as SectionContent<"hero" | "about">
     return [{ slot: c.imageDescription, label: "Foto principal" }]

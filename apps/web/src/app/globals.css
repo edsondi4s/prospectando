@@ -562,3 +562,10 @@ html:has(.site-loader:not([data-contained]):not([data-state="out"])) { overflow:
 .side-rail:not(:hover):not(:focus-within) .side-hide { display: none; }
 .side-rail:hover .side-dot, .side-rail:focus-within .side-dot { display: none; }
 @media (prefers-reduced-motion: reduce) { .side-rail, .side-rail .side-fade { transition: none; } }
+
+/* Editor: edição direta na prévia (texto e foto). */
+.inline-edit [data-section-id] :is(h1, h2, h3, h4, h5, h6, p, li, dt, dd, summary, blockquote) { cursor: text; }
+.inline-edit [data-section-id] :is(h1, h2, h3, h4, h5, h6, p, li, summary):hover { outline: 1px dashed color-mix(in srgb, var(--primary) 75%, transparent); outline-offset: 3px; border-radius: 3px; }
+.inline-edit [data-section-id] :is(img, [role="img"]) { cursor: pointer; }
+.inline-edit [data-section-id] :is(img, [role="img"]):hover { outline: 2px solid var(--primary); outline-offset: 2px; }
+.inline-edit .inline-editing { outline: 2px solid var(--primary) !important; outline-offset: 4px; border-radius: 4px; cursor: text; caret-color: currentColor; }
