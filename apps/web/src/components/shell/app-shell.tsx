@@ -3,7 +3,7 @@
 import { can, type OrgRole } from "@leadstudio/security"
 import { Button } from "@leadstudio/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@leadstudio/ui/dialog"
-import { BookOpenText, Columns3, CreditCard, FileText, Globe, LayoutDashboard, LayoutTemplate, Menu, Radar, Repeat, ScrollText, Settings, Users, UsersRound, Wallet } from "lucide-react"
+import { Columns3, Globe, LayoutDashboard, LayoutTemplate, Menu, Radar, Repeat, Settings, UsersRound, Wallet } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 import { LogoMark } from "../logo"
@@ -25,21 +25,28 @@ export interface LibraryList {
   niches: NavNiche[]
 }
 
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-0.5">
+      <p className="side-fade h-5 truncate px-3 text-2xs font-medium tracking-wide whitespace-nowrap text-muted-foreground uppercase">{title}</p>
+      {children}
+    </div>
+  )
+}
+
 function SidebarContent({ current, organizations, user, library, onNavigate }: Omit<ShellProps, "children"> & { onNavigate?: () => void }) {
   const base = current ? `/o/${current.slug}` : null
   const role: OrgRole | null = current?.role ?? null
+  const billing = can(role, "billing.read")
   return (
-    <div className="flex h-full flex-col gap-4 p-3">
+    <div className="flex h-full min-w-[14.5rem] flex-col gap-3 p-2">
       <OrgSwitcher current={current} organizations={organizations} />
       {base ? (
-        <nav aria-label="Navegação principal" className="-mx-1 grid min-h-0 content-start gap-5 overflow-y-auto px-1">
-          <div className="grid gap-0.5">
-            <NavLink href={base} exact icon={<LayoutDashboard />} onNavigate={onNavigate}>
-              Dashboard
-            </NavLink>
-          </div>
-          <div className="grid gap-0.5">
-            <p className="px-2.5 pb-1 text-2xs font-medium tracking-wide text-muted-foreground uppercase">Comercial</p>
+        <nav aria-label="Navegação principal" className="scroll-thin -mx-1 grid min-h-0 content-start gap-3 overflow-x-hidden overflow-y-auto px-1">
+          <NavLink href={base} exact icon={<LayoutDashboard />} onNavigate={onNavigate}>
+            Dashboard
+          </NavLink>
+          <Section title="Vendas">
             {can(role, "prospecting.run") ? (
               <NavLink href={`${base}/prospecting`} icon={<Radar />} onNavigate={onNavigate}>
                 Prospecção
@@ -51,13 +58,15 @@ function SidebarContent({ current, organizations, user, library, onNavigate }: O
             <NavLink href={`${base}/pipeline`} icon={<Columns3 />} onNavigate={onNavigate}>
               Pipeline
             </NavLink>
+          </Section>
+          <Section title="Sites">
             {library ? (
               <>
                 <NavGroup href={`${base}/prototypes`} icon={<LayoutTemplate />} count={library.drafts.count} niches={library.drafts.niches} onNavigate={onNavigate}>
                   Protótipos
                 </NavGroup>
                 <NavGroup href={`${base}/sites`} icon={<Globe />} count={library.published.count} niches={library.published.niches} onNavigate={onNavigate}>
-                  Sites publicados
+                  Publicados
                 </NavGroup>
               </>
             ) : (
@@ -66,52 +75,29 @@ function SidebarContent({ current, organizations, user, library, onNavigate }: O
                   Protótipos
                 </NavLink>
                 <NavLink href={`${base}/sites`} icon={<Globe />} onNavigate={onNavigate}>
-                  Sites publicados
+                  Publicados
                 </NavLink>
               </>
             )}
-          </div>
-          {can(role, "billing.read") ? (
-            <div className="grid gap-0.5">
-              <p className="px-2.5 pb-1 text-2xs font-medium tracking-wide text-muted-foreground uppercase">Financeiro</p>
+          </Section>
+          {billing ? (
+            <Section title="Financeiro">
               <NavLink href={`${base}/subscriptions`} icon={<Repeat />} onNavigate={onNavigate}>
                 Assinaturas
               </NavLink>
               <NavLink href={`${base}/finance`} icon={<Wallet />} onNavigate={onNavigate}>
-                Financeiro
+                Receitas
               </NavLink>
-            </div>
+            </Section>
           ) : null}
-          <div className="grid gap-0.5">
-            <p className="px-2.5 pb-1 text-2xs font-medium tracking-wide text-muted-foreground uppercase">Organização</p>
-            <NavLink href={`${base}/settings`} exact icon={<Settings />} onNavigate={onNavigate}>
-              Configurações
-            </NavLink>
-            <NavLink href={`${base}/settings/members`} icon={<Users />} onNavigate={onNavigate}>
-              Membros
-            </NavLink>
-            <NavLink href={`${base}/settings/guidelines`} icon={<BookOpenText />} onNavigate={onNavigate}>
-              Diretrizes de IA
-            </NavLink>
-            {can(role, "proposals.send") ? (
-              <NavLink href={`${base}/settings/proposals`} icon={<FileText />} onNavigate={onNavigate}>
-                Modelos de proposta
-              </NavLink>
-            ) : null}
-            {can(role, "billing.read") ? (
-              <NavLink href={`${base}/settings/billing`} icon={<CreditCard />} onNavigate={onNavigate}>
-                Pagamentos
-              </NavLink>
-            ) : null}
-            {can(role, "audit.read") ? (
-              <NavLink href={`${base}/settings/audit`} icon={<ScrollText />} onNavigate={onNavigate}>
-                Auditoria
-              </NavLink>
-            ) : null}
-          </div>
         </nav>
       ) : null}
-      <div className="mt-auto">
+      <div className="mt-auto grid gap-1">
+        {base ? (
+          <NavLink href={`${base}/settings`} icon={<Settings />} onNavigate={onNavigate}>
+            Configurações
+          </NavLink>
+        ) : null}
         <UserMenu name={user.name} email={user.email} />
       </div>
     </div>
@@ -121,8 +107,11 @@ function SidebarContent({ current, organizations, user, library, onNavigate }: O
 export function AppShell({ children, ...props }: ShellProps) {
   const [open, setOpen] = React.useState(false)
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr] print:block">
-      <aside className="sticky top-0 hidden h-dvh border-r border-border bg-surface/60 lg:block print:hidden">
+    <div className="min-h-dvh lg:pl-[5.25rem] print:block print:pl-0">
+      <aside
+        aria-label="Menu"
+        className="side-rail fixed top-3 bottom-3 left-3 z-40 hidden overflow-hidden rounded-[1.875rem] border border-border bg-surface/90 shadow-lg backdrop-blur-xl lg:block print:hidden"
+      >
         <SidebarContent {...props} />
       </aside>
 

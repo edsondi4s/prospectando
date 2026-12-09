@@ -23,9 +23,9 @@ export function UserMenu({ name, email }: { name: string; email: string }) {
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger className="flex w-full items-center gap-2.5 rounded-md p-1.5 text-left transition-colors outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring">
+        <DropdownMenuTrigger className="flex w-full items-center gap-2.5 rounded-full p-1.5 text-left transition-colors outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring">
           <Avatar name={name || email} className="size-7" />
-          <span className="grid min-w-0 flex-1">
+          <span className="side-fade grid min-w-0 flex-1">
             <span className="truncate text-[13px] font-medium">{name || email}</span>
             <span className="truncate text-2xs text-muted-foreground">{email}</span>
           </span>

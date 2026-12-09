@@ -553,3 +553,12 @@ html:has(.site-loader:not([data-contained]):not([data-state="out"])) { overflow:
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent) transparent;
 }
+
+/* Menu lateral em pílula: só ícones; expande ao passar o mouse ou focar. */
+.side-rail { width: 3.75rem; transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease; }
+.side-rail:hover, .side-rail:focus-within { width: 15.5rem; box-shadow: 0 24px 60px -24px rgb(0 0 0 / 0.45); }
+.side-rail .side-fade { opacity: 0; transition: opacity 0.15s ease; }
+.side-rail:hover .side-fade, .side-rail:focus-within .side-fade { opacity: 1; transition-delay: 0.08s; }
+.side-rail:not(:hover):not(:focus-within) .side-hide { display: none; }
+.side-rail:hover .side-dot, .side-rail:focus-within .side-dot { display: none; }
+@media (prefers-reduced-motion: reduce) { .side-rail, .side-rail .side-fade { transition: none; } }

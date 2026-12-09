@@ -93,7 +93,8 @@ test("sem worker, a IA não é oferecida e o site por modelo pronto é criado", 
   await expect(after.getByRole("link", { name: "Ver protótipo" })).toBeVisible()
 
   // Diretrizes de IA: importar uma skill .md, desativar e excluir.
-  await page.getByRole("link", { name: "Diretrizes de IA" }).first().click()
+  await page.getByRole("link", { name: "Configurações" }).first().click()
+  await page.getByRole("navigation", { name: "Seções das configurações" }).getByRole("link", { name: "Diretrizes de IA" }).click()
   await expect(page).toHaveURL(new RegExp(`/o/${slug}/settings/guidelines$`))
   await expect(page.getByText("Nenhuma diretriz ainda")).toBeVisible()
   await page.getByRole("button", { name: "Nova diretriz" }).click()
