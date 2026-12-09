@@ -569,3 +569,10 @@ html:has(.site-loader:not([data-contained]):not([data-state="out"])) { overflow:
 .inline-edit [data-section-id] :is(img, [role="img"]) { cursor: pointer; }
 .inline-edit [data-section-id] :is(img, [role="img"]):hover { outline: 2px solid var(--primary); outline-offset: 2px; }
 .inline-edit .inline-editing { outline: 2px solid var(--primary) !important; outline-offset: 4px; border-radius: 4px; cursor: text; caret-color: currentColor; }
+
+/* Fotos em arco ao lado do texto (abertura e "sobre"). */
+[data-media="arch"] :is(section[aria-label="Seção hero"], section[aria-label="Seção about"]) :is(figure, [role="img"]) {
+  aspect-ratio: 4 / 5;
+  height: auto;
+  border-radius: 999px 999px var(--site-radius) var(--site-radius) !important;
+}

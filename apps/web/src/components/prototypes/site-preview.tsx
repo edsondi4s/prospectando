@@ -108,6 +108,7 @@ function lookAttrs(l: NonNullable<Theme["look"]>): Record<string, string> {
   return {
     "data-eyebrow": l.eyebrow, "data-cards": l.cards, "data-btn-look": l.buttons, "data-titles": l.titles, "data-bg": l.background, "data-scroll": l.scroll,
     ...(l.glass === "liquid" ? { "data-glass": "liquid" } : {}),
+    ...(l.media === "arch" ? { "data-media": "arch" } : {}),
   }
 }
 const SHADOWS: Record<string, string | undefined> = {

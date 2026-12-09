@@ -456,16 +456,16 @@ export function starterPresetFor(lead: Pick<StarterLead, "category" | "niche" | 
 /** Modelos que combinam com cada segmento, do mais indicado ao menos. */
 const RECOMMENDED: Record<string, readonly StarterTemplateId[]> = {
   padaria: ["acolhedor", "pop", "natural", "editorial"],
-  restaurante: ["acolhedor", "luxo", "editorial", "vibrante"],
-  beleza: ["sereno", "atelie", "pop", "luxo"],
+  restaurante: ["acolhedor", "luxo", "romantico", "editorial"],
+  beleza: ["romantico", "sereno", "atelie", "luxo"],
   saude: ["clinico", "natural", "minimal", "corporativo"],
   pet: ["pop", "natural", "vibrante", "acolhedor"],
   fitness: ["industrial", "neon", "vibrante", "brutalista"],
   automotivo: ["industrial", "noturno", "corporativo", "suico"],
-  profissional: ["corporativo", "editorial", "suico", "minimal"],
+  profissional: ["corporativo", "editorial", "romantico", "suico"],
   casa: ["industrial", "corporativo", "natural", "minimal"],
   educacao: ["clinico", "pop", "tech", "vibrante"],
-  hospedagem: ["sereno", "luxo", "natural", "atelie"],
+  hospedagem: ["romantico", "sereno", "luxo", "natural"],
   loja: ["minimal", "pop", "vidro", "atelie"],
   geral: ["minimal", "corporativo", "vidro", "editorial"],
 }

@@ -131,6 +131,7 @@ const LOOK_LABELS: { [K in keyof Look]-?: Record<NonNullable<Look[K]>, string> }
   scroll: { none: "Nenhum", zoom: "Zoom nas fotos", parallax: "Parallax nas fotos", reveal: "Revelar blocos", tilt: "Inclinar cards" },
   progress: { none: "Sem barra", bar: "Barra de leitura no topo" },
   glass: { none: "Sem efeito", liquid: "Liquid glass" },
+  media: { theme: "Do tema", arch: "Em arco" },
 }
 
 export function ThemePanel({ editor }: { editor: EditorApi }) {
@@ -214,6 +215,7 @@ export function ThemePanel({ editor }: { editor: EditorApi }) {
           <Select id="look-scroll" label="Efeito ao rolar" value={look.scroll} options={LOOK_LABELS.scroll} onChange={(scroll) => setLook({ scroll })} />
           <Select id="look-progress" label="Progresso" value={look.progress} options={LOOK_LABELS.progress} onChange={(progress) => setLook({ progress })} />
           <Select id="look-glass" label="Vidro" value={look.glass ?? "none"} options={LOOK_LABELS.glass} onChange={(glass) => setLook({ glass })} />
+          <Select id="look-media" label="Fotos ao lado do texto" value={look.media ?? "theme"} options={LOOK_LABELS.media} onChange={(media) => setLook({ media })} />
         </div>
         {look.glass === "liquid" ? (
           <p className="text-xs text-muted-foreground">
