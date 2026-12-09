@@ -38,6 +38,7 @@ export default async function BillingSettingsPage({
         orgId={ctx.org.id}
         canManage={canManage}
         configured={configured.stripe && configured.admin}
+        missing={[!configured.stripe && "STRIPE_SECRET_KEY", !configured.admin && "SUPABASE_SECRET_KEY"].filter((v): v is string => Boolean(v))}
         account={{
           connected: Boolean(account?.stripe_account_id),
           chargesEnabled: account?.charges_enabled ?? false,

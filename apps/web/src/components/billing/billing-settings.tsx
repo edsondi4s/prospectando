@@ -47,7 +47,7 @@ function Step({ done, children }: { done: boolean; children: React.ReactNode }) 
 }
 
 /** Conexão com o Stripe (um botão) e prazo de carência. */
-export function StripeConnectCard({ orgId, account, canManage, configured }: { orgId: string; account: AccountView; canManage: boolean; configured: boolean }) {
+export function StripeConnectCard({ orgId, account, canManage, configured, missing = [] }: { orgId: string; account: AccountView; canManage: boolean; configured: boolean; missing?: string[] }) {
   const [pending, startTransition] = React.useTransition()
   const [error, setError] = React.useState<string | null>(null)
   const [grace, setGrace] = React.useState(String(account.graceDays))
@@ -76,7 +76,7 @@ export function StripeConnectCard({ orgId, account, canManage, configured }: { o
       </CardHeader>
       <CardContent className="grid gap-4">
         {!configured ? (
-          <Alert tone="warning">Pagamentos ainda não configurados no servidor. Defina STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET e SUPABASE_SECRET_KEY (veja docs/DEPLOY.md).</Alert>
+          <Alert tone="warning">Pagamentos ainda não configurados no servidor. Falta ou está inválida neste ambiente: {missing.join(", ") || "STRIPE_SECRET_KEY / SUPABASE_SECRET_KEY"} (veja docs/DEPLOY.md).</Alert>
         ) : null}
         <FormError message={error} />
         <ul className="grid gap-1.5">
