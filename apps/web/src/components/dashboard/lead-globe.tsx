@@ -188,7 +188,7 @@ export function LeadGlobe({ points, showClients }: { points: GlobePoint[]; showC
           {showClients ? (
             <li className="flex items-center gap-2">
               <span aria-hidden className="size-2.5 rounded-full bg-[rgb(64,204,255)] ring-2 ring-surface" />
-              <span className="text-muted-foreground">Clientes com site no ar</span>
+              <span className="text-muted-foreground">Clientes com assinatura ativa</span>
               <span className="ml-auto font-medium tabular-nums">{totals.client.toLocaleString("pt-BR")}</span>
             </li>
           ) : null}

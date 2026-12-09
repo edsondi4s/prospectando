@@ -196,7 +196,7 @@ export default async function DashboardPage({
       <Card>
         <CardHeader>
           <CardTitle>Mapa de oportunidades</CardTitle>
-          <CardDescription>{showClients ? "Onde estão seus leads e os clientes com site no ar." : "Onde estão seus leads."}</CardDescription>
+          <CardDescription>{showClients ? "Onde estão seus leads e os clientes com assinatura ativa." : "Onde estão seus leads."}</CardDescription>
         </CardHeader>
         <CardContent className="pt-5">
           <LeadGlobe points={globePoints} showClients={showClients} />
