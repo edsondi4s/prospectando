@@ -86,9 +86,9 @@ export function SiteClientsCard({
           O cliente edita textos, fotos, contatos e o catálogo deste site e vê as visitas. Modelo, cores, estrutura, domínio e cobrança continuam só com a equipe.
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4 pt-5">
+      <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-4 pt-5">
         {clients.length > 0 ? (
-          <ul className="grid gap-2">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
             {clients.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm">
                 <div className="min-w-0">
@@ -109,7 +109,7 @@ export function SiteClientsCard({
         ) : null}
 
         {canManage ? (
-          <div className="grid gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <Field id="client-email" label="E-mail do cliente">
               {(p) => <Input {...p} type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="cliente@email.com" />}
             </Field>
@@ -123,8 +123,8 @@ export function SiteClientsCard({
         ) : null}
 
         {clients.length > 0 ? (
-          <div className="grid gap-2 border-t border-border pt-4">
-            <p className="text-xs text-muted-foreground">Envie ao cliente o endereço do painel: <span className="font-medium text-foreground">{portalUrl}</span></p>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-2 border-t border-border pt-4">
+            <p className="text-xs text-muted-foreground">Envie ao cliente o endereço do painel: <span className="break-all font-medium text-foreground">{portalUrl}</span></p>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="secondary" onClick={() => void copy()}><Copy /> Copiar mensagem</Button>
               {waHref ? (

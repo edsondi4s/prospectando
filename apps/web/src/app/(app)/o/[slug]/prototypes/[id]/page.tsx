@@ -251,7 +251,7 @@ export default async function PrototypePage({
           )}
         </div>
 
-        <aside className="grid min-w-0 content-start gap-6" aria-label="Detalhes do protótipo">
+        <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6" aria-label="Detalhes do protótipo">
           <PublishCard
             orgId={ctx.org.id}
             prototypeId={id}
