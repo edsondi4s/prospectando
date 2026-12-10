@@ -1,12 +1,24 @@
 "use client"
 
-import { findSection, sectionSource, setSectionPhoto, updateSection, type AssetImage, type SiteDocument, type SiteSettings } from "@leadstudio/site-schema"
+import {
+  applyCatalogItems,
+  CATALOG_SAMPLE_ENTRIES,
+  composeContextFor,
+  findSection,
+  sectionSource,
+  setSectionPhoto,
+  updateSection,
+  type AssetImage,
+  type CatalogEntry,
+  type SiteDocument,
+  type SiteSettings,
+} from "@leadstudio/site-schema"
 import { Badge } from "@leadstudio/ui/badge"
 import { Button } from "@leadstudio/ui/button"
 import { cn } from "@leadstudio/ui/cn"
 import { NativeSelect } from "@leadstudio/ui/select"
 import { toast } from "@leadstudio/ui/toaster"
-import { ArrowLeft, Check, ChevronDown, CloudOff, History, ImageIcon, Layers, Loader2, Monitor, Palette, Redo2, Settings2, Smartphone, Tablet, Undo2 } from "lucide-react"
+import { ArrowLeft, Check, ChevronDown, CloudOff, History, ImageIcon, Layers, Loader2, Monitor, Package, Palette, Redo2, Settings2, Smartphone, Tablet, Undo2 } from "lucide-react"
 import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { SitePreview } from "@/components/prototypes/site-preview"
@@ -30,6 +42,10 @@ export interface SiteEditorProps {
   assets: AssetImage[]
   /** Configurações do site (domínio, SEO, pixels…): só depois de publicado. */
   settingsHref?: string
+  /** Itens do catálogo cadastrados (a prévia mostra exemplos enquanto não houver). */
+  catalog?: CatalogEntry[]
+  /** Formulário de cadastro do catálogo. */
+  catalogHref?: string
 }
 
 type Tab = "sections" | "theme" | "logo"
@@ -82,6 +98,13 @@ export function SiteEditor(props: SiteEditorProps) {
   const [previewKey, setPreviewKey] = useState(0)
 
   const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages[0]
+  // Catálogo: o editor guarda só o visual; os itens vêm do cadastro (ou exemplos na prévia).
+  const catalog = props.catalog
+  const previewRoot = useMemo(() => {
+    if (!page) return null
+    const entries = catalog && catalog.length > 0 ? catalog : CATALOG_SAMPLE_ENTRIES
+    return applyCatalogItems([page], entries, composeContextFor(doc))[0]?.root ?? page.root
+  }, [page, doc, catalog])
   const sections = page?.root.children ?? []
   const selectedIndex = sections.findIndex((s) => s.id === selectedId)
   const selected = selectedIndex >= 0 ? sections[selectedIndex] : undefined
@@ -242,6 +265,13 @@ export function SiteEditor(props: SiteEditorProps) {
           <Button size="icon-sm" variant="ghost" aria-label="Desfazer (Ctrl+Z)" title="Desfazer (Ctrl+Z)" disabled={!editor.canUndo} onClick={editor.undo}><Undo2 /></Button>
           <Button size="icon-sm" variant="ghost" aria-label="Refazer (Ctrl+Shift+Z)" title="Refazer (Ctrl+Shift+Z)" disabled={!editor.canRedo} onClick={editor.redo}><Redo2 /></Button>
           <TemplateSwitcher editor={editor} />
+          {props.catalogHref ? (
+            <Button size="sm" variant="ghost" asChild title="Cadastro dos produtos e serviços (formulário)">
+              <Link href={props.catalogHref} onClick={() => void editor.save()}>
+                <Package /> <span className="sr-only xl:not-sr-only">Catálogo</span>
+              </Link>
+            </Button>
+          ) : null}
           {props.settingsHref ? (
             <Button size="sm" variant="ghost" asChild title="Domínio, páginas e SEO, ícone, velocidade, pixels e scripts">
               <Link href={props.settingsHref} onClick={() => void editor.save()}>
@@ -319,7 +349,7 @@ export function SiteEditor(props: SiteEditorProps) {
             style={{ width: deviceWidth ? `${String(deviceWidth)}px` : "100%", maxWidth: "100%" }}
             onClick={onPreviewClick}
           >
-            {page ? <SitePreview key={previewKey} theme={doc.theme} header={doc.globals.header} footer={doc.globals.footer} root={page.root} mode={mode} /> : null}
+            {previewRoot ? <SitePreview key={previewKey} theme={doc.theme} header={doc.globals.header} footer={doc.globals.footer} root={previewRoot} mode={mode} /> : null}
           </div>
           <p className="mt-3 text-center text-xs text-muted-foreground">
             Clique num texto para editar ali mesmo (Enter grava, Esc cancela) ou numa foto para trocar. Seções ocultas na tela atual aparecem esmaecidas. Animações e vídeo ficam pausados no editor.

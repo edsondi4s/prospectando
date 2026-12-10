@@ -40,6 +40,8 @@ export const DB_ERROR_MESSAGES = {
   invalid_hostname: "Domínio inválido. Informe só o domínio, como www.seucliente.com.br.",
   domain_limit: "Este site já tem 5 domínios. Remova algum antes de adicionar outro.",
   domain_taken: "Este domínio já está ligado a outro site.",
+  limit_reached: "Limite atingido: o catálogo aceita até 100 itens.",
+  invalid_input: "Dados inválidos.",
   unknown: "Não foi possível concluir a operação. Tente novamente.",
 } as const
 

@@ -75,7 +75,7 @@ export const SECTION_CONTENT_SCHEMAS = {
   /** Faixa animada com palavras curtas (serviços, bairro, diferenciais). */
   ticker: z.object({ items: z.array(text(40)).min(3).max(12) }).strict(),
   /**
-   * Catálogo de produtos ou serviços cadastrados pelo próprio negócio. Cada
+   * Catálogo de produtos ou serviços cadastrados por formulário. Cada
    * item ganha uma página (/catalogo/<nome>) e um botão que abre o WhatsApp
    * com a mensagem preenchida. Preço vazio = "Sob consulta". Nunca gerado
    * pela IA nem pelo modelo pronto (preços não podem ser inventados).
@@ -86,7 +86,11 @@ export const SECTION_CONTENT_SCHEMAS = {
       intro: z.string().max(300),
       /** Texto do botão de pedido (padrão: "Pedir pelo WhatsApp"). */
       orderLabel: z.string().max(40),
-      items: z.array(catalogItemSchema).min(1).max(24),
+      /**
+       * Itens: vêm do cadastro (banco) na hora de exibir; o editor não guarda
+       * itens aqui. Sem itens, a seção não aparece no site publicado.
+       */
+      items: z.array(catalogItemSchema).max(100).optional(),
     })
     .strict(),
 } as const

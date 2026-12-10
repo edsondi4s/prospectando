@@ -451,6 +451,27 @@ export interface Database {
         Update: never
         Relationships: [Rel<"prototypes_organization_id_lead_id_fkey", "lead_id", "leads">]
       }
+      catalog_items: {
+        Row: {
+          id: string
+          organization_id: string
+          prototype_id: string
+          name: string
+          category: string
+          summary: string
+          description: string
+          price: string
+          image_asset_id: string | null
+          visible: boolean
+          position: number
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       billing_accounts: {
         Row: {
           organization_id: string
@@ -971,6 +992,22 @@ export interface Database {
       site_heatmap: { Args: { p_prototype: string; p_path: string; p_device: string; p_days?: number }; Returns: Json }
       purge_site_analytics: { Args: Record<never, never>; Returns: number }
       register_prototype_asset: { Args: { p_path: string; p_width: number; p_height: number }; Returns: string }
+      save_catalog_item: {
+        Args: {
+          p_prototype: string
+          p_item: string | null
+          p_name: string
+          p_category: string
+          p_summary: string
+          p_description: string
+          p_price: string
+          p_image_asset: string | null
+          p_visible: boolean
+        }
+        Returns: string
+      }
+      delete_catalog_item: { Args: { p_item: string }; Returns: undefined }
+      reorder_catalog_items: { Args: { p_prototype: string; p_ids: string[] }; Returns: undefined }
       set_prototype_integration: {
         Args: { p_prototype: string; p_provider: IntegrationProvider; p_id: string | null; p_enabled?: boolean }
         Returns: undefined

@@ -2,7 +2,11 @@ import "server-only"
 
 import { type Database } from "@leadstudio/db"
 import {
+  applyCatalogItems,
+  assetImageSchema,
+  composeContextFor,
   INTEGRATION_PROVIDERS,
+  type CatalogEntry,
   parseSiteDocument,
   parseSiteSettings,
   SCRIPT_PLACEMENTS,
@@ -68,6 +72,23 @@ const resultSchema = z.object({
   snapshot: z.record(z.string(), z.unknown()),
 })
 
+const catalogEntrySchema = z.object({
+  name: z.string().min(1).max(80),
+  category: z.string().max(40),
+  summary: z.string().min(1).max(200),
+  description: z.string().max(2000),
+  price: z.string().max(40),
+  image: z.object({ assetId: z.uuid(), path: z.string(), width: z.number(), height: z.number() }).nullable(),
+})
+
+/** Itens do catálogo vindos do banco, no formato do site (foto validada como imagem enviada). */
+export function parseCatalog(value: unknown): CatalogEntry[] {
+  return list(value, catalogEntrySchema).map((e) => {
+    const image = e.image ? assetImageSchema.safeParse({ kind: "asset", ...e.image }) : null
+    return { name: e.name, category: e.category, summary: e.summary, description: e.description, price: e.price, image: image?.success ? image.data : null }
+  })
+}
+
 const integrationSchema = z.object({ provider: z.enum(INTEGRATION_PROVIDERS), id: z.string() })
 const scriptSchema = z.object({ placement: z.enum(SCRIPT_PLACEMENTS), content: z.string().max(20_000) })
 
@@ -125,8 +146,11 @@ export const loadPublishedSite = cache(async (key: string): Promise<PublishedSit
   const parsed = resultSchema.safeParse(data)
   if (!parsed.success) return null
   const { snapshot } = parsed.data
-  const document = snapshotDocument(snapshot, parsed.data.siteId)
-  if (!document) return null
+  const snapshotDoc = snapshotDocument(snapshot, parsed.data.siteId)
+  if (!snapshotDoc) return null
+  // Catálogo: itens do cadastro entram na hora (sem publicar de novo).
+  const catalog = parseCatalog((data as { catalog?: unknown }).catalog)
+  const document = { ...snapshotDoc, pages: applyCatalogItems(snapshotDoc.pages, catalog, composeContextFor(snapshotDoc)) }
   return {
     siteId: parsed.data.siteId,
     slug: parsed.data.slug,

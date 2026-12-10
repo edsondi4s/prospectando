@@ -366,10 +366,11 @@ function orderButton(ctx: ComposeContext, item: CatalogItem, label: string, vari
 
 /** Cards (ou linhas) do catálogo: foto, categoria, nome, resumo, preço e botões. */
 function catalogCards(ctx: ComposeContext, c: SectionContent<"catalog">, on: Bg, variant: string, only?: readonly number[]): SiteNode {
-  const allSlugs = catalogItemSlugs(c.items)
-  const picked = only ?? c.items.map((_, i) => i)
+  const allSlugs = catalogItemSlugs(c.items ?? [])
+  const all = c.items ?? []
+  const picked = only ?? all.map((_, i) => i)
   const slugs = picked.map((i) => allSlugs[i] ?? "item")
-  c = { ...c, items: picked.map((i) => c.items[i]).filter((it): it is CatalogItem => it !== undefined) }
+  const items = picked.map((i) => all[i]).filter((it): it is CatalogItem => it !== undefined)
   const card = cardStyle(ctx, on)
   const muted = card.tone === "inverse" ? "onPrimary" : "mutedText"
   const strong = card.tone === "inverse" ? "onPrimary" : "text"
@@ -382,7 +383,7 @@ function catalogCards(ctx: ComposeContext, c: SectionContent<"catalog">, on: Bg,
   if (variant === "list") {
     return n(ctx, "stack", {}, {
       style: { base: { direction: "column", gap: "6" } },
-      children: c.items.flatMap((item, i) => [
+      children: items.flatMap((item, i) => [
         ...(i > 0 ? [n(ctx, "divider", {})] : []),
         n(ctx, "grid", {}, {
           style: { base: { columns: 1, gap: "4", align: "center" }, md: { columns: 3 } },
@@ -409,7 +410,7 @@ function catalogCards(ctx: ComposeContext, c: SectionContent<"catalog">, on: Bg,
     })
   }
 
-  const cards = c.items.map((item, i) =>
+  const cards = items.map((item, i) =>
     n(ctx, "stack", {}, {
       style: { base: { ...card.style, gap: "3", paddingX: "6", paddingY: "6" } },
       animation: stagger(i),
@@ -468,7 +469,7 @@ function mediaFor(kind: SectionKind, content: SectionContent<SectionKind>, ctx: 
         : kind === "gallery"
           ? (content as SectionContent<"gallery">).images.map((i) => i.description)
           : kind === "catalog"
-            ? (content as SectionContent<"catalog">).items.map((i) => i.imageDescription)
+            ? ((content as SectionContent<"catalog">).items ?? []).map((i) => i.imageDescription)
             : []
   const images: Record<string, Photo> = {}
   for (const d of descriptions) {
@@ -1271,8 +1272,8 @@ export function findCatalogItem(pages: readonly { path: string; root: SiteNode }
       const src = sectionSource(node)
       if (src?.kind !== "catalog") continue
       const content = src.content as SectionContent<"catalog">
-      const index = catalogItemSlugs(content.items).indexOf(slug)
-      const item = content.items[index]
+      const index = catalogItemSlugs(content.items ?? []).indexOf(slug)
+      const item = content.items?.[index]
       if (item) return { item, index, content, media: src.media, pagePath: page.path }
     }
   }
@@ -1324,7 +1325,7 @@ export function composeCatalogItemPage(baseCtx: ComposeContext, match: CatalogIt
       }),
     ],
   })
-  const others = content.items.map((_, i) => i).filter((i) => i !== match.index).slice(0, 3)
+  const others = (content.items ?? []).map((_, i) => i).filter((i) => i !== match.index).slice(0, 3)
   if (others.length === 0) return composePage(ctx, [main])
   const more = n(ctx, "section", { anchor: "veja-tambem", label: "catalog" }, {
     style: { base: { paddingY: pad.base, paddingX: "4", background: "surface" }, md: { paddingY: pad.md } },
@@ -1345,8 +1346,58 @@ export function catalogItemPaths(pages: readonly { root: SiteNode }[]): string[]
     for (const node of page.root.children ?? []) {
       const src = sectionSource(node)
       if (src?.kind !== "catalog") continue
-      for (const slug of catalogItemSlugs((src.content as SectionContent<"catalog">).items)) out.add(catalogItemPath(slug))
+      for (const slug of catalogItemSlugs((src.content as SectionContent<"catalog">).items ?? [])) out.add(catalogItemPath(slug))
     }
   }
   return [...out]
 }
+
+/** Item do catálogo como vem do cadastro (banco), com a foto enviada, se houver. */
+export interface CatalogEntry {
+  name: string
+  category: string
+  summary: string
+  description: string
+  price: string
+  image: Photo | null
+}
+
+/**
+ * Coloca os itens do cadastro nas seções de catálogo das páginas (remonta a
+ * seção mantendo o id). Sem itens, as seções de catálogo são retiradas.
+ */
+export function applyCatalogItems<P extends { root: SiteNode }>(pages: readonly P[], entries: readonly CatalogEntry[], ctx: ComposeContext): P[] {
+  const used = new Map<string, number>()
+  const items: CatalogItem[] = []
+  const images: Record<string, Photo> = {}
+  for (const e of entries.slice(0, 100)) {
+    const base = `Foto de ${e.name}`.slice(0, 190)
+    const count = (used.get(base) ?? 0) + 1
+    used.set(base, count)
+    const imageDescription = count === 1 ? base : `${base} (${String(count)})`
+    items.push({ name: e.name, category: e.category, summary: e.summary, description: e.description, price: e.price, imageDescription })
+    if (e.image) images[imageDescription] = e.image
+  }
+  return pages.map((page) => {
+    const children = page.root.children ?? []
+    if (!children.some((n) => sectionSource(n)?.kind === "catalog")) return page
+    const next = children.flatMap((node, i) => {
+      const src = sectionSource(node)
+      if (src?.kind !== "catalog") return [node]
+      if (items.length === 0) return []
+      const content = { ...(src.content as SectionContent<"catalog">), items }
+      return [recomposeSection(node, ctx, i === 0, { content, media: { images } })]
+    })
+    return { ...page, root: { ...page.root, children: next } as SiteNode }
+  })
+}
+
+/** Itens de exemplo só para a prévia do editor quando ainda não há cadastro. */
+export const CATALOG_SAMPLE_ENTRIES: readonly CatalogEntry[] = [1, 2, 3].map((i) => ({
+  name: `Exemplo de item ${String(i)}`,
+  category: "Exemplo",
+  summary: "Os itens reais são cadastrados no formulário do catálogo.",
+  description: "",
+  price: i === 2 ? "" : "R$ 0,00",
+  image: null,
+}))

@@ -2,7 +2,17 @@ import { describe, expect, it } from "vitest"
 import { catalogItemSlugs, catalogOrderHref, catalogSlug, catalogSlugFromPath } from "./catalog"
 import { hrefSchema, walk, type SiteNode } from "./node"
 import { insertSection } from "./editor"
-import { catalogItemPaths, composeCatalogItemPage, composeContextFor, findCatalogItem, type SectionContent } from "./sections"
+import type { Photo } from "./media"
+import {
+  applyCatalogItems,
+  catalogItemPaths,
+  composeCatalogItemPage,
+  composeContextFor,
+  findCatalogItem,
+  sectionSource,
+  type CatalogItem,
+  type SectionContent,
+} from "./sections"
 import { buildStarterSite } from "./starter"
 
 function must<T>(v: T | null | undefined): T {
@@ -10,16 +20,12 @@ function must<T>(v: T | null | undefined): T {
   return v
 }
 
-const CONTENT: SectionContent<"catalog"> = {
-  heading: "Serviços e preços",
-  intro: "",
-  orderLabel: "",
-  items: [
+const ITEMS: CatalogItem[] = [
     { name: "Banho e Tosa (porte médio)", category: "Banho", summary: "Banho completo e tosa higiênica.", description: "Inclui hidratação.\n\nDuração de 1h30.", price: "R$ 80,00", imageDescription: "Cão após o banho" },
     { name: "Consulta D'Ávila", category: "", summary: "Avaliação inicial.", description: "", price: "", imageDescription: "Consultório" },
     { name: "Banho e tosa (porte médio)", category: "", summary: "Repetido.", description: "", price: "R$ 90", imageDescription: "Outro cão" },
-  ],
-}
+]
+const CONTENT: SectionContent<"catalog"> = { heading: "Serviços e preços", intro: "", orderLabel: "", items: ITEMS }
 
 function withCatalog() {
   const base = buildStarterSite({ name: "Pet Shop Garfield", category: "Pet shop", phone_display: "(85) 99999-0000", city: "Fortaleza" })
@@ -41,13 +47,13 @@ describe("catálogo", () => {
   it("gera trechos de URL sem acentos e únicos", () => {
     expect(catalogSlug("Banho e Tosa (porte médio)")).toBe("banho-e-tosa-porte-medio")
     expect(catalogSlug("!!!")).toBe("item")
-    expect(catalogItemSlugs(CONTENT.items)).toEqual(["banho-e-tosa-porte-medio", "consulta-d-avila", "banho-e-tosa-porte-medio-2"])
+    expect(catalogItemSlugs(ITEMS)).toEqual(["banho-e-tosa-porte-medio", "consulta-d-avila", "banho-e-tosa-porte-medio-2"])
     expect(catalogSlugFromPath("/catalogo/consulta-d-avila")).toBe("consulta-d-avila")
     expect(catalogSlugFromPath("/catalogo/../x")).toBeNull()
   })
 
   it("monta o link do WhatsApp com a mensagem e passa na validação de links", () => {
-    const href = catalogOrderHref("5585999990000", must(CONTENT.items[1]))
+    const href = catalogOrderHref("5585999990000", must(ITEMS[1]))
     expect(href.startsWith("https://wa.me/5585999990000?text=")).toBe(true)
     expect(href).not.toContain("'")
     expect(decodeURIComponent(must(href.split("text=")[1]))).toBe("Olá! Vi no site: *Consulta D'Ávila*. Gostaria de mais informações.")
@@ -86,5 +92,23 @@ describe("catálogo", () => {
     const base = buildStarterSite({ name: "Loja Sem Fone", category: "Loja" })
     const doc = insertSection(base, must(base.pages[0]).id, 1, "catalog", { content: CONTENT }).doc
     expect(texts(must(doc.pages[0]).root).join("\n")).not.toContain("wa.me")
+  })
+
+  it("coloca os itens do cadastro na seção e retira a seção sem itens", () => {
+    const base = buildStarterSite({ name: "Pet Shop Garfield", category: "Pet shop", phone_display: "(85) 99999-0000" })
+    const doc = insertSection(base, must(base.pages[0]).id, 1, "catalog", { content: { heading: "Catálogo", intro: "", orderLabel: "" } }).doc
+    const ctx = composeContextFor(doc)
+    const kinds = (pages: { root: SiteNode }[]) => (must(pages[0]).root.children ?? []).map((n) => sectionSource(n)?.kind)
+    expect(kinds(applyCatalogItems(doc.pages, [], ctx))).not.toContain("catalog")
+    const photo: Photo = { kind: "asset", assetId: "6f1f7a8e-3b7a-4c55-9a51-0d1e2f3a4b5c", path: "org/6f1f7a8e-3b7a-4c55-9a51-0d1e2f3a4b5c/prototypes/6f1f7a8e-3b7a-4c55-9a51-0d1e2f3a4b5c/6f1f7a8e-3b7a-4c55-9a51-0d1e2f3a4b5c.webp", width: 800, height: 600 }
+    const pages = applyCatalogItems(doc.pages, [
+      { name: "Banho", category: "", summary: "Banho completo.", description: "", price: "R$ 50", image: photo },
+      { name: "Banho", category: "", summary: "Outro.", description: "", price: "", image: null },
+    ], ctx)
+    expect(kinds(pages)).toContain("catalog")
+    const json = JSON.stringify(pages)
+    expect(json).toContain("R$ 50")
+    expect(json).toContain(photo.path)
+    expect(catalogItemPaths(pages)).toEqual(["/catalogo/banho", "/catalogo/banho-2"])
   })
 })

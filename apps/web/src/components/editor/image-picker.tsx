@@ -27,7 +27,7 @@ const ACCEPT = ["image/jpeg", "image/png", "image/webp"]
  * converte para WebP (o arquivo original não sai do computador). Também
  * calcula a cor média, exibida enquanto a foto carrega.
  */
-async function prepareImage(file: File, maxSide = MAX_SIDE): Promise<{ blob: Blob; ext: "webp" | "jpg"; width: number; height: number; avgColor: string }> {
+export async function prepareImage(file: File, maxSide = MAX_SIDE): Promise<{ blob: Blob; ext: "webp" | "jpg"; width: number; height: number; avgColor: string }> {
   if (!ACCEPT.includes(file.type)) throw new Error("Formato não suportado. Use JPG, PNG ou WebP.")
   if (file.size > MAX_INPUT_BYTES) throw new Error("Imagem acima de 20 MB.")
   const bitmap = await createImageBitmap(file)

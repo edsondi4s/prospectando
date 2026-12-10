@@ -152,9 +152,6 @@ export function imageSlots(src: SectionSource): { slot: string; label: string }[
   if (src.kind === "gallery") {
     return (src.content as SectionContent<"gallery">).images.map((img, i) => ({ slot: img.description, label: `Foto ${String(i + 1)}` }))
   }
-  if (src.kind === "catalog") {
-    return (src.content as SectionContent<"catalog">).items.map((item) => ({ slot: item.imageDescription, label: item.name }))
-  }
   return []
 }
 

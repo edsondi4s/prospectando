@@ -4,6 +4,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { SiteEditor } from "@/components/editor/site-editor"
 import { requireOrg } from "@/lib/auth"
+import { catalogEntries, loadCatalog } from "@/lib/catalog"
 import { loadSiteWorkspace } from "@/lib/site-workspace"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
@@ -16,7 +17,7 @@ export default async function EditPrototypePage({ params }: { params: Promise<{ 
   const ctx = await requireOrg(slug, "prototypes.edit")
   if (!uuidSchema.safeParse(id).success) notFound()
   const supabase = await createClient()
-  const ws = await loadSiteWorkspace(supabase, ctx.org.id, id)
+  const [ws, catalog] = await Promise.all([loadSiteWorkspace(supabase, ctx.org.id, id), loadCatalog(supabase, id)])
   const base = `/o/${ctx.org.slug}/prototypes/${id}`
   if (!ws.ok) {
     if (ws.reason === "not_found") notFound()
@@ -40,6 +41,8 @@ export default async function EditPrototypePage({ params }: { params: Promise<{ 
       settings={ws.settings}
       revision={ws.revision}
       assets={ws.assets}
+      catalog={catalogEntries(catalog)}
+      catalogHref={`${base}/catalog`}
       settingsHref={ws.published ? `${base}/settings` : undefined}
     />
   )

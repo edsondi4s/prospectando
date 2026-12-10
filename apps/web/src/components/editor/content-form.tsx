@@ -26,6 +26,8 @@ type FieldSpec =
   | { key: string; label: string; type: "bool"; hint?: string }
   | { key: string; label: string; type: "strings"; min: number; max: number; itemMax: number; multiline: boolean; itemLabel: string }
   | { key: string; label: string; type: "items"; min: number; max: number; fields: Leaf[]; itemLabel: string; empty: Record<string, string> }
+  /** Aviso sem campo (ex.: onde editar o que não fica nesta seção). */
+  | { key: string; label: string; type: "note" }
 
 const FEATURE_FIELDS: Leaf[] = [
   { key: "title", label: "Título", type: "text", max: 80 },
@@ -85,18 +87,7 @@ const SPECS: Record<SectionKind, FieldSpec[]> = {
     { key: "heading", label: "Título", type: "text", max: 80 },
     { key: "intro", label: "Introdução", type: "textarea", max: 300, hint: "Opcional." },
     { key: "orderLabel", label: "Texto do botão de pedido", type: "text", max: 40, hint: "Opcional. Padrão: “Pedir pelo WhatsApp”. O botão abre o WhatsApp do negócio com o nome e o preço do item." },
-    {
-      key: "items", label: "Produtos e serviços", type: "items", min: 1, max: 24, itemLabel: "Item",
-      fields: [
-        { key: "name", label: "Nome", type: "text", max: 80 },
-        { key: "category", label: "Categoria (opcional)", type: "text", max: 40 },
-        { key: "price", label: "Preço (vazio = “Sob consulta”)", type: "text", max: 40 },
-        { key: "summary", label: "Resumo (aparece no card)", type: "textarea", max: 200 },
-        { key: "description", label: "Descrição completa (página do item)", type: "textarea", max: 2000 },
-        { key: "imageDescription", label: "Descrição da foto", type: "text", max: 200 },
-      ],
-      empty: { name: "Novo item", category: "", price: "", summary: "Descreva em uma frase o que está incluído.", description: "", imageDescription: "Foto do novo item" },
-    },
+    { key: "_note", label: "Os produtos e serviços são cadastrados no formulário do Catálogo (botão “Catálogo” no topo do editor). Aqui você escolhe só o visual da seção; enquanto não houver cadastro, a prévia mostra itens de exemplo e o site publicado esconde a seção.", type: "note" },
   ],
   ticker: [
     { key: "items", label: "Palavras da faixa", type: "strings", min: 3, max: 12, itemMax: 40, multiline: false, itemLabel: "Palavra" },
@@ -232,6 +223,8 @@ function FieldView({ spec, id, value, errors, path, onChange }: { spec: FieldSpe
     case "textarea":
     case "icon":
       return <LeafInput spec={spec} id={id} value={value} onChange={onChange} error={errors.get(path)} />
+    case "note":
+      return <p className="rounded-md bg-surface-2 p-3 text-xs text-muted-foreground">{spec.label}</p>
     case "bool":
       return (
         <div className="flex items-start justify-between gap-3">

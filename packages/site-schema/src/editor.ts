@@ -200,19 +200,7 @@ export function defaultSectionContent(kind: SectionKind, business: Doc["business
     case "ticker":
       return { items: [name.slice(0, 40), ...(business.city ? [business.city.slice(0, 40)] : []), "Atendimento próximo", "Fale com a gente"] }
     case "catalog":
-      return {
-        heading: "Produtos e serviços",
-        intro: "",
-        orderLabel: "",
-        items: [1, 2, 3].map((i) => ({
-          name: `Item ${String(i)}`,
-          category: "",
-          summary: "Descreva em uma frase o que está incluído.",
-          description: "",
-          price: "",
-          imageDescription: `Foto do item ${String(i)} de ${name}`.slice(0, 200),
-        })),
-      }
+      return { heading: "Produtos e serviços", intro: "", orderLabel: "" }
   }
 }
 

@@ -5,7 +5,7 @@ import { Alert } from "@leadstudio/ui/alert"
 import { Badge } from "@leadstudio/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@leadstudio/ui/card"
 import { buttonVariants } from "@leadstudio/ui/button"
-import { ArrowLeft, PencilRuler, Settings2 } from "lucide-react"
+import { ArrowLeft, Package, PencilRuler, Settings2 } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -190,6 +190,11 @@ export default async function PrototypePage({
                   isDefault: t.is_default,
                 }))}
               />
+            ) : null}
+            {can(ctx.role, "prototypes.edit") ? (
+              <Link href={`${base}/prototypes/${id}/catalog`} className={buttonVariants({ size: "sm", variant: "secondary" })}>
+                <Package aria-hidden /> Catálogo
+              </Link>
             ) : null}
             {can(ctx.role, "prototypes.edit") ? (
               <Link href={`${base}/prototypes/${id}/edit`} className={buttonVariants({ size: "sm" })}>
