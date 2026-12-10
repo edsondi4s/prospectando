@@ -1,4 +1,4 @@
-import { nodeTreeSchema, themeSchema, type SiteNode } from "@leadstudio/site-schema"
+import { composeCatalogItemPage, defaultIdFactory, findCatalogItem, nodeTreeSchema, themeSchema, type SiteNode } from "@leadstudio/site-schema"
 import type { Metadata } from "next"
 import { cache } from "react"
 import { z } from "zod"
@@ -86,6 +86,30 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   }
 }
 
+/** Página de item do catálogo na prévia (o telefone vem do rodapé, que só tem dados reais do negócio). */
+function catalogPreview(shared: Shared, theme: z.infer<typeof themeSchema> | null, path: string): SiteNode | null {
+  if (!theme) return null
+  const pages = shared.pages.flatMap((p) => {
+    const root = tree(p.content, "page")
+    return root ? [{ path: p.path, root }] : []
+  })
+  const match = findCatalogItem(pages, path)
+  if (!match) return null
+  const footer = tree(shared.globals.footer, "footer")
+  const tel = footer?.type === "footer" ? footer.props.contact.find((c) => c.href?.startsWith("tel:"))?.href : undefined
+  return composeCatalogItemPage(
+    {
+      business: { name: shared.name, ...(tel ? { phone: tel.slice(4) } : {}) },
+      paths: new Set(pages.map((p) => p.path)),
+      newId: defaultIdFactory("c"),
+      layout: theme.layout,
+      spacing: theme.spacing,
+      shadows: theme.shadows,
+    },
+    match,
+  )
+}
+
 function Unavailable({ title, text }: { title: string; text: string }) {
   return (
     <main className="grid min-h-dvh place-items-center bg-background p-6 text-center">
@@ -115,8 +139,8 @@ export default async function SharedPrototypePage({
   }
 
   const theme = themeSchema.safeParse(shared.theme)
-  const current = shared.pages.find((p) => p.path === pagePath) ?? shared.pages[0]
-  const root = current ? tree(current.content, "page") : null
+  const current = shared.pages.find((p) => p.path === pagePath) ?? (pagePath?.startsWith("/catalogo/") ? undefined : shared.pages[0])
+  const root = current ? tree(current.content, "page") : catalogPreview(shared, theme.success ? theme.data : null, pagePath ?? "")
   if (!theme.success || !root) {
     return <Unavailable title="Não foi possível exibir este protótipo" text="O conteúdo está em um formato inesperado. Avise quem enviou o link." />
   }
@@ -133,6 +157,7 @@ export default async function SharedPrototypePage({
         mode={{
           interactive: true,
           pageHref: (path) => (path === "/" ? base : `${base}?page=${encodeURIComponent(path)}`),
+          ...(current ? {} : { anchorPage: "/" }),
           reduceMotion: shared.performance?.reduceMotion === true,
           disableHeroVideo: shared.performance?.disableHeroVideo === true,
         }}

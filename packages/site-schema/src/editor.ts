@@ -199,6 +199,20 @@ export function defaultSectionContent(kind: SectionKind, business: Doc["business
       return { heading: "Contato", text: "Fale com a gente pelos canais abaixo.", showForm: false }
     case "ticker":
       return { items: [name.slice(0, 40), ...(business.city ? [business.city.slice(0, 40)] : []), "Atendimento próximo", "Fale com a gente"] }
+    case "catalog":
+      return {
+        heading: "Produtos e serviços",
+        intro: "",
+        orderLabel: "",
+        items: [1, 2, 3].map((i) => ({
+          name: `Item ${String(i)}`,
+          category: "",
+          summary: "Descreva em uma frase o que está incluído.",
+          description: "",
+          price: "",
+          imageDescription: `Foto do item ${String(i)} de ${name}`.slice(0, 200),
+        })),
+      }
   }
 }
 
@@ -235,6 +249,9 @@ function imageSlots(kind: SectionKind, content: unknown): string[] {
   }
   if (kind === "gallery" && Array.isArray(c.images)) {
     return (c.images as { description?: unknown }[]).map((i) => (typeof i.description === "string" ? i.description : ""))
+  }
+  if (kind === "catalog" && Array.isArray(c.items)) {
+    return (c.items as { imageDescription?: unknown }[]).map((i) => (typeof i.imageDescription === "string" ? i.imageDescription : ""))
   }
   return []
 }

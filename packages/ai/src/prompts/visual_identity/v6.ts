@@ -1,10 +1,10 @@
-import { SECTION_KINDS, SECTION_LABELS, SECTION_VARIANTS, type SectionKind } from "@leadstudio/site-schema"
+import { GENERATED_SECTION_KINDS, SECTION_LABELS, SECTION_VARIANTS, type SectionKind } from "@leadstudio/site-schema"
 import { withGuidelines } from "../guidelines"
 import { dataBlock, requireState, type PromptDefinition } from "../shared"
 import { visualIdentityV2 } from "./v2"
 import { visualIdentityV5 } from "./v5"
 
-const catalog = SECTION_KINDS.map(
+const catalog = GENERATED_SECTION_KINDS.map(
   (kind) => `- ${kind} (${SECTION_LABELS[kind]}): ${SECTION_VARIANTS[kind].map((v) => `${v.id} = ${v.description}`).join("; ")}`,
 ).join("\n")
 

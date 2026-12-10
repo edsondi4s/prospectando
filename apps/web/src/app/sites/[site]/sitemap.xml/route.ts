@@ -1,3 +1,4 @@
+import { catalogItemPaths } from "@leadstudio/site-schema"
 import { loadPublishedSite } from "@/lib/public-site"
 import { publicSiteUrl } from "@/lib/site-host"
 
@@ -14,6 +15,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ sit
   const urls = site.document.pages
     .filter((p) => !p.seo.noindex)
     .map((p) => `  <url><loc>${escape(`${base}${p.path === "/" ? "/" : p.path}`)}</loc><lastmod>${lastmod}</lastmod><priority>${p.path === "/" ? "1.0" : "0.7"}</priority></url>`)
+    .concat(catalogItemPaths(site.document.pages).map((path) => `  <url><loc>${escape(`${base}${path}`)}</loc><lastmod>${lastmod}</lastmod><priority>0.6</priority></url>`))
     .join("\n")
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`
   return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=300" } })

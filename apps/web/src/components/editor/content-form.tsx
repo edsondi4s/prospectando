@@ -81,6 +81,23 @@ const SPECS: Record<SectionKind, FieldSpec[]> = {
     { key: "text", label: "Texto", type: "textarea", max: 300 },
     { key: "showForm", label: "Mostrar formulário de contato", type: "bool", hint: "O formulário envia mensagens quando o site for publicado." },
   ],
+  catalog: [
+    { key: "heading", label: "Título", type: "text", max: 80 },
+    { key: "intro", label: "Introdução", type: "textarea", max: 300, hint: "Opcional." },
+    { key: "orderLabel", label: "Texto do botão de pedido", type: "text", max: 40, hint: "Opcional. Padrão: “Pedir pelo WhatsApp”. O botão abre o WhatsApp do negócio com o nome e o preço do item." },
+    {
+      key: "items", label: "Produtos e serviços", type: "items", min: 1, max: 24, itemLabel: "Item",
+      fields: [
+        { key: "name", label: "Nome", type: "text", max: 80 },
+        { key: "category", label: "Categoria (opcional)", type: "text", max: 40 },
+        { key: "price", label: "Preço (vazio = “Sob consulta”)", type: "text", max: 40 },
+        { key: "summary", label: "Resumo (aparece no card)", type: "textarea", max: 200 },
+        { key: "description", label: "Descrição completa (página do item)", type: "textarea", max: 2000 },
+        { key: "imageDescription", label: "Descrição da foto", type: "text", max: 200 },
+      ],
+      empty: { name: "Novo item", category: "", price: "", summary: "Descreva em uma frase o que está incluído.", description: "", imageDescription: "Foto do novo item" },
+    },
+  ],
   ticker: [
     { key: "items", label: "Palavras da faixa", type: "strings", min: 3, max: 12, itemMax: 40, multiline: false, itemLabel: "Palavra" },
   ],
@@ -102,6 +119,19 @@ const ICON_LABELS: Record<string, string> = {
 }
 
 type Content = Record<string, unknown>
+
+/** Item novo: descrições de foto repetidas ganham número (cada item com a sua foto). */
+function newItem(empty: Record<string, string>, list: readonly unknown[]): Record<string, string> {
+  const item = { ...empty }
+  for (const key of ["description", "imageDescription"]) {
+    const base = item[key]
+    if (base === undefined) continue
+    let value = base
+    for (let i = 2; list.some((x) => (x as Record<string, unknown> | null)?.[key] === value); i++) value = `${base} ${String(i)}`
+    item[key] = value
+  }
+  return item
+}
 
 function errorsOf(kind: SectionKind, content: Content): Map<string, string> {
   const res = SECTION_CONTENT_SCHEMAS[kind].safeParse(content)
@@ -282,7 +312,7 @@ function FieldView({ spec, id, value, errors, path, onChange }: { spec: FieldSpe
             </div>
           ))}
           {list.length < spec.max ? (
-            <Button type="button" variant="secondary" size="sm" className="w-fit" onClick={() => onChange([...list, { ...spec.empty }])}>
+            <Button type="button" variant="secondary" size="sm" className="w-fit" onClick={() => onChange([...list, newItem(spec.empty, list)])}>
               <Plus /> Adicionar {spec.itemLabel.toLowerCase()}
             </Button>
           ) : null}

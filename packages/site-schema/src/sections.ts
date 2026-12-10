@@ -6,6 +6,7 @@ import {
   SECTION_ANCHORS,
   SECTION_CONTENT_SCHEMAS,
   SECTION_VARIANTS,
+  type CatalogItem,
   type CtaTarget,
   type FeatureItem,
   type SectionContent,
@@ -14,6 +15,7 @@ import {
   type SectionSource,
 } from "./section-content"
 import { relativeLuminance } from "./color"
+import { catalogItemPath, catalogItemSlugs, catalogOrderHref, catalogPriceLabel, catalogSlugFromPath } from "./catalog"
 import { LAYOUT_DEFAULTS, type Layout, type Palette, type Theme } from "./tokens"
 
 export * from "./section-content"
@@ -103,6 +105,7 @@ const SECTION_EYEBROW: Partial<Record<SectionKind, string>> = {
   gallery: "Galeria",
   faq: "Dúvidas frequentes",
   contact: "Contato",
+  catalog: "Produtos e serviços",
 }
 
 /**
@@ -354,6 +357,84 @@ function features(ctx: ComposeContext, items: FeatureItem[], on: Bg, variant: st
   })
 }
 
+/** Botão de pedido do item: WhatsApp com mensagem pronta, ou a área de contato sem telefone. */
+function orderButton(ctx: ComposeContext, item: CatalogItem, label: string, variant: "primary" | "secondary" | "outline"): SiteNode {
+  const phone = digits(ctx.business.phone)
+  const href = phone ? catalogOrderHref(phone, item) : resolveCta("contact", ctx)
+  return n(ctx, "button", { label: (label.trim() || (phone ? "Pedir pelo WhatsApp" : "Fale conosco")).slice(0, 60), href, variant })
+}
+
+/** Cards (ou linhas) do catálogo: foto, categoria, nome, resumo, preço e botões. */
+function catalogCards(ctx: ComposeContext, c: SectionContent<"catalog">, on: Bg, variant: string, only?: readonly number[]): SiteNode {
+  const allSlugs = catalogItemSlugs(c.items)
+  const picked = only ?? c.items.map((_, i) => i)
+  const slugs = picked.map((i) => allSlugs[i] ?? "item")
+  c = { ...c, items: picked.map((i) => c.items[i]).filter((it): it is CatalogItem => it !== undefined) }
+  const card = cardStyle(ctx, on)
+  const muted = card.tone === "inverse" ? "onPrimary" : "mutedText"
+  const strong = card.tone === "inverse" ? "onPrimary" : "text"
+  const price = (item: CatalogItem) =>
+    n(ctx, "text", { content: [{ text: catalogPriceLabel(item) }] }, { style: { base: { color: item.price.trim() ? strong : muted, fontWeight: "bold" } } })
+  const category = (item: CatalogItem) =>
+    item.category.trim() ? [n(ctx, "text", { content: [{ text: item.category.trim() }], variant: "label" }, { style: { base: { color: muted } } })] : []
+  const details = (slug: string) => n(ctx, "button", { label: "Ver detalhes", href: catalogItemPath(slug), variant: "outline" })
+
+  if (variant === "list") {
+    return n(ctx, "stack", {}, {
+      style: { base: { direction: "column", gap: "6" } },
+      children: c.items.flatMap((item, i) => [
+        ...(i > 0 ? [n(ctx, "divider", {})] : []),
+        n(ctx, "grid", {}, {
+          style: { base: { columns: 1, gap: "4", align: "center" }, md: { columns: 3 } },
+          animation: stagger(i),
+          children: [
+            placeholderImage(ctx, item.imageDescription, "4:3"),
+            n(ctx, "stack", {}, {
+              style: { base: { direction: "column", gap: "2" } },
+              children: [...category(item), heading(ctx, 3, item.name), paragraph(ctx, item.summary)],
+            }),
+            n(ctx, "stack", {}, {
+              style: { base: { direction: "column", gap: "3", align: "start" }, md: { align: "end" } },
+              children: [
+                price(item),
+                n(ctx, "stack", {}, {
+                  style: { base: { direction: "row", gap: "3", wrap: true, justify: "start" }, md: { justify: "end" } },
+                  children: [details(slugs[i] ?? "item"), orderButton(ctx, item, c.orderLabel, "primary")],
+                }),
+              ],
+            }),
+          ],
+        }),
+      ]),
+    })
+  }
+
+  const cards = c.items.map((item, i) =>
+    n(ctx, "stack", {}, {
+      style: { base: { ...card.style, gap: "3", paddingX: "6", paddingY: "6" } },
+      animation: stagger(i),
+      children: [
+        placeholderImage(ctx, item.imageDescription, "4:3"),
+        ...category(item),
+        heading(ctx, 3, item.name, "left", card.tone),
+        paragraph(ctx, item.summary, true, "left", card.tone),
+        price(item),
+        n(ctx, "stack", {}, {
+          style: { base: { direction: "row", gap: "4", wrap: true, align: "center" } },
+          children: [
+            orderButton(ctx, item, c.orderLabel, card.tone === "inverse" ? "secondary" : "primary"),
+            n(ctx, "text", { content: [{ text: "Ver detalhes →", href: catalogItemPath(slugs[i] ?? "item") }] }, { style: { base: { color: strong, fontWeight: "medium" } } }),
+          ],
+        }),
+      ],
+    }),
+  )
+  if (variant === "carousel") {
+    return n(ctx, "grid", { layout: "carousel" }, { style: { base: { columns: 1, gap: "4" } }, animation: { kind: "fade", delayMs: 100 }, children: cards })
+  }
+  return n(ctx, "grid", {}, { style: { base: { columns: 1, gap: "6" }, md: { columns: 2 }, lg: { columns: 3 } }, children: cards })
+}
+
 /** Abertura de seção centralizada (modelos "centralizado"/"coluna única"). */
 function centeredIntro(ctx: ComposeContext, kind: SectionKind, title: string, intro: string | undefined, level1: boolean, tone: Tone = "base"): SiteNode {
   return n(ctx, "stack", {}, {
@@ -386,7 +467,9 @@ function mediaFor(kind: SectionKind, content: SectionContent<SectionKind>, ctx: 
         ? [(content as SectionContent<"about">).imageDescription]
         : kind === "gallery"
           ? (content as SectionContent<"gallery">).images.map((i) => i.description)
-          : []
+          : kind === "catalog"
+            ? (content as SectionContent<"catalog">).items.map((i) => i.imageDescription)
+            : []
   const images: Record<string, Photo> = {}
   for (const d of descriptions) {
     const photo = lib.images[d]
@@ -903,6 +986,14 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
       }
       return section(ctx, kind, [inner], "primary", photo ? { image: photo, overlay: "brand" } : undefined)
     }
+    case "catalog": {
+      const c = content as SectionContent<"catalog">
+      const bg = bgFor("background")
+      const tone = toneOn(bg)
+      const intro = sectionIntro(ctx, kind, h(c.heading, "left", tone), c.intro || undefined, tone)
+      const cards = catalogCards(ctx, c, bg, variant)
+      return section(ctx, kind, [intro, cards], bg)
+    }
     case "ticker": {
       const c = content as SectionContent<"ticker">
       const band = variant === "band"
@@ -1160,4 +1251,102 @@ export function composeFooter(ctx: ComposeContext, links: NavLink[], tagline: st
 
 export function composePage(ctx: ComposeContext, sections: SiteNode[]): SiteNode {
   return n(ctx, "page", {}, { children: sections })
+}
+
+/** Item do catálogo encontrado pelo caminho /catalogo/<trecho>, com a seção e a página de origem. */
+export interface CatalogItemMatch {
+  item: CatalogItem
+  index: number
+  content: SectionContent<"catalog">
+  media: MediaLibrary | undefined
+  /** Caminho da página onde está o catálogo (link "voltar"). */
+  pagePath: string
+}
+
+export function findCatalogItem(pages: readonly { path: string; root: SiteNode }[], path: string): CatalogItemMatch | null {
+  const slug = catalogSlugFromPath(path)
+  if (!slug) return null
+  for (const page of pages) {
+    for (const node of page.root.children ?? []) {
+      const src = sectionSource(node)
+      if (src?.kind !== "catalog") continue
+      const content = src.content as SectionContent<"catalog">
+      const index = catalogItemSlugs(content.items).indexOf(slug)
+      const item = content.items[index]
+      if (item) return { item, index, content, media: src.media, pagePath: page.path }
+    }
+  }
+  return null
+}
+
+/**
+ * Página de um item do catálogo, montada na hora a partir da seção (não é
+ * guardada no documento): foto, preço, descrição completa, botão de pedido e
+ * outros itens.
+ */
+export function composeCatalogItemPage(baseCtx: ComposeContext, match: CatalogItemMatch): SiteNode {
+  const ctx: ComposeContext = { ...baseCtx, media: match.media }
+  const { item, content } = match
+  const pad = SECTION_PADDING[ctx.spacing ?? "normal"]
+  const paragraphs = item.description
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .slice(0, 8)
+  const hasPrice = item.price.trim() !== ""
+  const info = n(ctx, "stack", {}, {
+    style: { base: { direction: "column", gap: "4" } },
+    animation: { kind: "slide-up", delayMs: 0 },
+    children: [
+      n(ctx, "text", { content: [{ text: "← Voltar ao catálogo", href: match.pagePath }], variant: "label" }, { style: { base: { color: "mutedText" } } }),
+      ...(item.category.trim() ? [eyebrow(ctx, item.category.trim())] : []),
+      heading(ctx, 1, item.name),
+      n(ctx, "text", { content: [{ text: catalogPriceLabel(item) }], variant: hasPrice ? "stat" : "lead" }, { style: { base: { color: hasPrice ? "primary" : "mutedText" } } }),
+      n(ctx, "text", { content: [{ text: item.summary }], variant: "lead" }, { style: { base: { color: "mutedText" } } }),
+      ...paragraphs.map((p) => paragraph(ctx, p, false)),
+      n(ctx, "stack", {}, {
+        style: { base: { direction: "row", gap: "3", wrap: true } },
+        children: [orderButton(ctx, item, content.orderLabel, "primary")],
+      }),
+    ],
+  })
+  const main = n(ctx, "section", { anchor: "inicio", label: "catalog" }, {
+    style: { base: { paddingY: pad.base, paddingX: "4", background: "background" }, md: { paddingY: pad.md } },
+    children: [
+      n(ctx, "container", {}, {
+        style: { base: { maxWidth: "xl", gap: pad.gap } },
+        children: [
+          n(ctx, "grid", {}, {
+            style: { base: { columns: 1, gap: "12", align: "start" }, lg: { columns: 2 } },
+            children: [placeholderImage(ctx, item.imageDescription, "4:3", true), info],
+          }),
+        ],
+      }),
+    ],
+  })
+  const others = content.items.map((_, i) => i).filter((i) => i !== match.index).slice(0, 3)
+  if (others.length === 0) return composePage(ctx, [main])
+  const more = n(ctx, "section", { anchor: "veja-tambem", label: "catalog" }, {
+    style: { base: { paddingY: pad.base, paddingX: "4", background: "surface" }, md: { paddingY: pad.md } },
+    children: [
+      n(ctx, "container", {}, {
+        style: { base: { maxWidth: "xl", gap: pad.gap } },
+        children: [heading(ctx, 2, "Veja também"), catalogCards(ctx, content, "surface", "grid", others)],
+      }),
+    ],
+  })
+  return composePage(ctx, [main, more])
+}
+
+/** Caminhos das páginas de item de todos os catálogos do site (sitemap). */
+export function catalogItemPaths(pages: readonly { root: SiteNode }[]): string[] {
+  const out = new Set<string>()
+  for (const page of pages) {
+    for (const node of page.root.children ?? []) {
+      const src = sectionSource(node)
+      if (src?.kind !== "catalog") continue
+      for (const slug of catalogItemSlugs((src.content as SectionContent<"catalog">).items)) out.add(catalogItemPath(slug))
+    }
+  }
+  return [...out]
 }

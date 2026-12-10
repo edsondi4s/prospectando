@@ -1,4 +1,4 @@
-import { jsonLdScriptContent, localBusinessJsonLd } from "@leadstudio/site-schema"
+import { composeCatalogItemPage, composeContextFor, findCatalogItem, jsonLdScriptContent, localBusinessJsonLd, type SitePage } from "@leadstudio/site-schema"
 import type { Metadata, Viewport } from "next"
 import { headers } from "next/headers"
 import { notFound, permanentRedirect } from "next/navigation"
@@ -23,8 +23,23 @@ async function resolve(params: Params) {
   const site = await loadPublishedSite(key)
   if (!site) return null
   const current = pagePath(path)
-  const page = site.document.pages.find((p) => p.path === current)
+  const page = site.document.pages.find((p) => p.path === current) ?? catalogItemPage(site.document, current)
   return { key, site, page, current }
+}
+
+const CATALOG_ITEM_PAGE = "catalog-item"
+
+/** Página de um item do catálogo (/catalogo/<item>), montada a partir da seção de catálogo. */
+function catalogItemPage(doc: Parameters<typeof composeContextFor>[0], path: string): SitePage | undefined {
+  const match = findCatalogItem(doc.pages, path)
+  if (!match) return undefined
+  return {
+    id: CATALOG_ITEM_PAGE,
+    path,
+    title: match.item.name,
+    seo: { title: "", description: match.item.summary },
+    root: composeCatalogItemPage(composeContextFor(doc), match),
+  }
 }
 
 /** Cor da barra do navegador no celular: a do fundo do site (não a do painel). */
@@ -88,6 +103,7 @@ export default async function PublishedSitePage({ params }: { params: Params }) 
           mode={{
             interactive: true,
             pageHref: (path) => path,
+            ...(page.id === CATALOG_ITEM_PAGE ? { anchorPage: "/" } : {}),
             reduceMotion: performance?.reduceMotion === true,
             disableHeroVideo: performance?.disableHeroVideo === true,
           }}

@@ -1,4 +1,4 @@
-import { SECTION_KINDS } from "@leadstudio/site-schema"
+import { GENERATED_SECTION_KINDS } from "@leadstudio/site-schema"
 import { pageStructureOutput } from "../../steps"
 import { BASE_RULES, brief, dataBlock, requireState, type PromptDefinition } from "../shared"
 
@@ -10,7 +10,7 @@ export const pageStructureV1: PromptDefinition<"page_structure"> = {
   schema: pageStructureOutput,
   system: `${BASE_RULES}
 
-Etapa: estrutura das páginas. Para cada página do plano, escolha a sequência de seções do catálogo: ${SECTION_KINDS.join(", ")}.
+Etapa: estrutura das páginas. Para cada página do plano, escolha a sequência de seções do catálogo: ${GENERATED_SECTION_KINDS.join(", ")}.
 - Use exatamente os paths do plano, uma entrada por página.
 - A página "/" começa com "hero". "hero" só pode ser a primeira seção de uma página.
 - Não repita o mesmo tipo de seção na mesma página.

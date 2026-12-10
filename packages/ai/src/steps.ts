@@ -6,9 +6,9 @@ import {
   pagePathSchema,
   SECTION_CONTENT_SCHEMAS,
   layoutSchema,
+  GENERATED_SECTION_KINDS,
   SECTION_KINDS,
   SECTION_VARIANTS,
-  sectionKindSchema,
   visualReferenceSchema,
   type SectionKind,
 } from "@leadstudio/site-schema"
@@ -157,15 +157,18 @@ export const sitePlanOutput = z
   })
   .strict()
 
+/** A IA não monta catálogo (preços e produtos precisam vir do negócio). */
+const generatedSectionKindSchema = z.enum(GENERATED_SECTION_KINDS as [Exclude<SectionKind, "catalog">, ...Exclude<SectionKind, "catalog">[]])
+
 export const pageStructureOutput = z
   .object({
-    pages: z.array(z.object({ path: pagePathSchema, sections: z.array(sectionKindSchema).min(1).max(8) }).strict()).min(1).max(5),
+    pages: z.array(z.object({ path: pagePathSchema, sections: z.array(generatedSectionKindSchema).min(1).max(8) }).strict()).min(1).max(5),
   })
   .strict()
 
 const sectionCopySchema = z.discriminatedUnion(
   "kind",
-  SECTION_KINDS.map((kind) => z.object({ kind: z.literal(kind), content: SECTION_CONTENT_SCHEMAS[kind] }).strict()) as unknown as [
+  GENERATED_SECTION_KINDS.map((kind) => z.object({ kind: z.literal(kind), content: SECTION_CONTENT_SCHEMAS[kind] }).strict()) as unknown as [
     z.ZodObject<{ kind: z.ZodLiteral<SectionKind>; content: z.ZodType }>,
     ...z.ZodObject<{ kind: z.ZodLiteral<SectionKind>; content: z.ZodType }>[],
   ],

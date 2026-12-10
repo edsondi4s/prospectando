@@ -50,6 +50,11 @@ export interface RenderMode {
   /** Converte um caminho interno do site ("/servicos") em URL da página atual. */
   pageHref?: (path: string) => string
   /**
+   * Página montada fora do documento (ex.: item do catálogo): links "#âncora"
+   * do menu e do rodapé passam a apontar para as seções desta página.
+   */
+  anchorPage?: string
+  /**
    * Editor: marca cada seção com `data-section-id` (seleção por clique) e
    * mostra as seções ocultas na tela atual com transparência, em vez de some-las.
    */
@@ -129,6 +134,7 @@ const ICONS: Record<IconName, LucideIcon> = {
 
 function linkProps(href: string, mode: RenderMode): { href: string; target?: string; rel?: string } {
   if (href.startsWith("/")) return { href: mode.pageHref ? mode.pageHref(href) : href }
+  if (href.startsWith("#") && mode.anchorPage) return { href: `${mode.pageHref ? mode.pageHref(mode.anchorPage) : mode.anchorPage}${href}` }
   if (/^https?:/i.test(href)) return { href, target: "_blank", rel: "noopener noreferrer nofollow" }
   return { href }
 }

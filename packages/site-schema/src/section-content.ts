@@ -17,6 +17,22 @@ export const ctaSchema = z.object({ label: text(40), target: ctaTargetSchema }).
 export const featureItemSchema = z.object({ title: text(80), description: text(300), icon: iconSchema }).strict()
 export type FeatureItem = z.infer<typeof featureItemSchema>
 
+export const catalogItemSchema = z
+  .object({
+    name: text(80),
+    /** Categoria opcional (ex.: "Banho e tosa"), usada para agrupar. */
+    category: z.string().max(40),
+    /** Resumo curto mostrado no card. */
+    summary: text(200),
+    /** Texto completo da página do item; parágrafos separados por linha em branco. */
+    description: z.string().max(2000),
+    /** Preço como o negócio quer mostrar (ex.: "R$ 80,00", "A partir de R$ 50"). Vazio = "Sob consulta". */
+    price: z.string().max(40),
+    imageDescription: text(200),
+  })
+  .strict()
+export type CatalogItem = z.infer<typeof catalogItemSchema>
+
 export const SECTION_CONTENT_SCHEMAS = {
   hero: z
     .object({
@@ -58,11 +74,28 @@ export const SECTION_CONTENT_SCHEMAS = {
   contact: z.object({ heading: text(80), text: text(300), showForm: z.boolean() }).strict(),
   /** Faixa animada com palavras curtas (serviços, bairro, diferenciais). */
   ticker: z.object({ items: z.array(text(40)).min(3).max(12) }).strict(),
+  /**
+   * Catálogo de produtos ou serviços cadastrados pelo próprio negócio. Cada
+   * item ganha uma página (/catalogo/<nome>) e um botão que abre o WhatsApp
+   * com a mensagem preenchida. Preço vazio = "Sob consulta". Nunca gerado
+   * pela IA nem pelo modelo pronto (preços não podem ser inventados).
+   */
+  catalog: z
+    .object({
+      heading: text(80),
+      intro: z.string().max(300),
+      /** Texto do botão de pedido (padrão: "Pedir pelo WhatsApp"). */
+      orderLabel: z.string().max(40),
+      items: z.array(catalogItemSchema).min(1).max(24),
+    })
+    .strict(),
 } as const
 
 export type SectionKind = keyof typeof SECTION_CONTENT_SCHEMAS
 export const SECTION_KINDS = Object.keys(SECTION_CONTENT_SCHEMAS) as SectionKind[]
 export const sectionKindSchema = z.enum(SECTION_KINDS as [SectionKind, ...SectionKind[]])
+/** Seções que a IA e os modelos prontos podem montar (o catálogo depende de dados reais do negócio). */
+export const GENERATED_SECTION_KINDS = SECTION_KINDS.filter((k) => k !== "catalog") as Exclude<SectionKind, "catalog">[]
 export type SectionContent<K extends SectionKind> = z.infer<(typeof SECTION_CONTENT_SCHEMAS)[K]>
 
 export const SECTION_ANCHORS: Record<SectionKind, string> = {
@@ -75,6 +108,7 @@ export const SECTION_ANCHORS: Record<SectionKind, string> = {
   cta: "chamada",
   contact: "contato",
   ticker: "destaques",
+  catalog: "catalogo",
 }
 
 /** Nome de cada tipo de seção na interface. */
@@ -88,6 +122,7 @@ export const SECTION_LABELS: Record<SectionKind, string> = {
   cta: "Chamada para ação",
   contact: "Contato",
   ticker: "Faixa animada",
+  catalog: "Catálogo de produtos e serviços",
 }
 
 const FEATURE_VARIANTS = [
@@ -175,6 +210,11 @@ export const SECTION_VARIANTS = {
     { id: "pills", label: "Etiquetas", description: "Etiquetas arredondadas passando devagar." },
     { id: "band", label: "Faixa de cor", description: "Faixa na cor da marca com as palavras em movimento." },
     { id: "hatch", label: "Etapas com hachuras", description: "Palavras paradas, separadas por faixas de linhas finas." },
+  ],
+  catalog: [
+    { id: "grid", label: "Cards com foto", description: "Foto, nome, resumo e preço em cards; botão de WhatsApp em cada um." },
+    { id: "list", label: "Lista com preços", description: "Linhas com foto pequena, nome, resumo e preço à direita (estilo cardápio)." },
+    { id: "carousel", label: "Carrossel", description: "Cards com foto lado a lado que deslizam, com setas." },
   ],
 } as const satisfies Record<SectionKind, readonly { id: string; label: string; description: string }[]>
 

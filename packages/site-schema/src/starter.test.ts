@@ -249,7 +249,7 @@ describe("abertura em carrossel (modelo Panorama)", () => {
     const doc = buildStarterSite(FULL, undefined, fullMedia(FULL, "panorama"), "panorama")
     let slides: unknown[] | undefined
     let main: unknown
-    walk(doc.pages[0]!.root, (n) => {
+    walk((doc.pages[0] ?? { root: { id: "x", type: "page", props: {} } as SiteNode }).root, (n) => {
       const bd = (n.props as { backdrop?: { image?: { url?: string }; slides?: { url?: string }[] } }).backdrop
       if (bd?.slides) {
         slides = bd.slides
