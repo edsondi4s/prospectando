@@ -7,7 +7,7 @@ import { Field } from "@leadstudio/ui/field"
 import { Input } from "@leadstudio/ui/input"
 import { NativeSelect } from "@leadstudio/ui/select"
 import { toast } from "@leadstudio/ui/toaster"
-import { Check, Copy, ExternalLink, Link2, X } from "lucide-react"
+import { Check, Copy, ExternalLink, Link2, MessageCircle, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import * as React from "react"
 import { createShareLinkAction, revokeShareLinkAction } from "@/server/share-actions"
@@ -40,6 +40,8 @@ export function ShareCard({
   links,
   canShare,
   recoverable,
+  whatsappPhone,
+  siteName,
 }: {
   orgId: string
   prototypeId: string
@@ -47,6 +49,9 @@ export function ShareCard({
   canShare: boolean
   /** O servidor guarda o link cifrado (SHARE_LINK_KEY) e pode mostrá-lo de novo. */
   recoverable: boolean
+  /** Telefone do lead, para mandar o link pelo WhatsApp. */
+  whatsappPhone?: string | null
+  siteName?: string
 }) {
   const [days, setDays] = React.useState<"7" | "30" | "none">("30")
   const [created, setCreated] = React.useState<string | null>(null)
@@ -85,13 +90,48 @@ export function ShareCard({
       router.refresh()
     })
 
+  const main = links.find((l) => l.url && !l.revokedAt && !l.expired) ?? null
+  const phone = whatsappPhone?.replace(/\D/g, "") ?? ""
+  const waText = main?.url ? `Olá! Preparei uma prévia do site${siteName ? ` ${siteName}` : ""} para você ver: ${main.url}` : ""
+  const waHref = main?.url ? `https://wa.me/${phone.length >= 10 ? (phone.length <= 11 ? `55${phone}` : phone) : ""}?text=${encodeURIComponent(waText)}` : null
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Compartilhar com o cliente</CardTitle>
         <CardDescription>Link público e somente leitura, sem login. Não aparece no Google.</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4 pt-5">
+      <CardContent className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 pt-5">
+        {main?.url ? (
+          <div className="grid min-w-0 gap-2">
+            <Field id="share-main" label="Link do protótipo" description={main.viewCount === 0 ? "Ainda não foi aberto." : `Aberto ${main.viewCount} ${main.viewCount === 1 ? "vez" : "vezes"}.`}>
+              {(p) => <Input {...p} readOnly value={main.url ?? ""} onFocus={(e) => e.currentTarget.select()} />}
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => void copy(main.url)}>
+                <Copy aria-hidden /> Copiar link
+              </Button>
+              {waHref ? (
+                <Button size="sm" variant="secondary" asChild>
+                  <a href={waHref} target="_blank" rel="noopener noreferrer">
+                    <MessageCircle aria-hidden /> WhatsApp
+                  </a>
+                </Button>
+              ) : null}
+              <Button size="sm" variant="ghost" asChild>
+                <a href={main.url} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink aria-hidden /> Abrir
+                </a>
+              </Button>
+            </div>
+          </div>
+        ) : !canShare ? null : recoverable ? null : (
+          <p className="text-sm text-muted-foreground">Para o link ficar sempre disponível aqui, configure a chave SHARE_LINK_KEY no servidor.</p>
+        )}
+
+        <details className="group grid min-w-0 gap-3 border-t border-border pt-3" open={!main?.url}>
+          <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground">Outros links e validade</summary>
+          <div className="mt-3 grid min-w-0 gap-4">
         {canShare ? (
           <div className="grid gap-3">
             <Field id="share-days" label="Validade">
@@ -176,6 +216,8 @@ export function ShareCard({
         ) : (
           <p className="text-sm text-muted-foreground">Nenhum link criado ainda.</p>
         )}
+          </div>
+        </details>
       </CardContent>
     </Card>
   )

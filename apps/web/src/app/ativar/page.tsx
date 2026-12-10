@@ -48,7 +48,7 @@ export default async function ActivatePage({ searchParams }: { searchParams: Pro
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-5">
-              <ClaimForm site={site} session={s} suggestedEmail={claim.email ?? ""} />
+              <ClaimForm site={site} session={s} suggestedEmail={claim.email ?? ""} agencyName={claim.agencyName} />
             </CardContent>
           </Card>
         )}

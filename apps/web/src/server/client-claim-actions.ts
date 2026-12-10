@@ -18,6 +18,7 @@ const claimSchema = z
     email: z.email("Informe um e-mail válido.").max(254).transform((v) => v.trim().toLowerCase()),
     password: passwordSchema,
     confirm: z.string(),
+    allowCatalog: z.boolean().default(false),
   })
   .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "As senhas não conferem." })
 
@@ -62,6 +63,7 @@ export async function claimSiteAccessAction(input: unknown): Promise<ActionResul
     p_email: email,
     p_name: claim.name ?? "",
     p_user: userId,
+    p_allow_catalog: parsed.data.allowCatalog,
   })
   if (error) {
     // Conta recém-criada sem acesso (ex.: e-mail da equipe): desfaz a criação.

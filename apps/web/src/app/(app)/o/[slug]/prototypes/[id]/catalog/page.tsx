@@ -1,6 +1,8 @@
 import { sectionSource } from "@leadstudio/site-schema"
 import { PageHeader } from "@leadstudio/ui/page-header"
-import { ArrowLeft } from "lucide-react"
+import { Alert } from "@leadstudio/ui/alert"
+import { EmptyState } from "@leadstudio/ui/empty-state"
+import { ArrowLeft, Lock } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -19,8 +21,13 @@ export default async function CatalogPage({ params }: { params: Promise<{ slug: 
   const ctx = await requireOrg(slug, "prototypes.edit")
   if (!uuidSchema.safeParse(id).success) notFound()
   const supabase = await createClient()
-  const [ws, items] = await Promise.all([loadSiteWorkspace(supabase, ctx.org.id, id), loadCatalog(supabase, id)])
+  const [ws, items, access] = await Promise.all([
+    loadSiteWorkspace(supabase, ctx.org.id, id),
+    loadCatalog(supabase, id),
+    supabase.rpc("catalog_agency_status", { p_prototype: id }),
+  ])
   if (!ws.ok && ws.reason === "not_found") notFound()
+  const locked = access.data === "locked"
   const base = `/o/${ctx.org.slug}/prototypes/${id}`
   const hasSection = ws.ok && ws.document.pages.some((p) => (p.root.children ?? []).some((n) => sectionSource(n)?.kind === "catalog"))
   return (
@@ -32,7 +39,18 @@ export default async function CatalogPage({ params }: { params: Promise<{ slug: 
         title="Catálogo de produtos e serviços"
         description="Cadastre o que o negócio vende. Cada item ganha uma página no site e um botão que abre o WhatsApp com o nome e o preço."
       />
-      <CatalogManager orgId={ctx.org.id} prototypeId={id} items={items} hasSection={hasSection} />
+      {locked ? (
+        <EmptyState
+          icon={<Lock aria-hidden />}
+          title="O catálogo é do cliente"
+          description="Este site já tem um cliente com acesso ao painel, e ele não permitiu que a agência veja ou cadastre produtos e serviços. Se precisar ajudar, peça ao cliente para ligar “Permitir que a agência cadastre produtos e serviços” na aba Catálogo do painel dele."
+        />
+      ) : (
+        <>
+          {access.data === "allowed" ? <Alert tone="info">O cliente permitiu que a agência cadastre produtos e serviços. Ele pode retirar essa permissão a qualquer momento.</Alert> : null}
+          <CatalogManager orgId={ctx.org.id} prototypeId={id} items={items} hasSection={hasSection} />
+        </>
+      )}
     </div>
   )
 }

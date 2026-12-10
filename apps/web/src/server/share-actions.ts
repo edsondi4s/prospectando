@@ -5,10 +5,8 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
 import { authorizeOrgAction } from "@/lib/auth"
-import { serverEnv } from "@/lib/env"
 import { appOrigin } from "@/lib/request-origin"
-import { logger } from "@/lib/logger"
-import { encryptShareToken, shareKey } from "@/lib/share-token"
+import { createShareLink } from "@/lib/share-links"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
@@ -34,23 +32,12 @@ export async function createShareLinkAction(input: unknown): Promise<ActionResul
   if (!(await checkRateLimit("mutation", ctx.user.id))) return RATE_LIMITED
 
   const supabase = await createClient()
-  const { data, error } = await supabase.rpc("create_prototype_share_link", { p_prototype: parsed.data.prototypeId, p_days: parsed.data.days })
-  const row = data?.[0]
-  if (error || !row) return failure(dbErrorMessage(error), { code: toDbErrorCode(error) })
-
-  const key = shareKey(serverEnv().SHARE_LINK_KEY)
-  if (key) {
-    const { error: saveError } = await supabase.rpc("set_share_link_ciphertext", {
-      p_link: row.link_id,
-      p_ciphertext: encryptShareToken(row.token, row.link_id, key),
-    })
-    // O link funciona mesmo assim; só não poderá ser copiado de novo.
-    if (saveError) logger.warn({ err: saveError, linkId: row.link_id }, "link criado sem cópia cifrada")
-  }
+  const r = await createShareLink(supabase, parsed.data.prototypeId, parsed.data.days)
+  if (!r.ok) return failure(dbErrorMessage(r.error), { code: toDbErrorCode(r.error) })
 
   revalidatePath(`/o/${ctx.org.slug}/prototypes/${parsed.data.prototypeId}`)
   const origin = await appOrigin()
-  return success({ url: `${origin}/p/${row.token}`, expiresAt: row.expires_at }, "Link criado.")
+  return success({ url: `${origin}/p/${r.token}`, expiresAt: r.expiresAt }, "Link criado.")
 }
 
 const revokeSchema = z.object({ orgId: uuidSchema, prototypeId: uuidSchema, linkId: uuidSchema })

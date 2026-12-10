@@ -5,7 +5,7 @@ import { Alert } from "@leadstudio/ui/alert"
 import { Badge } from "@leadstudio/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@leadstudio/ui/card"
 import { buttonVariants } from "@leadstudio/ui/button"
-import { ArrowLeft, Package, PencilRuler, Settings2 } from "lucide-react"
+import { ArrowLeft, Lock, Package, PencilRuler, Settings2 } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -18,6 +18,7 @@ import { fontLabel, SitePreview } from "@/components/prototypes/site-preview"
 import { requireOrg } from "@/lib/auth"
 import { serverEnv } from "@/lib/env"
 import { appOrigin } from "@/lib/request-origin"
+import { ensureShareLink } from "@/lib/share-links"
 import { decryptShareToken, shareKey } from "@/lib/share-token"
 import { loadPublishView } from "@/lib/site-workspace"
 import { createClient } from "@/lib/supabase/server"
@@ -96,17 +97,19 @@ export default async function PrototypePage({
   if (!proto) notFound()
 
   const canSeeBilling = can(ctx.role, "billing.read")
-  const [pages, versions, job, shareLinks, plans, templates, account, subscription, profile] = await Promise.all([
-    supabase.from("prototype_pages").select("id, path, title, position, content, seo").eq("prototype_id", id).order("position"),
-    supabase.from("prototype_versions").select("id, number, reason, created_at").eq("prototype_id", id).order("number", { ascending: false }),
-    supabase.from("generation_jobs").select("cost_micros, steps, finished_at, engine, guidelines").eq("prototype_id", id).maybeSingle(),
+  const loadShareLinks = () =>
     supabase
       .from("prototype_share_links")
       .select("id, created_at, expires_at, revoked_at, view_count, last_viewed_at, token_ciphertext")
       .eq("organization_id", ctx.org.id)
       .eq("prototype_id", id)
       .order("created_at", { ascending: false })
-      .limit(20),
+      .limit(20)
+  const [pages, versions, job, shareLinks, plans, templates, account, subscription, profile] = await Promise.all([
+    supabase.from("prototype_pages").select("id, path, title, position, content, seo").eq("prototype_id", id).order("position"),
+    supabase.from("prototype_versions").select("id, number, reason, created_at").eq("prototype_id", id).order("number", { ascending: false }),
+    supabase.from("generation_jobs").select("cost_micros, steps, finished_at, engine, guidelines").eq("prototype_id", id).maybeSingle(),
+    loadShareLinks(),
     supabase.from("billing_plans").select("id, name, amount_cents, billing_interval").eq("organization_id", ctx.org.id).eq("active", true).order("amount_cents"),
     supabase.from("proposal_templates").select("id, name, email_subject, email_body, whatsapp_body, is_default").eq("organization_id", ctx.org.id).order("name"),
     canSeeBilling ? supabase.from("billing_accounts").select("charges_enabled").eq("organization_id", ctx.org.id).maybeSingle() : Promise.resolve({ data: null }),
@@ -127,6 +130,11 @@ export default async function PrototypePage({
   const sub = subscription.data
 
   const canShareLinks = can(ctx.role, "generation.request")
+  // O protótipo já tem um link pronto para mandar ao cliente (sem precisar criar).
+  let linkRows = shareLinks.data ?? []
+  if (canShareLinks && proto.status !== "generating" && (await ensureShareLink(supabase, id, linkRows))) {
+    linkRows = (await loadShareLinks()).data ?? linkRows
+  }
   const linkKey = shareKey(serverEnv().SHARE_LINK_KEY)
   const shareKeyConfigured = linkKey !== null
   const origin = await appOrigin()
@@ -141,7 +149,11 @@ export default async function PrototypePage({
     const token = linkKey && ciphertext ? decryptShareToken(ciphertext, linkId, linkKey) : null
     return token ? `${origin}/p/${token}` : null
   }
-  const publishView = await loadPublishView(supabase, ctx.org.id, id)
+  const [publishView, catalogStatus] = await Promise.all([
+    loadPublishView(supabase, ctx.org.id, id),
+    supabase.rpc("catalog_agency_status", { p_prototype: id }),
+  ])
+  const catalogLocked = catalogStatus.data === "locked"
   if (!publishView) notFound()
   const published = publishView.published
   const theme = themeSchema.safeParse(proto.theme)
@@ -201,7 +213,7 @@ export default async function PrototypePage({
             ) : null}
             {can(ctx.role, "prototypes.edit") ? (
               <Link href={`${base}/prototypes/${id}/catalog`} className={buttonVariants({ size: "sm", variant: "secondary" })}>
-                <Package aria-hidden /> Catálogo
+                {catalogLocked ? <Lock aria-hidden /> : <Package aria-hidden />} Catálogo
               </Link>
             ) : null}
             {can(ctx.role, "prototypes.edit") ? (
@@ -252,6 +264,25 @@ export default async function PrototypePage({
         </div>
 
         <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6" aria-label="Detalhes do protótipo">
+          <ShareCard
+            orgId={ctx.org.id}
+            prototypeId={id}
+            canShare={canShareLinks}
+            links={linkRows.map((l) => ({
+              id: l.id,
+              createdAt: l.created_at,
+              expiresAt: l.expires_at,
+              expired: isPast(l.expires_at),
+              revokedAt: l.revoked_at,
+              viewCount: l.view_count,
+              lastViewedAt: l.last_viewed_at,
+              // Link completo só para quem pode compartilhar e só enquanto ativo; o cifrado não sai do servidor.
+              url: canShareLinks && !l.revoked_at && !isPast(l.expires_at) ? shareUrl(l.id, l.token_ciphertext) : null,
+            }))}
+            recoverable={shareKeyConfigured}
+            whatsappPhone={proto.lead?.do_not_contact ? null : (proto.lead?.phone_e164 ?? proto.lead?.phone_display)}
+            siteName={proto.name}
+          />
           <PublishCard
             orgId={ctx.org.id}
             prototypeId={id}
@@ -298,23 +329,6 @@ export default async function PrototypePage({
               whatsappPhone={proto.lead?.phone_e164 ?? proto.lead?.phone_display}
             />
           ) : null}
-          <ShareCard
-            orgId={ctx.org.id}
-            prototypeId={id}
-            canShare={canShareLinks}
-            links={(shareLinks.data ?? []).map((l) => ({
-              id: l.id,
-              createdAt: l.created_at,
-              expiresAt: l.expires_at,
-              expired: isPast(l.expires_at),
-              revokedAt: l.revoked_at,
-              viewCount: l.view_count,
-              lastViewedAt: l.last_viewed_at,
-              // Link completo só para quem pode compartilhar e só enquanto ativo; o cifrado não sai do servidor.
-              url: canShareLinks && !l.revoked_at && !isPast(l.expires_at) ? shareUrl(l.id, l.token_ciphertext) : null,
-            }))}
-            recoverable={shareKeyConfigured}
-          />
 
           {appliedGuidelines ? (
             <Card>

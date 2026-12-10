@@ -7,6 +7,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { z } from "zod"
 import { CatalogManager } from "@/components/catalog/catalog-manager"
+import { CatalogAccessToggle } from "@/components/client-portal/catalog-access-toggle"
 import { ClientSiteEditor } from "@/components/client-portal/client-site-editor"
 import { ClientSubscriptionCard } from "@/components/client-portal/client-subscription-card"
 import { DailyColumns } from "@/components/dashboard/charts"
@@ -48,7 +49,10 @@ export default async function ClientSitePage({ params, searchParams }: { params:
   if (error || !parsed.success) notFound()
   const site = parsed.data
   const url = site.publishedVersionId ? publicSiteUrl({ slug: site.siteSlug }) : null
-  const rows = await loadCatalog(supabase, id)
+  const [rows, catalogAccess] = await Promise.all([
+    loadCatalog(supabase, id),
+    tab === "catalogo" ? supabase.rpc("client_catalog_access", { p_prototype: id }) : Promise.resolve({ data: null }),
+  ])
 
   return (
     <div className="grid gap-6">
@@ -80,7 +84,10 @@ export default async function ClientSitePage({ params, searchParams }: { params:
 
       {tab === "site" ? <SiteTab site={site} catalog={catalogEntries(rows)} /> : null}
       {tab === "catalogo" ? (
-        <CatalogManager orgId={site.organizationId} prototypeId={id} items={rows} hasSection={hasCatalogSection(site)} audience="client" />
+        <div className="grid gap-4">
+          <CatalogAccessToggle prototypeId={id} agencyName={site.agencyName} allowed={catalogAccess.data === true} />
+          <CatalogManager orgId={site.organizationId} prototypeId={id} items={rows} hasSection={hasCatalogSection(site)} audience="client" />
+        </div>
       ) : null}
       {tab === "visitas" ? <VisitsTab prototypeId={id} published={Boolean(site.publishedVersionId)} /> : null}
       {tab === "assinatura" ? <SubscriptionTab prototypeId={id} agencyName={site.agencyName} /> : null}

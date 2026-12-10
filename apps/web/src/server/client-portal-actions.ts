@@ -131,3 +131,16 @@ export async function clientPublishAction(input: unknown): Promise<ActionResult<
   updateTag(PUBLISHED_SITES_TAG)
   return success({ versionId: newVersion }, "Alterações publicadas no site.")
 }
+
+const catalogAccessSchema = z.object({ prototypeId: uuidSchema, allow: z.boolean() })
+
+/** O cliente libera (ou fecha) o catálogo do site para a equipe da agência. */
+export async function setCatalogAgencyAccessAction(input: unknown): Promise<ActionResult> {
+  const parsed = parseInput(catalogAccessSchema, input)
+  if (!parsed.ok) return parsed.result
+  const s = await session()
+  if (!s.ok) return s.result
+  const { error } = await s.supabase.rpc("set_catalog_agency_access", { p_prototype: parsed.data.prototypeId, p_allow: parsed.data.allow })
+  if (error) return dbFailure(error, "alterar o acesso ao catálogo")
+  return success(undefined, parsed.data.allow ? "A agência agora pode cadastrar produtos e serviços." : "Só você vê e altera o catálogo agora.")
+}

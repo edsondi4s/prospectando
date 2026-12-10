@@ -13,6 +13,8 @@ import {
   CircleDollarSign,
   Globe,
   LayoutTemplate,
+  Lock,
+  Package,
   PencilLine,
   RotateCcw,
   Sparkles,
@@ -47,6 +49,8 @@ const ICONS: Record<string, { icon: React.ReactNode; tone: string }> = {
   "domain.failed": { icon: <AlertTriangle />, tone: "bg-warning-soft text-warning" },
   "client.activated": { icon: <UserRoundCheck />, tone: "bg-primary-soft text-primary-text" },
   "member.joined": { icon: <UserPlus />, tone: "bg-primary-soft text-primary-text" },
+  "catalog.access_granted": { icon: <Package />, tone: "bg-success-soft text-success" },
+  "catalog.access_revoked": { icon: <Lock />, tone: "bg-surface-2 text-muted-foreground" },
 }
 
 const rtf = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" })

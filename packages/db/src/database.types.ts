@@ -442,6 +442,7 @@ export interface Database {
           published_at: string | null
           billing_required: boolean
           billing_plan_id: string | null
+          catalog_agency_access: boolean
           created_by: string | null
           deleted_at: string | null
           created_at: string
@@ -1074,7 +1075,10 @@ export interface Database {
       }
       client_site: { Args: { p_prototype: string }; Returns: Json }
       client_claim_info: { Args: { p_prototype: string; p_session: string }; Returns: Json }
-      client_claim_checkout: { Args: { p_prototype: string; p_session: string; p_email: string; p_name: string; p_user: string | null }; Returns: string }
+      client_claim_checkout: { Args: { p_prototype: string; p_session: string; p_email: string; p_name: string; p_user: string | null; p_allow_catalog?: boolean }; Returns: string }
+      catalog_agency_status: { Args: { p_prototype: string }; Returns: string | null }
+      set_catalog_agency_access: { Args: { p_prototype: string; p_allow: boolean }; Returns: undefined }
+      client_catalog_access: { Args: { p_prototype: string }; Returns: boolean }
       client_publish_site: { Args: { p_user: string; p_prototype: string; p_version: string; p_document: Json }; Returns: string }
       set_prototype_integration: {
         Args: { p_prototype: string; p_provider: IntegrationProvider; p_id: string | null; p_enabled?: boolean }
