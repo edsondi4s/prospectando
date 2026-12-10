@@ -472,6 +472,23 @@ export interface Database {
         Update: never
         Relationships: []
       }
+      site_clients: {
+        Row: {
+          id: string
+          organization_id: string
+          prototype_id: string
+          email: string
+          name: string
+          user_id: string | null
+          invited_by: string | null
+          accepted_at: string | null
+          revoked_at: string | null
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       billing_accounts: {
         Row: {
           organization_id: string
@@ -1008,6 +1025,24 @@ export interface Database {
       }
       delete_catalog_item: { Args: { p_item: string }; Returns: undefined }
       reorder_catalog_items: { Args: { p_prototype: string; p_ids: string[] }; Returns: undefined }
+      invite_site_client: { Args: { p_prototype: string; p_email: string; p_name: string }; Returns: string }
+      revoke_site_client: { Args: { p_client: string }; Returns: undefined }
+      accept_site_client: { Args: { p_client: string }; Returns: string }
+      my_client_sites: {
+        Args: Record<string, never>
+        Returns: {
+          client_id: string
+          prototype_id: string
+          organization_id: string
+          site_name: string
+          agency_name: string
+          status: "pending" | "active"
+          site_slug: string | null
+          published: boolean
+        }[]
+      }
+      client_site: { Args: { p_prototype: string }; Returns: Json }
+      client_publish_site: { Args: { p_user: string; p_prototype: string; p_version: string; p_document: Json }; Returns: string }
       set_prototype_integration: {
         Args: { p_prototype: string; p_provider: IntegrationProvider; p_id: string | null; p_enabled?: boolean }
         Returns: undefined

@@ -1,6 +1,6 @@
 /** Classificação de rotas usada pelo proxy (autenticação e indexação). */
 export const AUTH_PAGES = ["/login", "/signup", "/forgot-password"] as const
-const PROTECTED_PREFIXES = ["/o", "/account", "/onboarding", "/invite", "/mfa", "/reset-password"] as const
+const PROTECTED_PREFIXES = ["/o", "/account", "/onboarding", "/invite", "/cliente", "/mfa", "/reset-password"] as const
 /** Únicas rotas indexáveis; todo o restante recebe X-Robots-Tag: noindex. */
 const INDEXABLE = new Set(["/", "/robots.txt", "/sitemap.xml"])
 

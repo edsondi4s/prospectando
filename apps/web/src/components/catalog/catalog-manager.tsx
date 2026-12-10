@@ -46,12 +46,15 @@ export function CatalogManager({
   prototypeId,
   items,
   hasSection,
+  audience = "team",
 }: {
   orgId: string
   prototypeId: string
   items: CatalogManagerItem[]
   /** O site já tem a seção de catálogo (senão os itens não aparecem). */
   hasSection: boolean
+  /** No painel do cliente, o aviso pede para falar com a agência. */
+  audience?: "team" | "client"
 }) {
   const router = useRouter()
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -99,7 +102,9 @@ export function CatalogManager({
     <div className="grid gap-4">
       {!hasSection ? (
         <Alert tone="warning">
-          O site ainda não tem a seção de catálogo. No editor, use “Adicionar seção” e escolha “Catálogo de produtos e serviços” para os itens aparecerem.
+          {audience === "client"
+            ? "O site ainda não tem a seção de catálogo. Você já pode cadastrar os itens; peça à agência para incluir a seção no site para eles aparecerem."
+            : "O site ainda não tem a seção de catálogo. No editor, use “Adicionar seção” e escolha “Catálogo de produtos e serviços” para os itens aparecerem."}
         </Alert>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">

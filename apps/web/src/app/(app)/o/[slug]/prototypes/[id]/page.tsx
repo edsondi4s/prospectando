@@ -13,6 +13,7 @@ import { z } from "zod"
 import { formatUsd } from "@/components/generation/job-view"
 import { PublishCard } from "@/components/prototypes/publish-card"
 import { ShareCard } from "@/components/prototypes/share-card"
+import { SiteClientsCard } from "@/components/prototypes/site-clients-card"
 import { fontLabel, SitePreview } from "@/components/prototypes/site-preview"
 import { requireOrg } from "@/lib/auth"
 import { serverEnv } from "@/lib/env"
@@ -129,6 +130,13 @@ export default async function PrototypePage({
   const linkKey = shareKey(serverEnv().SHARE_LINK_KEY)
   const shareKeyConfigured = linkKey !== null
   const origin = await appOrigin()
+  const siteClients = await supabase
+    .from("site_clients")
+    .select("id, email, name, accepted_at")
+    .eq("prototype_id", id)
+    .eq("organization_id", ctx.org.id)
+    .is("revoked_at", null)
+    .order("created_at")
   const shareUrl = (linkId: string, ciphertext: string | null) => {
     const token = linkKey && ciphertext ? decryptShareToken(ciphertext, linkId, linkKey) : null
     return token ? `${origin}/p/${token}` : null
@@ -276,6 +284,18 @@ export default async function PrototypePage({
                     }
                   : null
               }
+            />
+          ) : null}
+          {can(ctx.role, "prototypes.edit") || can(ctx.role, "clients.manage") ? (
+            <SiteClientsCard
+              prototypeId={id}
+              siteName={proto.name}
+              portalUrl={`${origin}/cliente`}
+              canManage={can(ctx.role, "clients.manage")}
+              clients={(siteClients.data ?? []).map((c) => ({ id: c.id, email: c.email, name: c.name, accepted: Boolean(c.accepted_at) }))}
+              defaultEmail={proto.lead?.email}
+              defaultName={proto.lead?.name}
+              whatsappPhone={proto.lead?.phone_e164 ?? proto.lead?.phone_display}
             />
           ) : null}
           <ShareCard

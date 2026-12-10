@@ -4,6 +4,7 @@ import { redirect } from "next/navigation"
 import { Logo } from "@/components/logo"
 import { SignOutButton } from "@/components/sign-out-button"
 import { getMyOrganizations, requireUser } from "@/lib/auth"
+import { createClient } from "@/lib/supabase/server"
 import { CreateOrganizationForm } from "./create-organization-form"
 
 export const metadata: Metadata = { title: "Criar organização" }
@@ -14,6 +15,11 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const organizations = await getMyOrganizations()
   const first = organizations[0]
   if (first && params.new !== "1") redirect(`/o/${first.slug}`)
+  // Cliente de uma agência (acesso a um site): vai para o painel do cliente.
+  if (!first) {
+    const { data: clientSites } = await (await createClient()).rpc("my_client_sites")
+    if (clientSites && clientSites.length > 0) redirect("/cliente")
+  }
 
   return (
     <div className="flex min-h-dvh flex-col">

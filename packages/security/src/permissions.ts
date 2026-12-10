@@ -28,6 +28,7 @@ export const PERMISSIONS = {
   "integrations.site": ["admin", "manager", "developer"],
   "proposals.send": ["admin", "manager", "sales"],
   "proposals.templates": ["admin", "manager"],
+  "clients.manage": ["admin", "manager"],
   "billing.read": ["admin", "manager"],
   "billing.manage": ["admin"],
 } as const satisfies Record<string, readonly OrgRole[]>
