@@ -8,11 +8,14 @@ import Link from "next/link"
 import * as React from "react"
 import { LogoMark } from "../logo"
 import { NavGroup, NavLink, type NavNiche } from "./nav-link"
+import { NotificationBell } from "./notification-bell"
 import { OrgSwitcher, type OrgOption } from "./org-switcher"
 import { UserMenu } from "./user-menu"
 
 export interface ShellProps {
   current: OrgOption | null
+  /** Id da organização atual (central de notificações). */
+  orgId?: string | null
   organizations: OrgOption[]
   user: { name: string; email: string }
   /** Contagem e nichos de protótipos em andamento e de sites publicados. */
@@ -34,7 +37,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
-function SidebarContent({ current, organizations, user, library, onNavigate }: Omit<ShellProps, "children"> & { onNavigate?: () => void }) {
+function SidebarContent({ current, orgId, organizations, user, library, onNavigate }: Omit<ShellProps, "children"> & { onNavigate?: () => void }) {
   const base = current ? `/o/${current.slug}` : null
   const role: OrgRole | null = current?.role ?? null
   const billing = can(role, "billing.read")
@@ -93,6 +96,7 @@ function SidebarContent({ current, organizations, user, library, onNavigate }: O
         </nav>
       ) : null}
       <div className="mt-auto grid gap-1">
+        {base && orgId && current ? <NotificationBell orgId={orgId} slug={current.slug} variant="rail" /> : null}
         {base ? (
           <NavLink href={`${base}/settings`} icon={<Settings />} onNavigate={onNavigate}>
             Configurações
@@ -123,6 +127,11 @@ export function AppShell({ children, ...props }: ShellProps) {
           <LogoMark className="size-6" />
           <span className="truncate text-sm font-semibold">{props.current?.name ?? "LeadStudio AI"}</span>
         </Link>
+        {props.current && props.orgId ? (
+          <div className="ml-auto">
+            <NotificationBell orgId={props.orgId} slug={props.current.slug} variant="icon" />
+          </div>
+        ) : null}
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent

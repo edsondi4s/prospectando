@@ -221,7 +221,7 @@ export async function manageSubscriptionAction(input: unknown): Promise<ActionRe
           : parsed.data.op === "resume"
             ? await stripe.subscriptions.update(id, { cancel_at_period_end: false }, opts)
             : await stripe.subscriptions.retrieve(id, {}, opts)
-    const { error } = await admin.rpc("billing_sync_subscription", { p_account: acct.stripe_account_id, p_data: subscriptionPayload(updated) })
+    const { error } = await admin.rpc("billing_sync_subscription_by", { p_actor: ctx.user.id, p_account: acct.stripe_account_id, p_data: subscriptionPayload(updated) })
     if (error) throw new Error(error.message)
   } catch (error) {
     logger.error({ err: error }, "stripe: falha ao alterar assinatura")

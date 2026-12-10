@@ -472,6 +472,28 @@ export interface Database {
         Update: never
         Relationships: []
       }
+      notifications: {
+        Row: {
+          id: string
+          organization_id: string
+          kind: string
+          audience: "team" | "billing"
+          title: string
+          body: string | null
+          link: string | null
+          actor_id: string | null
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      notification_reads: {
+        Row: { notification_id: string; user_id: string; read_at: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       site_clients: {
         Row: {
           id: string
@@ -1002,6 +1024,14 @@ export interface Database {
       billing_claim_event: { Args: { p_event: string; p_account: string | null; p_type: string }; Returns: boolean }
       billing_release_event: { Args: { p_event: string }; Returns: undefined }
       billing_sync_subscription: { Args: { p_account: string; p_data: Json }; Returns: string }
+      billing_sync_subscription_by: { Args: { p_actor: string | null; p_account: string; p_data: Json }; Returns: string }
+      client_subscription: { Args: { p_prototype: string }; Returns: Json }
+      list_notifications: {
+        Args: { p_org: string; p_limit?: number }
+        Returns: { id: string; kind: string; title: string; body: string | null; link: string | null; created_at: string; read: boolean }[]
+      }
+      unread_notifications_count: { Args: { p_org: string }; Returns: number }
+      mark_notifications_read: { Args: { p_org: string; p_ids?: string[] | null }; Returns: undefined }
       billing_sync_invoice: { Args: { p_account: string; p_data: Json }; Returns: undefined }
       domain_is_served: { Args: { p_host: string }; Returns: boolean }
       track_site_events: { Args: { p_site: string; p_ip: string; p_ua: string; p_ctx: Json; p_events: Json }; Returns: number }

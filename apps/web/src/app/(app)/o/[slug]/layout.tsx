@@ -22,6 +22,7 @@ async function OrgShell({ children, params }: { children: React.ReactNode; param
   return (
     <AppShell
       current={{ slug: ctx.org.slug, name: ctx.org.name, role: ctx.role }}
+      orgId={ctx.org.id}
       organizations={ctx.organizations.map((o) => ({ slug: o.slug, name: o.name, role: o.role }))}
       user={{ name: profile?.full_name ?? "", email: profile?.email ?? ctx.user.email ?? "" }}
       library={library.error ? null : libraryCounts(library.data)}

@@ -8,6 +8,7 @@ import { notFound } from "next/navigation"
 import { z } from "zod"
 import { CatalogManager } from "@/components/catalog/catalog-manager"
 import { ClientSiteEditor } from "@/components/client-portal/client-site-editor"
+import { ClientSubscriptionCard } from "@/components/client-portal/client-subscription-card"
 import { DailyColumns } from "@/components/dashboard/charts"
 import { catalogEntries, loadCatalog } from "@/lib/catalog"
 import { snapshotDocument } from "@/lib/public-site"
@@ -22,6 +23,7 @@ const TABS = [
   { id: "site", label: "Textos, fotos e contato" },
   { id: "catalogo", label: "Catálogo" },
   { id: "visitas", label: "Visitas" },
+  { id: "assinatura", label: "Assinatura" },
 ] as const
 type TabId = (typeof TABS)[number]["id"]
 
@@ -81,6 +83,7 @@ export default async function ClientSitePage({ params, searchParams }: { params:
         <CatalogManager orgId={site.organizationId} prototypeId={id} items={rows} hasSection={hasCatalogSection(site)} audience="client" />
       ) : null}
       {tab === "visitas" ? <VisitsTab prototypeId={id} published={Boolean(site.publishedVersionId)} /> : null}
+      {tab === "assinatura" ? <SubscriptionTab prototypeId={id} agencyName={site.agencyName} /> : null}
     </div>
   )
 }
@@ -139,4 +142,22 @@ async function VisitsTab({ prototypeId, published }: { prototypeId: string; publ
       ) : null}
     </div>
   )
+}
+
+const subscriptionSchema = z.object({
+  status: z.string(),
+  amountCents: z.number(),
+  interval: z.string(),
+  currentPeriodEnd: z.string().nullable(),
+  cancelAtPeriodEnd: z.boolean(),
+  canceledAt: z.string().nullable(),
+  planName: z.string().nullable(),
+})
+
+async function SubscriptionTab({ prototypeId, agencyName }: { prototypeId: string; agencyName: string }) {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("client_subscription", { p_prototype: prototypeId })
+  if (error) return <Alert tone="warning">Não foi possível carregar a assinatura agora.</Alert>
+  const parsed = data ? subscriptionSchema.safeParse(data) : null
+  return <ClientSubscriptionCard prototypeId={prototypeId} agencyName={agencyName} subscription={parsed?.success ? parsed.data : null} />
 }
