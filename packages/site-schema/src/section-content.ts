@@ -27,6 +27,8 @@ export const SECTION_CONTENT_SCHEMAS = {
       imageDescription: text(200),
       /** Etiquetas curtas (serviços) sobre a foto, no modelo "vitrine". Opcional. */
       tags: z.array(text(40)).max(6).optional(),
+      /** Descrições das fotos seguintes do carrossel (modelo "carrossel"). Opcional. */
+      slides: z.array(text(200)).max(4).optional(),
     })
     .strict(),
   about: z
@@ -118,6 +120,7 @@ export const SECTION_VARIANTS = {
     { id: "panel", label: "Painel dividido", description: "Metade na cor da marca com o texto, metade foto." },
     { id: "banner", label: "Faixa de cor", description: "Faixa na cor da marca, sem foto." },
     { id: "minimal", label: "Tipográfico", description: "Só texto, com título grande." },
+    { id: "slider", label: "Carrossel de fotos", description: "Fotos de fundo que trocam sozinhas, com setas e indicadores; texto no centro." },
     { id: "showcase", label: "Vitrine", description: "Foto num card arredondado, etiquetas de serviços, nota do Google e barra inferior." },
   ],
   about: [

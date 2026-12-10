@@ -456,7 +456,7 @@ export function starterPresetFor(lead: Pick<StarterLead, "category" | "niche" | 
 /** Modelos que combinam com cada segmento, do mais indicado ao menos. */
 const RECOMMENDED: Record<string, readonly StarterTemplateId[]> = {
   padaria: ["acolhedor", "pop", "natural", "editorial"],
-  restaurante: ["acolhedor", "luxo", "romantico", "editorial"],
+  restaurante: ["panorama", "acolhedor", "luxo", "romantico"],
   beleza: ["romantico", "vitrine", "sereno", "atelie"],
   saude: ["vitrine", "clinico", "natural", "minimal"],
   pet: ["pop", "natural", "vibrante", "acolhedor"],
@@ -465,7 +465,7 @@ const RECOMMENDED: Record<string, readonly StarterTemplateId[]> = {
   profissional: ["corporativo", "editorial", "romantico", "suico"],
   casa: ["industrial", "corporativo", "natural", "minimal"],
   educacao: ["clinico", "pop", "tech", "vibrante"],
-  hospedagem: ["romantico", "sereno", "luxo", "natural"],
+  hospedagem: ["panorama", "romantico", "sereno", "luxo"],
   loja: ["minimal", "pop", "vidro", "atelie"],
   geral: ["minimal", "corporativo", "vidro", "editorial"],
 }
@@ -684,6 +684,8 @@ export function buildStarterSite(
         primaryCta: { label: contactLabel(preset.cta.label, preset.cta.target), target: target(preset.cta.target) },
         imageDescription: preset.heroImage,
         tags: preset.items.slice(0, 5).map((i) => fit(i.title, 40)),
+        // Fotos do carrossel da abertura (usadas pelo modelo "carrossel de fotos").
+        slides: [preset.aboutImage, ...galleryOf(preset)].slice(0, 4),
       },
     },
     {

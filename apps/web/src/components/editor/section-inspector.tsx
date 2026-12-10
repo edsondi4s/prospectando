@@ -12,6 +12,7 @@ import {
   STOCK_PROVIDER_LABEL,
   updateLegacySectionStyle,
   updateNodeProps,
+  fillHeroSlides,
   updateSection,
   walk,
   youtubeThumbUrl,
@@ -42,7 +43,7 @@ import { SectionThumb } from "./variant-preview"
 /** Modelos que não exibem a foto da seção (a descrição continua guardada). */
 const NO_IMAGE: Record<string, readonly string[]> = { hero: ["banner", "minimal"], about: ["text-only", "highlights", "editorial"], cta: ["card", "minimal"] }
 /** Modelos com foto de fundo: sem foto, o fundo usa as cores da marca. */
-const BACKDROP: Record<string, readonly string[]> = { hero: ["immersive", "background-center", "video", "overlap", "showcase"], about: ["background", "overlap"], cta: ["background"] }
+const BACKDROP: Record<string, readonly string[]> = { hero: ["immersive", "background-center", "video", "overlap", "showcase", "slider"], about: ["background", "overlap"], cta: ["background"] }
 /** Modelos de abertura que tocam o vídeo de fundo. */
 const VIDEO_VARIANTS: readonly string[] = ["video", "immersive"]
 
@@ -109,7 +110,12 @@ function SourceInspector({ editor, pageId, section, index, orgId, prototypeId, a
             const active = v.id === src.variant
             return (
               <button key={v.id} type="button" aria-pressed={active} title={v.description}
-                onClick={() => editor.apply((d) => updateSection(d, pageId, section.id, { variant: v.id }))}
+                onClick={() =>
+                  editor.apply((d) => {
+                    const next = updateSection(d, pageId, section.id, { variant: v.id })
+                    return v.id === "slider" ? fillHeroSlides(next, pageId, section.id) : next
+                  })
+                }
                 className={cn("grid gap-1.5 rounded-lg border p-1.5 text-left transition-colors hover:border-primary/60", active ? "border-primary ring-2 ring-primary/25" : "border-border")}>
                 {v.node ? <SectionThumb theme={doc.theme} node={v.node} height={96} /> : <div className="h-24 rounded-md bg-surface-2" />}
                 <span className="flex items-center gap-1 px-0.5 text-xs font-medium">
@@ -138,7 +144,10 @@ function SourceInspector({ editor, pageId, section, index, orgId, prototypeId, a
 export function imageSlots(src: SectionSource): { slot: string; label: string }[] {
   if (src.kind === "hero" || src.kind === "about") {
     const c = src.content as SectionContent<"hero" | "about">
-    return [{ slot: c.imageDescription, label: "Foto principal" }]
+    const main = { slot: c.imageDescription, label: "Foto principal" }
+    if (src.kind !== "hero" || src.variant !== "slider") return [main]
+    const slides = (c as SectionContent<"hero">).slides ?? []
+    return [main, ...slides.map((slot, i) => ({ slot, label: `Foto do carrossel ${String(i + 2)}` }))]
   }
   if (src.kind === "gallery") {
     return (src.content as SectionContent<"gallery">).images.map((img, i) => ({ slot: img.description, label: `Foto ${String(i + 1)}` }))

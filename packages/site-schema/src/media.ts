@@ -232,6 +232,8 @@ export const backdropSchema = z
     /** Sem foto: fundo em degradê com as cores da marca. */
     image: photoSchema.optional(),
     video: heroVideoSchema.optional(),
+    /** Fotos seguintes do carrossel da abertura (a primeira é `image`). */
+    slides: z.array(photoSchema).max(4).optional(),
     /** dark = camada escura e texto claro; brand = camada na cor da marca; none = foto limpa (o texto fica num card). */
     overlay: z.enum(["dark", "brand", "none"]),
   })

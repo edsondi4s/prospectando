@@ -243,3 +243,21 @@ describe("modelos recomendados por segmento", () => {
     }
   })
 })
+
+describe("abertura em carrossel (modelo Panorama)", () => {
+  it("leva as fotos extras para o fundo da abertura, sem repetir", () => {
+    const doc = buildStarterSite(FULL, undefined, fullMedia(FULL, "panorama"), "panorama")
+    let slides: unknown[] | undefined
+    let main: unknown
+    walk(doc.pages[0]!.root, (n) => {
+      const bd = (n.props as { backdrop?: { image?: { url?: string }; slides?: { url?: string }[] } }).backdrop
+      if (bd?.slides) {
+        slides = bd.slides
+        main = bd.image
+      }
+    })
+    expect(slides?.length).toBeGreaterThanOrEqual(1)
+    const urls = [main, ...(slides ?? [])].map((p) => (p as { url: string }).url)
+    expect(new Set(urls).size).toBe(urls.length)
+  })
+})

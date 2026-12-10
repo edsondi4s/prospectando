@@ -41,6 +41,7 @@ const SPECS: Record<SectionKind, FieldSpec[]> = {
     { key: "primaryCta", label: "Botão", type: "cta" },
     { key: "imageDescription", label: "Descrição da foto", type: "text", max: 200, hint: "Também é o texto alternativo (acessibilidade e SEO)." },
     { key: "tags", label: "Etiquetas sobre a foto", type: "strings", min: 0, max: 6, itemMax: 40, multiline: false, itemLabel: "Etiqueta" },
+    { key: "slides", label: "Fotos extras do carrossel (descrições)", type: "strings", min: 0, max: 4, itemMax: 200, multiline: false, itemLabel: "Foto" },
   ],
   about: [
     { key: "heading", label: "Título", type: "text", max: 80 },

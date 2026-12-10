@@ -124,6 +124,7 @@ function sectionIntro(ctx: ComposeContext, kind: SectionKind, title: SiteNode, i
 
 /** Foto real (banco ou enviada) para a descrição, quando houver. */
 const photoFor = (ctx: ComposeContext, description: string): Photo | undefined => ctx.media?.images[description]
+const photoKey = (p: Photo): string => (p.kind === "stock" ? p.url : p.path)
 
 const sourceFor = (ctx: ComposeContext, description: string): ImageSource =>
   photoFor(ctx, description) ?? { kind: "placeholder", description }
@@ -380,7 +381,7 @@ function mediaFor(kind: SectionKind, content: SectionContent<SectionKind>, ctx: 
   if (!lib) return undefined
   const descriptions =
     kind === "hero"
-      ? [(content as SectionContent<"hero">).imageDescription]
+      ? [(content as SectionContent<"hero">).imageDescription, ...((content as SectionContent<"hero">).slides ?? [])]
       : kind === "about"
         ? [(content as SectionContent<"about">).imageDescription]
         : kind === "gallery"
@@ -455,13 +456,14 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
       const preferred: Bg = layout.rhythm === "contrast" ? "primary" : "background"
       // Foto/vídeo de fundo com camada escura: texto claro (o renderer ajusta os tons base).
       const showcase = variant === "showcase"
-      const onMedia = variant === "immersive" || variant === "background-center" || variant === "video" || showcase
+      const slider = variant === "slider"
+      const onMedia = variant === "immersive" || variant === "background-center" || variant === "video" || showcase || slider
       const overlap = variant === "overlap"
       const panel = variant === "panel"
       const banner = variant === "banner"
       const minimal = variant === "minimal"
       const filled = !onMedia && !overlap && (banner || panel || (options.background ?? preferred) === "primary")
-      const centered = banner || variant === "centered" || variant === "background-center"
+      const centered = banner || variant === "centered" || variant === "background-center" || slider
       const align = centered ? "center" : "left"
       const primaryHref = resolveCta(c.primaryCta.target, ctx)
       const contactHref = resolveCta("contact", ctx)
@@ -486,14 +488,23 @@ function build(kind: SectionKind, content: SectionContent<SectionKind>, ctx: Com
           : []),
       ]
       const text = n(ctx, "stack", {}, {
-        style: { base: { direction: "column", gap: "6", ...(centered ? { align: "center" as const, maxWidth: "lg" as const } : minimal ? { maxWidth: "lg" as const } : showcase ? { maxWidth: "xl" as const } : {}) } },
+        style: { base: { direction: "column", gap: "6", ...(centered ? { align: "center" as const, maxWidth: slider ? ("md" as const) : ("lg" as const) } : minimal ? { maxWidth: "lg" as const } : showcase ? { maxWidth: "xl" as const } : {}) } },
         animation: { kind: "slide-up", delayMs: 0 },
         children: textCol,
       })
       if (onMedia) {
         // "Foto de fundo" mantém o vídeo quando houver (sites gerados com vídeo); "centralizada" usa só a foto.
         const withVideo = variant === "video" || variant === "immersive" ? video : undefined
-        const backdrop: SiteBackdrop = { ...(photo ? { image: photo } : {}), ...(withVideo ? { video: withVideo } : {}), overlay: "dark" }
+        // Carrossel: as fotos seguintes (sem repetir a principal).
+        const slides = slider
+          ? [...new Map((c.slides ?? []).flatMap((d) => { const p = photoFor(ctx, d); return p && photoKey(p) !== (photo ? photoKey(photo) : "") ? [[photoKey(p), p] as const] : [] })).values()].slice(0, 4)
+          : []
+        const backdrop: SiteBackdrop = {
+          ...(photo ? { image: photo } : {}),
+          ...(withVideo ? { video: withVideo } : {}),
+          ...(photo && slides.length > 0 ? { slides } : {}),
+          overlay: "dark",
+        }
         // Texto à esquerda: limitado a meia tela; centralizado: coluna central.
         const body = centered || showcase ? text : n(ctx, "grid", {}, { style: { base: { columns: 1 }, lg: { columns: 2 } }, children: [text] })
         const node = section(ctx, kind, [body], "primary", backdrop)

@@ -28,6 +28,7 @@ import type * as React from "react"
 import { assetUrl, stockSrc, stockVideoSrc } from "@/lib/site-assets"
 import "./site-fonts"
 import { SiteCarousel } from "./site-carousel"
+import { HeroSlider } from "./site-hero-slider"
 import { SiteLightbox } from "./site-lightbox"
 import { ExtraHeader, isExtraHeaderVariant } from "./site-header-variants"
 import { SiteMarquee, SiteMarqueeMedia } from "./site-marquee"
@@ -305,9 +306,15 @@ const BRAND_BACKDROP =
 
 /** Fundo com foto (e vídeo) e camada para legibilidade; sobre a camada escura o texto fica claro. */
 function BackdropLayer({ backdrop, hero, video }: { backdrop: Backdrop; hero: boolean; video: boolean }) {
+  // Carrossel: as fotos ficam no HeroSlider, por baixo desta camada (só a película escura fica aqui).
+  const slider = Boolean(backdrop.image && backdrop.slides?.length)
   return (
-    <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden" style={{ background: backdrop.image ? (backdrop.image.avgColor ?? "var(--site-primary)") : BRAND_BACKDROP }}>
-      {backdrop.image ? (
+    <div
+      aria-hidden
+      className="absolute inset-0 -z-10 overflow-hidden"
+      style={{ background: slider ? undefined : backdrop.image ? (backdrop.image.avgColor ?? "var(--site-primary)") : BRAND_BACKDROP }}
+    >
+      {backdrop.image && !slider ? (
         // eslint-disable-next-line @next/next/no-img-element -- fundo decorativo servido pela CDN do banco de imagens
         <img
           {...photoImgProps(backdrop.image, 1600)}
@@ -734,6 +741,12 @@ function NodeInner({ node, ctx }: { node: SiteNode; ctx: Ctx }): React.ReactNode
             style={{ ...css, background: undefined, ...(dark ? ON_DARK : {}) }}
           >
             <BackdropLayer backdrop={backdrop} hero={hero} video={showVideo} />
+            {backdrop.image && backdrop.slides?.length ? (
+              <HeroSlider
+                autoplay={mode.interactive && !mode.editor && !mode.reduceMotion}
+                images={[backdrop.image, ...backdrop.slides].map((p) => ({ ...photoImgProps(p, 1600), avgColor: p.avgColor }))}
+              />
+            ) : null}
             {/* Com o cabeçalho por cima da foto, o conteúdo desce a altura dele. */}
             <div className={cn("w-full", hero && ctx.overlayHeader && "pt-[var(--site-header-h,4rem)] @3xl:pt-[var(--site-header-h,5rem)]")}>
               {node.children?.map((c) => <Node key={c.id} node={c} ctx={inner} />)}

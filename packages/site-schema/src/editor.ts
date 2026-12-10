@@ -228,7 +228,11 @@ export function insertSection(
 /** Descrições de imagem do conteúdo, em ordem (chaves da biblioteca de fotos). */
 function imageSlots(kind: SectionKind, content: unknown): string[] {
   const c = content as Record<string, unknown>
-  if (kind === "hero" || kind === "about") return typeof c.imageDescription === "string" ? [c.imageDescription] : []
+  if (kind === "hero" || kind === "about") {
+    const main = typeof c.imageDescription === "string" ? [c.imageDescription] : []
+    const slides = kind === "hero" && Array.isArray(c.slides) ? c.slides.filter((d): d is string => typeof d === "string") : []
+    return [...main, ...slides]
+  }
   if (kind === "gallery" && Array.isArray(c.images)) {
     return (c.images as { description?: unknown }[]).map((i) => (typeof i.description === "string" ? i.description : ""))
   }
@@ -289,6 +293,37 @@ export function setSectionPhoto(doc: Doc, pageId: string, sectionId: string, slo
   if (photo) images[slot] = photo
   else Reflect.deleteProperty(images, slot)
   return updateSection(doc, pageId, sectionId, { media: { ...(src.media ?? {}), images } })
+}
+
+/**
+ * Abertura em carrossel sem fotos extras: usa as fotos das outras seções da
+ * página (sobre, galeria…) como slides. Não muda nada se já houver slides.
+ */
+export function fillHeroSlides(doc: Doc, pageId: string, sectionId: string, max = 3): Doc {
+  const page = doc.pages.find((p) => p.id === pageId)
+  const node = findSection(doc, pageId, sectionId)
+  const src = node ? sectionSource(node) : null
+  if (!page || !src || src.kind !== "hero") return doc
+  const content = src.content as SectionContent<"hero">
+  if ((content.slides ?? []).length > 0) return doc
+  const main = src.media?.images[content.imageDescription]
+  const key = (p: Photo) => (p.kind === "stock" ? p.url : p.path)
+  const seen = new Set(main ? [key(main)] : [])
+  const picked: [string, Photo][] = []
+  for (const section of sectionsOf(page)) {
+    if (section.id === sectionId) continue
+    for (const [desc, photo] of Object.entries(sectionSource(section)?.media?.images ?? {})) {
+      if (picked.length >= max || seen.has(key(photo)) || desc === content.imageDescription || desc.length > 200) continue
+      seen.add(key(photo))
+      picked.push([desc, photo])
+    }
+  }
+  if (picked.length === 0) return doc
+  const images = { ...(src.media?.images ?? {}), ...Object.fromEntries(picked) }
+  return updateSection(doc, pageId, sectionId, {
+    content: { ...content, slides: picked.map(([d]) => d) },
+    media: { ...(src.media ?? {}), images },
+  })
 }
 
 /** Foto de fundo da chamada para ação ou vídeo da abertura. */
