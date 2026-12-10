@@ -236,7 +236,7 @@ export function PublishCard({
               id="site-slug"
               label="Endereço"
               error={slugError ?? undefined}
-              description={view.subdomainSuffix ? `${slug || "endereco"}${view.subdomainSuffix}` : "Sem domínio para os sites: configure SITES_ROOT_DOMAIN (um domínio seu com subdomínio curinga) para o site ter endereço público. Ver docs/DEPLOY.md."}
+              description={view.subdomainSuffix ? `${slug || "endereco"}${view.subdomainSuffix}` : "Este ambiente ainda não tem um domínio padrão para os sites. Você pode publicar e, depois, ligar o domínio do cliente em Configurações do site → Domínio. Para todo site ganhar um endereço automático (ex.: endereco.seudominio.com.br), configure o domínio dos sites (docs/DEPLOY.md)."}
             >
               {(p) => (
                 <Input
