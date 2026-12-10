@@ -15,7 +15,8 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const organizations = await getMyOrganizations()
   const first = organizations[0]
   if (first && params.new !== "1") redirect(`/o/${first.slug}`)
-  // Cliente de uma agência (acesso a um site): vai para o painel do cliente.
+  // Cliente de uma agência (acesso a um site) usa só o painel do cliente:
+  // não cria organização nem vê o painel da agência.
   if (!first) {
     const { data: clientSites } = await (await createClient()).rpc("my_client_sites")
     if (clientSites && clientSites.length > 0) redirect("/cliente")

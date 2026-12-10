@@ -42,6 +42,7 @@ export const DB_ERROR_MESSAGES = {
   domain_taken: "Este domínio já está ligado a outro site.",
   limit_reached: "Limite atingido: o catálogo aceita até 100 itens.",
   invalid_input: "Dados inválidos.",
+  email_is_team: "Este e-mail é de alguém da equipe da agência. Use outro e-mail para o acesso de cliente.",
   already_invited: "Este e-mail já tem acesso a este site.",
   client_limit: "Limite atingido: até 10 pessoas com acesso por site.",
   not_published: "Publique o site antes de editar os textos e as fotos.",

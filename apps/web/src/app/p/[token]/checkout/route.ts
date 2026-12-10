@@ -94,7 +94,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
         billing_address_collection: "auto",
         metadata,
         subscription_data: { metadata, ...(fee > 0 ? { application_fee_percent: fee } : {}) },
-        success_url: `${page}?assinatura=ok`,
+        // Depois de pagar: o cliente cria a senha do painel do site.
+        success_url: `${new URL(page).origin}/ativar?site=${t.prototypeId}&s={CHECKOUT_SESSION_ID}`,
         cancel_url: `${page}?assinatura=cancelada`,
       },
       { stripeAccount: t.account },

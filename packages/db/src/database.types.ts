@@ -483,6 +483,7 @@ export interface Database {
           invited_by: string | null
           accepted_at: string | null
           revoked_at: string | null
+          checkout_session_id: string | null
           created_at: string
         }
         Insert: never
@@ -1042,6 +1043,8 @@ export interface Database {
         }[]
       }
       client_site: { Args: { p_prototype: string }; Returns: Json }
+      client_claim_info: { Args: { p_prototype: string; p_session: string }; Returns: Json }
+      client_claim_checkout: { Args: { p_prototype: string; p_session: string; p_email: string; p_name: string; p_user: string | null }; Returns: string }
       client_publish_site: { Args: { p_user: string; p_prototype: string; p_version: string; p_document: Json }; Returns: string }
       set_prototype_integration: {
         Args: { p_prototype: string; p_provider: IntegrationProvider; p_id: string | null; p_enabled?: boolean }
