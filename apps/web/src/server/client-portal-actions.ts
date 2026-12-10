@@ -2,7 +2,7 @@
 
 import { dbErrorMessage, toDbErrorCode } from "@leadstudio/db"
 import { applyClientEdits, ClientEditError, parseSiteDocument } from "@leadstudio/site-schema"
-import { updateTag } from "next/cache"
+import { revalidatePath, updateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
@@ -143,4 +143,51 @@ export async function setCatalogAgencyAccessAction(input: unknown): Promise<Acti
   const { error } = await s.supabase.rpc("set_catalog_agency_access", { p_prototype: parsed.data.prototypeId, p_allow: parsed.data.allow })
   if (error) return dbFailure(error, "alterar o acesso ao catálogo")
   return success(undefined, parsed.data.allow ? "A agência agora pode cadastrar produtos e serviços." : "Só você vê e altera o catálogo agora.")
+}
+
+const clientDomainSchema = z.object({
+  prototypeId: uuidSchema,
+  hostname: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .transform((v) => v.replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/\.$/, ""))
+    .pipe(z.string().regex(/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/, "Informe só o domínio, como www.seunegocio.com.br.")),
+})
+
+/** O cliente adiciona o domínio próprio do site (a posse é provada pelo DNS). */
+export async function clientAddDomainAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  const parsed = parseInput(clientDomainSchema, input)
+  if (!parsed.ok) return parsed.result
+  const s = await session()
+  if (!s.ok) return s.result
+  const { data, error } = await s.supabase.rpc("client_add_domain", { p_prototype: parsed.data.prototypeId, p_hostname: parsed.data.hostname })
+  if (error || !data) return dbFailure(error ?? {}, "adicionar domínio do cliente")
+  revalidatePath(`/cliente/${parsed.data.prototypeId}`)
+  return success({ id: data }, "Domínio adicionado. Agora configure o DNS (ou envie as instruções para quem cuida do domínio).")
+}
+
+const clientDomainIdSchema = z.object({ prototypeId: uuidSchema, domainId: uuidSchema })
+
+export async function clientRemoveDomainAction(input: unknown): Promise<ActionResult> {
+  const parsed = parseInput(clientDomainIdSchema, input)
+  if (!parsed.ok) return parsed.result
+  const s = await session()
+  if (!s.ok) return s.result
+  const { error } = await s.supabase.rpc("client_remove_domain", { p_domain: parsed.data.domainId })
+  if (error) return dbFailure(error, "remover domínio do cliente")
+  updateTag(PUBLISHED_SITES_TAG)
+  revalidatePath(`/cliente/${parsed.data.prototypeId}`)
+  return success(undefined, "Domínio removido.")
+}
+
+export async function clientCheckDomainAction(input: unknown): Promise<ActionResult> {
+  const parsed = parseInput(clientDomainIdSchema, input)
+  if (!parsed.ok) return parsed.result
+  const s = await session()
+  if (!s.ok) return s.result
+  const { error } = await s.supabase.rpc("client_request_domain_check", { p_domain: parsed.data.domainId })
+  if (error) return dbFailure(error, "verificar domínio do cliente")
+  revalidatePath(`/cliente/${parsed.data.prototypeId}`)
+  return success(undefined, "Verificação pedida. O resultado aparece em até 1 minuto.")
 }

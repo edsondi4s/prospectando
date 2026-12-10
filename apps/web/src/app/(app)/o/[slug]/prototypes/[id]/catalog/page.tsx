@@ -1,4 +1,4 @@
-import { sectionSource } from "@leadstudio/site-schema"
+import { catalogExampleFor, sectionSource } from "@leadstudio/site-schema"
 import { PageHeader } from "@leadstudio/ui/page-header"
 import { Alert } from "@leadstudio/ui/alert"
 import { EmptyState } from "@leadstudio/ui/empty-state"
@@ -48,7 +48,7 @@ export default async function CatalogPage({ params }: { params: Promise<{ slug: 
       ) : (
         <>
           {access.data === "allowed" ? <Alert tone="info">O cliente permitiu que a agência cadastre produtos e serviços. Ele pode retirar essa permissão a qualquer momento.</Alert> : null}
-          <CatalogManager orgId={ctx.org.id} prototypeId={id} items={items} hasSection={hasSection} />
+          <CatalogManager orgId={ctx.org.id} prototypeId={id} items={items} hasSection={hasSection} examples={catalogExampleFor(ws.ok ? ws.document.business : {})} />
         </>
       )}
     </div>

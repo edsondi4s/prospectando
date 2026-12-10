@@ -1,6 +1,6 @@
+import { catalogExampleFor } from "@leadstudio/site-schema"
 import { cn } from "@leadstudio/ui/cn"
 import { Alert } from "@leadstudio/ui/alert"
-import { Card, CardDescription, CardHeader, CardTitle } from "@leadstudio/ui/card"
 import { ArrowLeft, ExternalLink } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
@@ -8,22 +8,25 @@ import { notFound } from "next/navigation"
 import { z } from "zod"
 import { CatalogManager } from "@/components/catalog/catalog-manager"
 import { CatalogAccessToggle } from "@/components/client-portal/catalog-access-toggle"
+import { ClientDomainPanel } from "@/components/client-portal/client-domain-panel"
 import { ClientSiteEditor } from "@/components/client-portal/client-site-editor"
+import { LiveRefresh } from "@/components/sites/insights-client"
+import { href, InsightsReport, RANGES } from "@/components/sites/insights-report"
+import { serverEnv } from "@/lib/env"
 import { ClientSubscriptionCard } from "@/components/client-portal/client-subscription-card"
-import { DailyColumns } from "@/components/dashboard/charts"
 import { catalogEntries, loadCatalog } from "@/lib/catalog"
 import { snapshotDocument } from "@/lib/public-site"
 import { publicSiteUrl } from "@/lib/site-host"
-import { conversionLabel, currentTotals, parseInsights } from "@/lib/site-insights"
 import { createClient } from "@/lib/supabase/server"
 import { uuidSchema } from "@/lib/validation"
 
 export const metadata: Metadata = { title: "Meu site" }
 
 const TABS = [
+  { id: "painel", label: "Painel" },
   { id: "site", label: "Textos, fotos e contato" },
   { id: "catalogo", label: "Catálogo" },
-  { id: "visitas", label: "Visitas" },
+  { id: "dominio", label: "Domínio" },
   { id: "assinatura", label: "Assinatura" },
 ] as const
 type TabId = (typeof TABS)[number]["id"]
@@ -38,11 +41,18 @@ const siteSchema = z.object({
   document: z.unknown(),
 })
 
-export default async function ClientSitePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }) {
+export default async function ClientSitePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ aba?: string; days?: string; page?: string; device?: string }>
+}) {
   const { id } = await params
-  const { aba } = await searchParams
+  const sp = await searchParams
+  const aba = sp.aba === "visitas" ? "painel" : sp.aba
   if (!uuidSchema.safeParse(id).success) notFound()
-  const tab: TabId = TABS.some((t) => t.id === aba) ? (aba as TabId) : "site"
+  const tab: TabId = TABS.some((t) => t.id === aba) ? (aba as TabId) : "painel"
   const supabase = await createClient()
   const { data: raw, error } = await supabase.rpc("client_site", { p_prototype: id })
   const parsed = siteSchema.safeParse(raw)
@@ -75,7 +85,7 @@ export default async function ClientSitePage({ params, searchParams }: { params:
 
       <nav aria-label="Seções do painel" className="flex gap-1 overflow-x-auto border-b border-border">
         {TABS.map((t) => (
-          <Link key={t.id} href={`/cliente/${id}${t.id === "site" ? "" : `?aba=${t.id}`}`} aria-current={tab === t.id ? "page" : undefined}
+          <Link key={t.id} href={`/cliente/${id}${t.id === "painel" ? "" : `?aba=${t.id}`}`} aria-current={tab === t.id ? "page" : undefined}
             className={cn("-mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground", tab === t.id && "border-primary font-medium text-foreground")}>
             {t.label}
           </Link>
@@ -86,13 +96,19 @@ export default async function ClientSitePage({ params, searchParams }: { params:
       {tab === "catalogo" ? (
         <div className="grid gap-4">
           <CatalogAccessToggle prototypeId={id} agencyName={site.agencyName} allowed={catalogAccess.data === true} />
-          <CatalogManager orgId={site.organizationId} prototypeId={id} items={rows} hasSection={hasCatalogSection(site)} audience="client" />
+          <CatalogManager orgId={site.organizationId} prototypeId={id} items={rows} hasSection={hasCatalogSection(site)} audience="client" examples={catalogExampleFor(siteBusiness(site))} />
         </div>
       ) : null}
-      {tab === "visitas" ? <VisitsTab prototypeId={id} published={Boolean(site.publishedVersionId)} /> : null}
+      {tab === "painel" ? <DashboardTab site={site} days={sp.days} page={sp.page} device={sp.device} url={url} /> : null}
+      {tab === "dominio" ? <DomainTab prototypeId={id} published={Boolean(site.publishedVersionId)} /> : null}
       {tab === "assinatura" ? <SubscriptionTab prototypeId={id} agencyName={site.agencyName} /> : null}
     </div>
   )
+}
+
+function siteBusiness(site: z.infer<typeof siteSchema>) {
+  const doc = site.document ? snapshotDocument(site.document, site.prototypeId) : null
+  return doc?.business ?? { name: site.name }
 }
 
 function hasCatalogSection(site: z.infer<typeof siteSchema>): boolean {
@@ -109,45 +125,67 @@ function SiteTab({ site, catalog }: { site: z.infer<typeof siteSchema>; catalog:
   return <ClientSiteEditor orgId={site.organizationId} prototypeId={site.prototypeId} versionId={site.publishedVersionId} document={doc} catalog={catalog} />
 }
 
-async function VisitsTab({ prototypeId, published }: { prototypeId: string; published: boolean }) {
-  if (!published) return <Alert tone="info">As visitas começam a ser contadas quando o site for publicado.</Alert>
-  const supabase = await createClient()
-  const { data } = await supabase.rpc("site_insights", { p_prototype: prototypeId, p_days: 30, p_tz: "America/Sao_Paulo" })
-  const insights = parseInsights(data)
-  if (!insights) return <Alert tone="warning">Não foi possível carregar as visitas agora.</Alert>
-  const totals = currentTotals(insights)
-  const stats = [
-    { label: "Visitantes", value: totals.visitors },
-    { label: "Páginas vistas", value: totals.pageviews },
-    { label: "Contatos (WhatsApp, ligação…)", value: totals.conversions },
-  ]
+async function DashboardTab({ site, days: daysParam, page, device, url }: { site: z.infer<typeof siteSchema>; days?: string; page?: string; device?: string; url: string | null }) {
+  if (!site.publishedVersionId) {
+    return <Alert tone="info">As métricas começam a aparecer quando o site for publicado pela agência.</Alert>
+  }
+  const days = RANGES.find((r) => String(r) === daysParam) ?? 30
+  const doc = site.document ? snapshotDocument(site.document, site.prototypeId) : null
+  const base = `/cliente/${site.prototypeId}`
   return (
-    <div className="grid gap-4">
-      <p className="text-sm text-muted-foreground">Últimos 30 dias.</p>
-      <div className="grid gap-4 sm:grid-cols-3">
-        {stats.map((s) => (
-          <Card key={s.label}>
-            <CardHeader>
-              <CardDescription>{s.label}</CardDescription>
-              <CardTitle className="text-3xl font-semibold tabular-nums">{s.value.toLocaleString("pt-BR")}</CardTitle>
-            </CardHeader>
-          </Card>
-        ))}
-      </div>
-      <Card className="p-4">
-        <DailyColumns label="Visitantes por dia" data={insights.daily.map((d) => ({ day: d.day, value: d.visitors }))} />
-      </Card>
-      {insights.conversions.length > 0 ? (
-        <Card className="p-4">
-          <h2 className="mb-2 text-sm font-medium">Como os visitantes entraram em contato</h2>
-          <ul className="grid gap-1 text-sm">
-            {insights.conversions.map((c) => (
-              <li key={c.kind} className="flex justify-between gap-4"><span>{conversionLabel(c.kind)}</span><span className="tabular-nums">{c.count.toLocaleString("pt-BR")}</span></li>
+    <div className="grid gap-6">
+      <LiveRefresh />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Como o seu site está indo nos últimos {days} dias.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <nav aria-label="Período" className="inline-flex rounded-lg border border-border bg-surface p-0.5">
+            {RANGES.map((r) => (
+              <Link
+                key={r}
+                href={href(base, { days: r === 30 ? undefined : r, page, device })}
+                aria-current={r === days ? "page" : undefined}
+                className={cn("rounded-md px-3 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground", r === days && "bg-surface-3 font-medium text-foreground")}
+              >
+                {r} dias
+              </Link>
             ))}
-          </ul>
-        </Card>
-      ) : null}
+          </nav>
+          {url ? (
+            <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground">
+              Abrir site <ExternalLink aria-hidden className="size-3.5" />
+            </a>
+          ) : null}
+        </div>
+      </div>
+      <InsightsReport prototypeId={site.prototypeId} doc={doc} days={days} page={page} device={device} baseHref={base} />
     </div>
+  )
+}
+
+async function DomainTab({ prototypeId, published }: { prototypeId: string; published: boolean }) {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("prototype_domains")
+    .select("id, hostname, status, verification_token, last_error, last_checked_at")
+    .eq("prototype_id", prototypeId)
+    .order("created_at")
+  if (error) return <Alert tone="warning">Não foi possível carregar os domínios agora.</Alert>
+  const env = serverEnv()
+  return (
+    <ClientDomainPanel
+      prototypeId={prototypeId}
+      published={published}
+      cnameTarget={env.SITES_CNAME_TARGET ?? null}
+      aRecords={env.SITES_A_RECORDS?.split(",").map((ip) => ip.trim()).filter(Boolean) ?? []}
+      domains={(data ?? []).map((d) => ({
+        id: d.id,
+        hostname: d.hostname,
+        status: d.status,
+        verificationToken: d.verification_token,
+        lastError: d.last_error,
+        lastCheckedAt: d.last_checked_at,
+      }))}
+    />
   )
 }
 

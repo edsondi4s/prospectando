@@ -1,5 +1,6 @@
 "use client"
 
+import type { CatalogExample } from "@leadstudio/site-schema"
 import { Alert } from "@leadstudio/ui/alert"
 import { Badge } from "@leadstudio/ui/badge"
 import { Button } from "@leadstudio/ui/button"
@@ -37,6 +38,8 @@ type Draft = Omit<CatalogManagerItem, "id"> & { id: string | null }
 
 const EMPTY: Draft = { id: null, name: "", category: "", summary: "", description: "", price: "", visible: true, image: null }
 
+const DEFAULT_EXAMPLE: CatalogExample = { name: "Ex.: Nome do produto ou serviço", category: "Ex.: Categoria", price: "Ex.: R$ 100,00", summary: "Ex.: Uma ou duas frases dizendo o que está incluso." }
+
 /**
  * Cadastro dos produtos e serviços do site em formulário. As mudanças valem
  * no site publicado em até um minuto, sem publicar de novo.
@@ -47,6 +50,7 @@ export function CatalogManager({
   items,
   hasSection,
   audience = "team",
+  examples = DEFAULT_EXAMPLE,
 }: {
   orgId: string
   prototypeId: string
@@ -55,6 +59,8 @@ export function CatalogManager({
   hasSection: boolean
   /** No painel do cliente, o aviso pede para falar com a agência. */
   audience?: "team" | "client"
+  /** Exemplos dos campos, de acordo com o segmento do negócio. */
+  examples?: CatalogExample
 }) {
   const router = useRouter()
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -161,6 +167,7 @@ export function CatalogManager({
 
       {draft ? (
         <ItemDialog
+          examples={examples}
           orgId={orgId}
           prototypeId={prototypeId}
           draft={draft}
@@ -189,7 +196,7 @@ function toInput(prototypeId: string, d: Draft) {
   }
 }
 
-function ItemDialog({ orgId, prototypeId, draft, onClose, onSaved }: { orgId: string; prototypeId: string; draft: Draft; onClose: () => void; onSaved: () => void }) {
+function ItemDialog({ orgId, prototypeId, draft, examples, onClose, onSaved }: { orgId: string; prototypeId: string; draft: Draft; examples: CatalogExample; onClose: () => void; onSaved: () => void }) {
   const [form, setForm] = useState(draft)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
@@ -234,26 +241,27 @@ function ItemDialog({ orgId, prototypeId, draft, onClose, onSaved }: { orgId: st
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{draft.id ? "Editar item" : "Novo item"}</DialogTitle>
           <DialogDescription>O que você salvar aparece no site em até um minuto.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={save} className="grid gap-4">
+        <form onSubmit={save} className="-mx-6 -mb-6 flex min-h-0 flex-1 flex-col">
+          <div className="scroll-thin grid min-h-0 flex-1 gap-4 overflow-y-auto px-6 pt-1 pb-4">
           {error ? <Alert tone="danger">{error}</Alert> : null}
           <Field id="ci-name" label="Nome" error={errors.name}>
-            {(p) => <Input {...p} value={form.name} maxLength={80} required onChange={(e) => set("name", e.target.value)} placeholder="Ex.: Banho e tosa (porte médio)" />}
+            {(p) => <Input {...p} value={form.name} maxLength={80} required onChange={(e) => set("name", e.target.value)} placeholder={examples.name} />}
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="ci-price" label="Preço" description="Ex.: R$ 80,00 ou A partir de R$ 50. Vazio = “Sob consulta”." error={errors.price}>
-              {(p) => <Input {...p} value={form.price} maxLength={40} onChange={(e) => set("price", e.target.value)} placeholder="R$ 0,00" />}
+              {(p) => <Input {...p} value={form.price} maxLength={40} onChange={(e) => set("price", e.target.value)} placeholder={examples.price} />}
             </Field>
             <Field id="ci-category" label="Categoria (opcional)" error={errors.category}>
-              {(p) => <Input {...p} value={form.category} maxLength={40} onChange={(e) => set("category", e.target.value)} placeholder="Ex.: Banho e tosa" />}
+              {(p) => <Input {...p} value={form.category} maxLength={40} onChange={(e) => set("category", e.target.value)} placeholder={examples.category} />}
             </Field>
           </div>
           <Field id="ci-summary" label="Resumo" description="Uma ou duas frases; aparece no card." error={errors.summary}>
-            {(p) => <textarea {...p} className={`${textareaClass} min-h-20`} value={form.summary} maxLength={200} required onChange={(e) => set("summary", e.target.value)} />}
+            {(p) => <textarea {...p} className={`${textareaClass} min-h-20`} placeholder={examples.summary} value={form.summary} maxLength={200} required onChange={(e) => set("summary", e.target.value)} />}
           </Field>
           <Field id="ci-description" label="Descrição completa (opcional)" description="Aparece na página do item. Deixe uma linha em branco entre parágrafos." error={errors.description}>
             {(p) => <textarea {...p} className={`${textareaClass} min-h-32`} value={form.description} maxLength={2000} onChange={(e) => set("description", e.target.value)} />}
@@ -295,7 +303,8 @@ function ItemDialog({ orgId, prototypeId, draft, onClose, onSaved }: { orgId: st
             </span>
             <Switch checked={form.visible} onCheckedChange={(v) => set("visible", v)} />
           </label>
-          <div className="sticky bottom-0 -mx-6 -mb-6 flex justify-end gap-2 border-t border-border bg-surface px-6 py-4">
+          </div>
+          <div className="flex shrink-0 justify-end gap-2 border-t border-border bg-surface px-6 py-4">
             <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
             <Button type="submit" disabled={saving || uploading}>{saving ? <Spinner /> : null} Salvar item</Button>
           </div>

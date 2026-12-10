@@ -1079,6 +1079,9 @@ export interface Database {
       catalog_agency_status: { Args: { p_prototype: string }; Returns: string | null }
       set_catalog_agency_access: { Args: { p_prototype: string; p_allow: boolean }; Returns: undefined }
       client_catalog_access: { Args: { p_prototype: string }; Returns: boolean }
+      client_add_domain: { Args: { p_prototype: string; p_hostname: string }; Returns: string }
+      client_remove_domain: { Args: { p_domain: string }; Returns: undefined }
+      client_request_domain_check: { Args: { p_domain: string }; Returns: undefined }
       client_publish_site: { Args: { p_user: string; p_prototype: string; p_version: string; p_document: Json }; Returns: string }
       set_prototype_integration: {
         Args: { p_prototype: string; p_provider: IntegrationProvider; p_id: string | null; p_enabled?: boolean }
