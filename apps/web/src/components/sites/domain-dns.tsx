@@ -71,7 +71,7 @@ export function DnsSteps({ domain, cnameTarget, aRecords }: { domain: DomainView
           </>
         ) : null}
         {!cnameTarget && aRecords.length === 0 ? (
-          <span>Aponte o domínio para o servidor onde o LeadStudio está hospedado (destino ainda não configurado: SITES_CNAME_TARGET).</span>
+          <span>Aponte o domínio para o servidor dos sites. O endereço de destino ainda não foi configurado pela agência; peça a ela antes de continuar.</span>
         ) : null}
         </div>
       </li>

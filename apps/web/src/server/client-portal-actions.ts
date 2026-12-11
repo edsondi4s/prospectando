@@ -2,6 +2,7 @@
 
 import { dbErrorMessage, toDbErrorCode } from "@leadstudio/db"
 import { applyClientEdits, ClientEditError, parseSiteDocument } from "@leadstudio/site-schema"
+import { verifyDomainNow } from "@/lib/domain-check"
 import { revalidatePath, updateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import { z } from "zod"
@@ -188,6 +189,11 @@ export async function clientCheckDomainAction(input: unknown): Promise<ActionRes
   if (!s.ok) return s.result
   const { error } = await s.supabase.rpc("client_request_domain_check", { p_domain: parsed.data.domainId })
   if (error) return dbFailure(error, "verificar domínio do cliente")
+  const verified = await verifyDomainNow(parsed.data.domainId)
+  if (verified?.ok) updateTag(PUBLISHED_SITES_TAG)
   revalidatePath(`/cliente/${parsed.data.prototypeId}`)
-  return success(undefined, "Verificação pedida. O resultado aparece em até 1 minuto.")
+  if (!verified) return success(undefined, "Verificação pedida. O resultado aparece em até 1 minuto.")
+  return verified.ok
+    ? success(undefined, "Domínio verificado! O site já responde nesse endereço.")
+    : failure(verified.error)
 }

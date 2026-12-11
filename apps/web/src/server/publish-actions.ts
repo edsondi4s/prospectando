@@ -1,6 +1,7 @@
 "use server"
 
 import { dbErrorMessage, toDbErrorCode } from "@leadstudio/db"
+import { verifyDomainNow } from "@/lib/domain-check"
 import { revalidatePath, updateTag } from "next/cache"
 import { z } from "zod"
 import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
@@ -119,7 +120,7 @@ export async function removeDomainAction(input: unknown): Promise<ActionResult> 
   return success(undefined, "Domínio removido.")
 }
 
-/** Pede a verificação ao worker (ele consulta o DNS em até 30 segundos). */
+/** Autoriza pela RPC e consulta o DNS na hora (o worker repete a checagem depois). */
 export async function checkDomainAction(input: unknown): Promise<ActionResult> {
   const parsed = parseInput(domainIdSchema, input)
   if (!parsed.ok) return parsed.result
@@ -128,6 +129,11 @@ export async function checkDomainAction(input: unknown): Promise<ActionResult> {
   const supabase = await createClient()
   const { error } = await supabase.rpc("request_domain_check", { p_domain: parsed.data.domainId })
   if (error) return failure(dbErrorMessage(error), { code: toDbErrorCode(error) })
+  const verified = await verifyDomainNow(parsed.data.domainId)
+  if (verified?.ok) updateTag(PUBLISHED_SITES_TAG)
   revalidatePath(`/o/${auth.ctx.org.slug}/prototypes/${parsed.data.prototypeId}`)
-  return success(undefined, "Verificação pedida. O resultado aparece em até 1 minuto.")
+  if (!verified) return success(undefined, "Verificação pedida. O resultado aparece em até 1 minuto.")
+  return verified.ok
+    ? success(undefined, "Domínio verificado! O site já responde nesse endereço.")
+    : failure(verified.error)
 }
