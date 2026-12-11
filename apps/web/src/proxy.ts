@@ -63,6 +63,7 @@ export async function proxy(request: NextRequest) {
     nonce,
     supabaseUrl: envStatus.ok ? envStatus.env.NEXT_PUBLIC_SUPABASE_URL : undefined,
     dev,
+    landing: pathname === "/",
   })
 
   const requestHeaders = new Headers(request.headers)

@@ -55,7 +55,7 @@ function attribution(): SiteEvent {
  * de calor) e conversões. Sem cookies nem armazenamento no navegador; não
  * envia o que o visitante digita. Desligado dentro de iframes (prévias).
  */
-export function SiteTracker({ siteId }: { siteId: string }) {
+export function SiteTracker({ siteId, endpoint = SITE_COLLECT_PATH }: { siteId: string; endpoint?: string }) {
   const pathname = usePathname()
   const queue = React.useRef<SiteEvent[]>([])
   const page = React.useRef({ path: "", visibleMs: 0, visibleSince: 0, maxScroll: 0, sent: false })
@@ -65,10 +65,10 @@ export function SiteTracker({ siteId }: { siteId: string }) {
       if (queue.current.length === 0) return
       const batch = queue.current.splice(0, 25)
       const body = JSON.stringify({ s: siteId, e: batch })
-      if (useBeacon && navigator.sendBeacon?.(SITE_COLLECT_PATH, new Blob([body], { type: "application/json" }))) return
-      void fetch(SITE_COLLECT_PATH, { method: "POST", body, keepalive: true, headers: { "content-type": "application/json" } }).catch(() => {})
+      if (useBeacon && navigator.sendBeacon?.(endpoint, new Blob([body], { type: "application/json" }))) return
+      void fetch(endpoint, { method: "POST", body, keepalive: true, headers: { "content-type": "application/json" } }).catch(() => {})
     },
-    [siteId],
+    [siteId, endpoint],
   )
 
   const push = React.useCallback(

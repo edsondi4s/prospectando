@@ -33,6 +33,12 @@ const serverSchema = z.object({
    * organização copiar de novo. Sem ela, o link completo só aparece na criação.
    * Gere com: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
    */
+  /**
+   * Organização dona da landing page do LeadStudio ("/"): os administradores
+   * dela configuram pixels, scripts e métricas da landing, e os planos ativos
+   * dela aparecem na seção de preços.
+   */
+  LANDING_ORG_SLUG: z.string().regex(/^[a-z0-9-]{2,64}$/).optional().or(z.literal("").transform(() => undefined)),
   /** Domínio raiz dos subdomínios dos sites publicados (lido também pelo proxy). */
   SITES_ROOT_DOMAIN: z.string().regex(/^[a-z0-9.-]{3,253}$/).optional().or(z.literal("").transform(() => undefined)),
   /** Destino CNAME dos domínios personalizados (instruções de DNS). */

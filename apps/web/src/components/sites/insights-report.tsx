@@ -22,6 +22,7 @@ import {
   sourceLabel,
   WEEKDAYS,
 } from "@/lib/site-insights"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 
 export const RANGES = [7, 30, 90] as const
@@ -87,6 +88,7 @@ export function href(base: string, params: Record<string, string | number | unde
 export async function InsightsReport({
   prototypeId,
   doc,
+  landing,
   days,
   page,
   device: deviceParam,
@@ -96,6 +98,12 @@ export async function InsightsReport({
   prototypeId: string
   /** Documento publicado (para nomes das páginas e mapa de calor). */
   doc: SiteDocument | null
+  /**
+   * Relatório da landing page do LeadStudio (em vez de um site publicado):
+   * lê pelo servidor (service_role; quem chama já conferiu a permissão) e
+   * desenha o mapa de calor sobre o conteúdo da landing.
+   */
+  landing?: { page: React.ReactNode }
   days: number
   page?: string
   device?: string
@@ -104,18 +112,30 @@ export async function InsightsReport({
   baseParams?: Record<string, string>
 }) {
   const id = prototypeId
-  const supabase = await createClient()
   const device: HeatmapDevice = DEVICES.find((d) => d === deviceParam) ?? "mobile"
-  const pages = doc?.pages ?? []
+  const pages: { path: string; title: string }[] = landing ? [{ path: "/", title: "Página inicial" }] : (doc?.pages ?? [])
   const path = pages.find((p) => p.path === page)?.path ?? pages[0]?.path ?? "/"
-  const heatPage = pages.find((p) => p.path === path)
-  const [insightsRes, placesRes, heatRes] = await Promise.all([
-    supabase.rpc("site_insights", { p_prototype: id, p_days: days, p_tz: TZ }),
-    supabase.rpc("site_places", { p_prototype: id, p_days: days }),
-    doc ? supabase.rpc("site_heatmap", { p_prototype: id, p_path: path, p_device: device, p_days: days }) : Promise.resolve(null),
-  ])
-  const places = placesRes.error ? [] : parsePlaces(placesRes.data)
-  const insights = insightsRes.error ? null : parseInsights(insightsRes.data)
+  const heatPage = doc?.pages.find((p) => p.path === path)
+  const showHeat = landing ? true : Boolean(doc && heatPage)
+  const [insightsRes, placesRes, heatRes] = await (async () => {
+    if (landing) {
+      const admin = createAdminClient()
+      if (!admin) return [null, null, null] as const
+      return Promise.all([
+        admin.rpc("landing_insights", { p_days: days, p_tz: TZ }),
+        admin.rpc("landing_places", { p_days: days }),
+        admin.rpc("landing_heatmap", { p_path: path, p_device: device, p_days: days }),
+      ])
+    }
+    const supabase = await createClient()
+    return Promise.all([
+      supabase.rpc("site_insights", { p_prototype: id, p_days: days, p_tz: TZ }),
+      supabase.rpc("site_places", { p_prototype: id, p_days: days }),
+      doc ? supabase.rpc("site_heatmap", { p_prototype: id, p_path: path, p_device: device, p_days: days }) : Promise.resolve(null),
+    ])
+  })()
+  const places = !placesRes || placesRes.error ? [] : parsePlaces(placesRes.data)
+  const insights = !insightsRes || insightsRes.error ? null : parseInsights(insightsRes.data)
   const heat = heatRes && !heatRes.error ? heatmapSchema.safeParse(heatRes.data) : null
   const heatData = heat?.success ? heat.data : null
   const t = insights ? currentTotals(insights) : null
@@ -287,7 +307,7 @@ export async function InsightsReport({
         </>
       )}
 
-      {doc && heatPage ? (
+      {showHeat ? (
         <Section
           title="Mapa de calor"
           description={`Onde os visitantes clicaram${heatData ? ` · ${heatData.total.toLocaleString("pt-BR")} cliques` : ""}. As linhas mostram até onde as pessoas rolam a página.`}
@@ -327,10 +347,8 @@ export async function InsightsReport({
             </div>
             <div className={cn("mx-auto w-full", device === "mobile" ? "max-w-sm" : device === "tablet" ? "max-w-2xl" : "")}>
               <Heatmap
-                theme={doc.theme}
-                header={doc.globals.header}
-                footer={doc.globals.footer}
-                root={heatPage.root}
+                content={landing?.page}
+                site={doc && heatPage ? { theme: doc.theme, header: doc.globals.header, footer: doc.globals.footer, root: heatPage.root } : null}
                 device={device}
                 points={heatData?.points ?? []}
                 pageHeight={heatData?.pageHeight ?? 0}

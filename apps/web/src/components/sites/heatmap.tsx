@@ -61,19 +61,17 @@ function drawHeat(canvas: HTMLCanvasElement, points: [number, number][], pageHei
  * proporcional à altura da página no aparelho de quem clicou.
  */
 export function Heatmap({
-  theme,
-  header,
-  footer,
-  root,
+  site,
+  content,
   device,
   points,
   pageHeight,
   scrollReach,
 }: {
-  theme: Theme
-  header: SiteNode | null
-  footer: SiteNode | null
-  root: SiteNode
+  /** Página publicada desenhada por baixo dos cliques. */
+  site: { theme: Theme; header: SiteNode | null; footer: SiteNode | null; root: SiteNode } | null
+  /** Ou um conteúdo pronto (landing do LeadStudio). */
+  content?: React.ReactNode
   device: HeatmapDevice
   points: [number, number][]
   pageHeight: number
@@ -109,7 +107,16 @@ export function Heatmap({
     <div ref={frame} className="relative w-full overflow-hidden rounded-lg border border-border bg-surface-2" style={{ height: height ? height * scale : 400 }}>
       <div className="absolute top-0 left-1/2 origin-top" style={{ width, transform: `translateX(-50%) scale(${scale})` }}>
         <div ref={page} aria-hidden inert className="pointer-events-none select-none">
-          <SitePreview theme={theme} header={header} footer={footer} root={root} mode={{ interactive: false, reduceMotion: true, disableHeroVideo: true }} />
+          {content ??
+            (site ? (
+              <SitePreview
+                theme={site.theme}
+                header={site.header}
+                footer={site.footer}
+                root={site.root}
+                mode={{ interactive: false, reduceMotion: true, disableHeroVideo: true }}
+              />
+            ) : null)}
         </div>
         <canvas ref={canvas} className="absolute inset-0 h-full w-full" style={{ height }} aria-hidden />
         {height > 0

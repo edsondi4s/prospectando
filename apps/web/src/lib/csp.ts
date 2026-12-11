@@ -7,8 +7,10 @@ export function buildAdminCsp(options: {
   nonce: string
   supabaseUrl?: string | undefined
   dev: boolean
+  /** Landing pública ("/"): libera imagens, conexões e iframes https dos pixels e scripts de marketing. */
+  landing?: boolean
 }): string {
-  const { nonce, supabaseUrl, dev } = options
+  const { nonce, supabaseUrl, dev, landing = false } = options
   const supabase = supabaseUrl ? new URL(supabaseUrl) : null
   const connect = ["'self'"]
   // Fotos de banco licenciado usadas nos sites gerados: Unsplash pela CDN
@@ -24,6 +26,12 @@ export function buildAdminCsp(options: {
   if (dev) connect.push("ws:")
   const font = ["'self'"]
   const style = ["'self'", "'unsafe-inline'"]
+  const frame = ["https://www.youtube-nocookie.com"]
+  if (landing) {
+    // Pixels e ferramentas de marketing carregam imagens, iframes e chamadas
+    // de vários domínios. Scripts continuam só com nonce (strict-dynamic).
+    for (const list of [img, media, font, connect, frame]) list.push("https:")
+  }
 
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
@@ -34,7 +42,7 @@ export function buildAdminCsp(options: {
     "font-src": font,
     "connect-src": connect,
     // Só o player do YouTube sem cookies (vídeo de fundo da abertura na prévia).
-    "frame-src": ["https://www.youtube-nocookie.com"],
+    "frame-src": frame,
     "frame-ancestors": ["'none'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],

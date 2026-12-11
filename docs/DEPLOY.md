@@ -61,6 +61,9 @@ Local: `pnpm dev` com `.env.local` apontando para o projeto de desenvolvimento.
 4. No painel: *Organização → Pagamentos → Conectar Stripe* (admin) e crie os planos. Teste com o cartão `4242 4242 4242 4242`; para simular falha, `4000 0000 0000 0341` e avance o relógio de teste no Stripe.
 5. Para produção, repita os passos 2 e 3 no modo *live* (`sk_live_`, novo `whsec_`).
 
+### Landing page ("/")
+- `LANDING_ORG_SLUG` (Config, Production e Preview): slug da organização dona da landing. Os administradores dela ganham a aba **Configurações → Landing page** (pixels, scripts, métricas e mapa de calor da landing), e os planos ativos dela aparecem na seção de preços. Sem a variável, a landing funciona sem preços e sem essa aba.
+
 ## 2.1 Worker de IA (Railway ou similar, processo Node contínuo)
 - Build: `pnpm install --frozen-lockfile && pnpm --filter @leadstudio/worker build`; start: `pnpm --filter @leadstudio/worker start` (Node 22).
 - Variáveis (ver `apps/worker/.env.example`): `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (chave secreta; no app web só para a cobrança, ver ADR-015), `REDIS_URL` (o mesmo do app web), `ANTHROPIC_API_KEY` ou `OPENROUTER_API_KEY`, opcionais `AI_PROVIDER`, `ANTHROPIC_MODEL`, `OPENROUTER_MODEL`, `OPENROUTER_MAX_TOKENS`, `UNSPLASH_ACCESS_KEY`, `UNSPLASH_APP_NAME` (fotos reais), `WORKER_CONCURRENCY`.

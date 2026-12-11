@@ -530,6 +530,19 @@ export interface Database {
         Update: never
         Relationships: []
       }
+      landing_settings: {
+        Row: {
+          id: boolean
+          integrations: Json
+          scripts: Json
+          analytics: boolean
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       intake_forms: {
         Row: {
           organization_id: string
@@ -1078,6 +1091,15 @@ export interface Database {
       site_places: { Args: { p_prototype: string; p_days?: number }; Returns: Json }
       site_heatmap: { Args: { p_prototype: string; p_path: string; p_device: string; p_days?: number }; Returns: Json }
       purge_site_analytics: { Args: Record<never, never>; Returns: number }
+      track_landing_events: { Args: { p_ip: string; p_ua: string; p_ctx: Json; p_events: Json }; Returns: number }
+      landing_insights: { Args: { p_days?: number; p_tz?: string }; Returns: Json }
+      landing_places: { Args: { p_days?: number }; Returns: Json }
+      landing_heatmap: { Args: { p_path: string; p_device: string; p_days?: number }; Returns: Json }
+      purge_landing_analytics: { Args: Record<never, never>; Returns: number }
+      save_landing_settings: {
+        Args: { p_org: string; p_actor: string; p_integrations: Json; p_scripts: Json; p_analytics: boolean }
+        Returns: undefined
+      }
       register_prototype_asset: { Args: { p_path: string; p_width: number; p_height: number }; Returns: string }
       save_catalog_item: {
         Args: {
