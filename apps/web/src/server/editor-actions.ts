@@ -13,11 +13,12 @@ import {
   validIntegrationId,
   type StockImage,
 } from "@leadstudio/site-schema"
-import { revalidatePath } from "next/cache"
+import { revalidatePath, updateTag } from "next/cache"
 import { z } from "zod"
 import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
 import { authorizeOrgAction } from "@/lib/auth"
 import { logger } from "@/lib/logger"
+import { PUBLISHED_SITES_TAG } from "@/lib/public-site"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { sourceFor, webStockSources } from "@/lib/stock-media"
 import type { StockChoice, StockHit } from "@/lib/stock-types"
@@ -38,7 +39,7 @@ type Permission = Parameters<typeof authorizeOrgAction>[1]
 
 async function guard(orgId: string, permission: Permission, prototypeId?: string) {
   const ctx = await authorizeOrgAction(orgId, permission)
-  if (!ctx) return permission === "prototypes.edit" ? clientGuard(orgId, prototypeId) : { ok: false as const, result: FORBIDDEN }
+  if (!ctx) return CLIENT_PERMISSIONS.has(permission) ? clientGuard(orgId, permission, prototypeId) : { ok: false as const, result: FORBIDDEN }
   if (!(await checkRateLimit("mutation", ctx.user.id))) return { ok: false as const, result: RATE_LIMITED }
   const supabase = await createClient()
   if (prototypeId) {
@@ -54,17 +55,28 @@ async function guard(orgId: string, permission: Permission, prototypeId?: string
   return { ok: true as const, slug: ctx.org.slug as string | null, supabase }
 }
 
+/** O que o cliente do site pode fazer no próprio site (o banco confere de novo em cada RPC). */
+const CLIENT_PERMISSIONS = new Set<Permission>(["prototypes.edit", "integrations.site", "scripts.manage", "scripts.approve"])
+
 /**
- * Cliente do site com o editor avançado liberado (aceite dele): usa o mesmo
- * editor, só no próprio site. O banco confere de novo em cada RPC.
+ * Cliente do site: pixels em qualquer caso; editor e scripts só com o editor
+ * avançado liberado (aceite dos riscos registrado).
  */
-async function clientGuard(orgId: string, prototypeId?: string) {
+async function clientGuard(orgId: string, permission: Permission, prototypeId?: string) {
   const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) return { ok: false as const, result: FORBIDDEN }
-  const { data: allowed } = await supabase.rpc("client_advanced_editor_ok", { p_org: orgId, p_prototype: prototypeId ?? null })
+  let allowed = false
+  if (permission === "integrations.site") {
+    if (!prototypeId) return { ok: false as const, result: FORBIDDEN }
+    const { data } = await supabase.rpc("client_site", { p_prototype: prototypeId })
+    allowed = z.object({ organizationId: z.literal(orgId) }).safeParse(data).success
+  } else {
+    const { data } = await supabase.rpc("client_advanced_editor_ok", { p_org: orgId, p_prototype: prototypeId ?? null })
+    allowed = data === true
+  }
   if (!allowed) return { ok: false as const, result: FORBIDDEN }
   if (!(await checkRateLimit("mutation", user.id))) return { ok: false as const, result: RATE_LIMITED }
   return { ok: true as const, slug: null as string | null, supabase }
@@ -260,6 +272,8 @@ export async function setIntegrationAction(input: unknown): Promise<ActionResult
   const { error } = await g.supabase.rpc("set_prototype_integration", { p_prototype: prototypeId, p_provider: provider, p_id: id, p_enabled: enabled })
   if (error) return failure(dbErrorMessage(error))
   revalidate(g.slug, prototypeId)
+  // Pixels e scripts aparecem no site no ar sem esperar o cache.
+  updateTag(PUBLISHED_SITES_TAG)
   return success(null, id ? "Integração salva." : "Integração removida.")
 }
 
@@ -286,6 +300,8 @@ export async function saveScriptAction(input: unknown): Promise<ActionResult<{ i
   })
   if (error) return failure(dbErrorMessage(error))
   revalidate(g.slug, prototypeId)
+  // Pixels e scripts aparecem no site no ar sem esperar o cache.
+  updateTag(PUBLISHED_SITES_TAG)
   return success({ id: data }, "Script salvo. Ele fica desativado até um administrador aprovar.")
 }
 
@@ -299,6 +315,8 @@ export async function setScriptEnabledAction(input: unknown): Promise<ActionResu
   const { error } = await g.supabase.rpc("set_prototype_script_enabled", { p_script: parsed.data.scriptId, p_enabled: parsed.data.enabled })
   if (error) return failure(dbErrorMessage(error))
   revalidate(g.slug, parsed.data.prototypeId)
+  // Pixels e scripts aparecem no site no ar sem esperar o cache.
+  updateTag(PUBLISHED_SITES_TAG)
   return success(null, parsed.data.enabled ? "Script aprovado." : "Script desativado.")
 }
 
@@ -310,5 +328,7 @@ export async function deleteScriptAction(input: unknown): Promise<ActionResult<n
   const { error } = await g.supabase.rpc("delete_prototype_script", { p_script: parsed.data.scriptId })
   if (error) return failure(dbErrorMessage(error))
   revalidate(g.slug, parsed.data.prototypeId)
+  // Pixels e scripts aparecem no site no ar sem esperar o cache.
+  updateTag(PUBLISHED_SITES_TAG)
   return success(null, "Script excluído.")
 }

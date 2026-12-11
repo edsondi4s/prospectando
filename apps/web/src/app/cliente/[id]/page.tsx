@@ -8,6 +8,8 @@ import { notFound } from "next/navigation"
 import { z } from "zod"
 import { CatalogManager } from "@/components/catalog/catalog-manager"
 import { CatalogAccessToggle } from "@/components/client-portal/catalog-access-toggle"
+import { TrackingPanel } from "@/components/editor/tracking-panel"
+import { loadTracking } from "@/lib/site-workspace"
 import { AdvancedEditorCard } from "@/components/client-portal/advanced-editor-card"
 import { ClientDomainPanel } from "@/components/client-portal/client-domain-panel"
 import { ClientSiteEditor } from "@/components/client-portal/client-site-editor"
@@ -28,6 +30,7 @@ const TABS = [
   { id: "site", label: "Textos, fotos e contato" },
   { id: "catalogo", label: "Catálogo" },
   { id: "dominio", label: "Domínio" },
+  { id: "rastreamento", label: "Pixels e scripts" },
   { id: "assinatura", label: "Assinatura" },
 ] as const
 type TabId = (typeof TABS)[number]["id"]
@@ -63,7 +66,7 @@ export default async function ClientSitePage({
   const [rows, catalogAccess, advanced] = await Promise.all([
     loadCatalog(supabase, id),
     tab === "catalogo" ? supabase.rpc("client_catalog_access", { p_prototype: id }) : Promise.resolve({ data: null }),
-    tab === "site" ? supabase.rpc("client_advanced_editor_ok", { p_org: site.organizationId, p_prototype: id }) : Promise.resolve({ data: null }),
+    tab === "site" || tab === "rastreamento" ? supabase.rpc("client_advanced_editor_ok", { p_org: site.organizationId, p_prototype: id }) : Promise.resolve({ data: null }),
   ])
 
   return (
@@ -107,6 +110,7 @@ export default async function ClientSitePage({
         </div>
       ) : null}
       {tab === "painel" ? <DashboardTab site={site} days={sp.days} page={sp.page} device={sp.device} url={url} /> : null}
+      {tab === "rastreamento" ? <TrackingTab orgId={site.organizationId} prototypeId={id} advanced={advanced.data === true} /> : null}
       {tab === "dominio" ? <DomainTab prototypeId={id} published={Boolean(site.publishedVersionId)} /> : null}
       {tab === "assinatura" ? <SubscriptionTab prototypeId={id} agencyName={site.agencyName} /> : null}
     </div>
@@ -165,6 +169,35 @@ async function DashboardTab({ site, days: daysParam, page, device, url }: { site
         </div>
       </div>
       <InsightsReport prototypeId={site.prototypeId} doc={doc} days={days} page={page} device={device} baseHref={base} />
+    </div>
+  )
+}
+
+async function TrackingTab({ orgId, prototypeId, advanced }: { orgId: string; prototypeId: string; advanced: boolean }) {
+  const supabase = await createClient()
+  const tracking = await loadTracking(supabase, prototypeId, advanced)
+  return (
+    <div className="grid gap-4">
+      {!advanced ? (
+        <Alert tone="info">
+          Pixels (Google Analytics, Meta, TikTok…) podem ser configurados aqui. Para adicionar scripts próprios (código), libere o editor avançado na aba{" "}
+          <Link className="underline underline-offset-2" href={`/cliente/${prototypeId}?aba=site`}>Textos, fotos e contato</Link>.
+        </Alert>
+      ) : (
+        <Alert tone="warning">Scripts próprios rodam no seu site no ar e são de sua responsabilidade. Um código errado pode deixar o site lento ou com erros.</Alert>
+      )}
+      <div className="overflow-hidden rounded-xl border border-border bg-surface pb-3">
+        <TrackingPanel
+          orgId={orgId}
+          prototypeId={prototypeId}
+          integrations={tracking.integrations}
+          scripts={tracking.scripts}
+          canIntegrations
+          canScripts={advanced}
+          canApprove={advanced}
+          audience="client"
+        />
+      </div>
     </div>
   )
 }

@@ -50,6 +50,7 @@ const ICONS: Record<string, { icon: React.ReactNode; tone: string }> = {
   "domain.client_added": { icon: <Globe />, tone: "bg-info-soft text-info" },
   "domain.client_removed": { icon: <Globe />, tone: "bg-surface-3 text-muted-foreground" },
   "editor.client_advanced": { icon: <AlertTriangle />, tone: "bg-warning-soft text-warning" },
+  "script.client_enabled": { icon: <AlertTriangle />, tone: "bg-warning-soft text-warning" },
   "client.activated": { icon: <UserRoundCheck />, tone: "bg-primary-soft text-primary-text" },
   "member.joined": { icon: <UserPlus />, tone: "bg-primary-soft text-primary-text" },
   "catalog.access_granted": { icon: <Package />, tone: "bg-success-soft text-success" },

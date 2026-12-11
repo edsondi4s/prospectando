@@ -100,6 +100,7 @@ export function TrackingPanel({
   canIntegrations,
   canScripts,
   canApprove,
+  audience = "team",
 }: {
   orgId: string
   prototypeId: string
@@ -108,6 +109,8 @@ export function TrackingPanel({
   canIntegrations: boolean
   canScripts: boolean
   canApprove: boolean
+  /** "client": o próprio dono do site ativa os scripts (textos ajustados). */
+  audience?: "team" | "client"
 }) {
   const [editing, setEditing] = useState<ScriptRow | "new" | null>(null)
   const [pending, start] = useTransition()
@@ -136,14 +139,16 @@ export function TrackingPanel({
 
       {canScripts ? (
         <Group title="Scripts personalizados"
-          description={<>Para ferramentas sem integração pronta (chat, widgets). Todo script nasce <strong>desativado</strong> e só um administrador ativa; qualquer alteração exige nova aprovação.</>}>
+          description={audience === "client"
+            ? <>Para ferramentas sem integração pronta (chat, widgets). Todo script nasce <strong>desativado</strong>: confira o código e clique em Ativar. Qualquer alteração desativa o script de novo.</>
+            : <>Para ferramentas sem integração pronta (chat, widgets). Todo script nasce <strong>desativado</strong> e só um administrador ativa; qualquer alteração exige nova aprovação.</>}>
           {scripts.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum script.</p> : null}
           <ul className="grid gap-2">
             {scripts.map((s) => (
               <li key={s.id} className="grid gap-2 rounded-lg border border-border p-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-2 text-sm font-medium"><Code2 aria-hidden className="size-4 shrink-0" /> <span className="truncate">{s.name}</span></span>
-                  <Badge tone={s.enabled ? "success" : "warning"}>{s.enabled ? "ativo" : "aguardando aprovação"}</Badge>
+                  <Badge tone={s.enabled ? "success" : "warning"}>{s.enabled ? "ativo" : audience === "client" ? "desativado" : "aguardando aprovação"}</Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {s.placement === "head" ? "No <head>" : "No fim do <body>"} · {s.content.length.toLocaleString("pt-BR")} caracteres · {s.allowedOrigins.length} origem(ns)
@@ -153,7 +158,7 @@ export function TrackingPanel({
                   {canApprove ? (
                     <Button size="sm" variant={s.enabled ? "ghost" : "secondary"} disabled={pending}
                       onClick={() => run(() => setScriptEnabledAction({ orgId, prototypeId, scriptId: s.id, enabled: !s.enabled }))}>
-                      <ShieldCheck /> {s.enabled ? "Desativar" : "Aprovar e ativar"}
+                      <ShieldCheck /> {s.enabled ? "Desativar" : audience === "client" ? "Ativar" : "Aprovar e ativar"}
                     </Button>
                   ) : null}
                   <Button size="sm" variant="danger-ghost" disabled={pending}
@@ -169,14 +174,14 @@ export function TrackingPanel({
       )}
 
       {editing ? (
-        <ScriptDialog orgId={orgId} prototypeId={prototypeId} script={editing === "new" ? null : editing}
+        <ScriptDialog audience={audience} orgId={orgId} prototypeId={prototypeId} script={editing === "new" ? null : editing}
           onClose={() => setEditing(null)} onSaved={() => { setEditing(null); router.refresh() }} />
       ) : null}
     </div>
   )
 }
 
-function ScriptDialog({ orgId, prototypeId, script, onClose, onSaved }: { orgId: string; prototypeId: string; script: ScriptRow | null; onClose: () => void; onSaved: () => void }) {
+function ScriptDialog({ audience, orgId, prototypeId, script, onClose, onSaved }: { audience: "team" | "client"; orgId: string; prototypeId: string; script: ScriptRow | null; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(script?.name ?? "")
   const [placement, setPlacement] = useState<ScriptPlacement>(script?.placement ?? "body_end")
   const [content, setContent] = useState(script?.content ?? "")
@@ -215,7 +220,11 @@ function ScriptDialog({ orgId, prototypeId, script, onClose, onSaved }: { orgId:
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>{script ? "Editar script" : "Novo script"}</DialogTitle>
-            <DialogDescription>Salvar {script?.enabled ? "desativa o script até nova aprovação" : "deixa o script desativado até um administrador aprovar"}. A ação fica registrada na auditoria.</DialogDescription>
+            <DialogDescription>
+              {audience === "client"
+                ? `Salvar ${script?.enabled ? "desativa o script" : "deixa o script desativado"} até você clicar em Ativar. A ação fica registrada.`
+                : `Salvar ${script?.enabled ? "desativa o script até nova aprovação" : "deixa o script desativado até um administrador aprovar"}. A ação fica registrada na auditoria.`}
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
             <div className="grid gap-1.5">
