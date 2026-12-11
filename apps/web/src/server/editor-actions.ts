@@ -38,7 +38,7 @@ type Permission = Parameters<typeof authorizeOrgAction>[1]
 
 async function guard(orgId: string, permission: Permission, prototypeId?: string) {
   const ctx = await authorizeOrgAction(orgId, permission)
-  if (!ctx) return { ok: false as const, result: FORBIDDEN }
+  if (!ctx) return permission === "prototypes.edit" ? clientGuard(orgId, prototypeId) : { ok: false as const, result: FORBIDDEN }
   if (!(await checkRateLimit("mutation", ctx.user.id))) return { ok: false as const, result: RATE_LIMITED }
   const supabase = await createClient()
   if (prototypeId) {
@@ -51,10 +51,30 @@ async function guard(orgId: string, permission: Permission, prototypeId?: string
       .maybeSingle()
     if (!data) return { ok: false as const, result: NOT_FOUND }
   }
-  return { ok: true as const, ctx, supabase }
+  return { ok: true as const, slug: ctx.org.slug as string | null, supabase }
 }
 
-function revalidate(slug: string, prototypeId: string) {
+/**
+ * Cliente do site com o editor avançado liberado (aceite dele): usa o mesmo
+ * editor, só no próprio site. O banco confere de novo em cada RPC.
+ */
+async function clientGuard(orgId: string, prototypeId?: string) {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { ok: false as const, result: FORBIDDEN }
+  const { data: allowed } = await supabase.rpc("client_advanced_editor_ok", { p_org: orgId, p_prototype: prototypeId ?? null })
+  if (!allowed) return { ok: false as const, result: FORBIDDEN }
+  if (!(await checkRateLimit("mutation", user.id))) return { ok: false as const, result: RATE_LIMITED }
+  return { ok: true as const, slug: null as string | null, supabase }
+}
+
+function revalidate(slug: string | null, prototypeId: string) {
+  if (!slug) {
+    revalidatePath(`/cliente/${prototypeId}`)
+    return
+  }
   revalidatePath(`/o/${slug}/prototypes/${prototypeId}`)
   revalidatePath(`/o/${slug}/prototypes/${prototypeId}/edit`)
 }
@@ -103,7 +123,7 @@ export async function saveDraftAction(input: unknown): Promise<ActionResult<{ re
     const code = toDbErrorCode(error)
     return failure(dbErrorMessage(error), { code: code === "revision_conflict" ? "conflict" : code })
   }
-  revalidate(g.ctx.org.slug, prototypeId)
+  revalidate(g.slug, prototypeId)
   return success({ revision: data, score: auditSiteDocument(doc.document).score })
 }
 
@@ -116,7 +136,7 @@ export async function createVersionAction(input: unknown): Promise<ActionResult<
   if (!g.ok) return g.result
   const { data, error } = await g.supabase.rpc("create_prototype_version", { p_prototype: parsed.data.prototypeId })
   if (error) return failure(dbErrorMessage(error))
-  revalidate(g.ctx.org.slug, parsed.data.prototypeId)
+  revalidate(g.slug, parsed.data.prototypeId)
   return success({ number: data }, `Versão ${String(data)} criada.`)
 }
 
@@ -239,7 +259,7 @@ export async function setIntegrationAction(input: unknown): Promise<ActionResult
   if (!g.ok) return g.result
   const { error } = await g.supabase.rpc("set_prototype_integration", { p_prototype: prototypeId, p_provider: provider, p_id: id, p_enabled: enabled })
   if (error) return failure(dbErrorMessage(error))
-  revalidate(g.ctx.org.slug, prototypeId)
+  revalidate(g.slug, prototypeId)
   return success(null, id ? "Integração salva." : "Integração removida.")
 }
 
@@ -265,7 +285,7 @@ export async function saveScriptAction(input: unknown): Promise<ActionResult<{ i
     p_origins: values.allowedOrigins,
   })
   if (error) return failure(dbErrorMessage(error))
-  revalidate(g.ctx.org.slug, prototypeId)
+  revalidate(g.slug, prototypeId)
   return success({ id: data }, "Script salvo. Ele fica desativado até um administrador aprovar.")
 }
 
@@ -278,7 +298,7 @@ export async function setScriptEnabledAction(input: unknown): Promise<ActionResu
   if (!g.ok) return g.result
   const { error } = await g.supabase.rpc("set_prototype_script_enabled", { p_script: parsed.data.scriptId, p_enabled: parsed.data.enabled })
   if (error) return failure(dbErrorMessage(error))
-  revalidate(g.ctx.org.slug, parsed.data.prototypeId)
+  revalidate(g.slug, parsed.data.prototypeId)
   return success(null, parsed.data.enabled ? "Script aprovado." : "Script desativado.")
 }
 
@@ -289,6 +309,6 @@ export async function deleteScriptAction(input: unknown): Promise<ActionResult<n
   if (!g.ok) return g.result
   const { error } = await g.supabase.rpc("delete_prototype_script", { p_script: parsed.data.scriptId })
   if (error) return failure(dbErrorMessage(error))
-  revalidate(g.ctx.org.slug, parsed.data.prototypeId)
+  revalidate(g.slug, parsed.data.prototypeId)
   return success(null, "Script excluído.")
 }

@@ -18,10 +18,11 @@ import { Button } from "@leadstudio/ui/button"
 import { cn } from "@leadstudio/ui/cn"
 import { NativeSelect } from "@leadstudio/ui/select"
 import { toast } from "@leadstudio/ui/toaster"
-import { ArrowLeft, Check, ChevronDown, CloudOff, History, ImageIcon, Layers, Loader2, Monitor, Package, Palette, Redo2, Settings2, Smartphone, Tablet, Undo2 } from "lucide-react"
+import { ArrowLeft, Check, ChevronDown, CloudOff, History, ImageIcon, Layers, Loader2, Monitor, Package, Palette, Redo2, Rocket, Settings2, Smartphone, Tablet, Undo2 } from "lucide-react"
 import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { SitePreview } from "@/components/prototypes/site-preview"
+import { clientPublishDraftAction } from "@/server/client-portal-actions"
 import { createVersionAction } from "@/server/editor-actions"
 import { ImagePicker } from "./image-picker"
 import { imageKey, matchEditable, setAt, type ContentPath } from "./inline-edit"
@@ -46,6 +47,10 @@ export interface SiteEditorProps {
   catalog?: CatalogEntry[]
   /** Formulário de cadastro do catálogo. */
   catalogHref?: string
+  /** Para onde o "Voltar" leva (padrão: página do protótipo na agência). */
+  backHref?: string
+  /** Cliente com editor avançado: botão que publica o rascunho salvo. */
+  clientPublish?: boolean
 }
 
 type Tab = "sections" | "theme" | "logo"
@@ -92,6 +97,7 @@ export function SiteEditor(props: SiteEditorProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [assets, setAssets] = useState(props.assets)
   const [versioning, startVersion] = useTransition()
+  const [publishing, startPublish] = useTransition()
   const previewRef = useRef<HTMLDivElement>(null)
   // Edição direta na prévia: foto escolhida ao clicar e contador para remontar a prévia após editar um texto.
   const [picking, setPicking] = useState<{ sectionId: string; slot: string; label: string } | null>(null)
@@ -234,7 +240,15 @@ export function SiteEditor(props: SiteEditorProps) {
       else toast.error(res.error)
     })
 
-  const base = `/o/${props.slug}/prototypes/${props.prototypeId}`
+  const base = props.backHref ?? `/o/${props.slug}/prototypes/${props.prototypeId}`
+
+  const publishClient = () =>
+    startPublish(async () => {
+      if (!(await editor.save())) return
+      const res = await clientPublishDraftAction({ prototypeId: props.prototypeId })
+      if (res.ok) toast.success(res.message ?? "Publicado.")
+      else toast.error(res.error)
+    })
 
   return (
     <div className="fixed inset-0 z-40 grid grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden bg-background">
@@ -282,9 +296,14 @@ export function SiteEditor(props: SiteEditorProps) {
           <Button size="sm" variant="secondary" disabled={versioning || editor.status === "conflict"} onClick={createVersion} title="Guarda uma cópia deste estado no histórico de versões">
             <History /> Criar versão
           </Button>
-          <Button size="sm" disabled={editor.status === "saved" || editor.status === "saving" || editor.status === "conflict"} onClick={() => void editor.save()}>
+          <Button size="sm" variant={props.clientPublish ? "secondary" : "primary"} disabled={editor.status === "saved" || editor.status === "saving" || editor.status === "conflict"} onClick={() => void editor.save()}>
             Salvar
           </Button>
+          {props.clientPublish ? (
+            <Button size="sm" loading={publishing} disabled={editor.status === "conflict"} onClick={publishClient} title="Coloca no ar exatamente o que está no editor">
+              <Rocket /> Publicar
+            </Button>
+          ) : null}
         </div>
       </header>
 

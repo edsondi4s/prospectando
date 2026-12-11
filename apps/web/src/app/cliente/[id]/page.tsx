@@ -8,6 +8,7 @@ import { notFound } from "next/navigation"
 import { z } from "zod"
 import { CatalogManager } from "@/components/catalog/catalog-manager"
 import { CatalogAccessToggle } from "@/components/client-portal/catalog-access-toggle"
+import { AdvancedEditorCard } from "@/components/client-portal/advanced-editor-card"
 import { ClientDomainPanel } from "@/components/client-portal/client-domain-panel"
 import { ClientSiteEditor } from "@/components/client-portal/client-site-editor"
 import { LiveRefresh } from "@/components/sites/insights-client"
@@ -59,9 +60,10 @@ export default async function ClientSitePage({
   if (error || !parsed.success) notFound()
   const site = parsed.data
   const url = site.publishedVersionId ? publicSiteUrl({ slug: site.siteSlug }) : null
-  const [rows, catalogAccess] = await Promise.all([
+  const [rows, catalogAccess, advanced] = await Promise.all([
     loadCatalog(supabase, id),
     tab === "catalogo" ? supabase.rpc("client_catalog_access", { p_prototype: id }) : Promise.resolve({ data: null }),
+    tab === "site" ? supabase.rpc("client_advanced_editor_ok", { p_org: site.organizationId, p_prototype: id }) : Promise.resolve({ data: null }),
   ])
 
   return (
@@ -92,7 +94,12 @@ export default async function ClientSitePage({
         ))}
       </nav>
 
-      {tab === "site" ? <SiteTab site={site} catalog={catalogEntries(rows)} /> : null}
+      {tab === "site" ? (
+        <div className="grid gap-4">
+          <AdvancedEditorCard prototypeId={id} agencyName={site.agencyName} enabled={advanced.data === true} />
+          <SiteTab site={site} catalog={catalogEntries(rows)} />
+        </div>
+      ) : null}
       {tab === "catalogo" ? (
         <div className="grid gap-4">
           <CatalogAccessToggle prototypeId={id} agencyName={site.agencyName} allowed={catalogAccess.data === true} />

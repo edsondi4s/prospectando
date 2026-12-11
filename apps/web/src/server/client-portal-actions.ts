@@ -197,3 +197,31 @@ export async function clientCheckDomainAction(input: unknown): Promise<ActionRes
     ? success(undefined, "Domínio verificado! O site já responde nesse endereço.")
     : failure(verified.error)
 }
+
+const advancedSchema = z.object({ prototypeId: uuidSchema, enable: z.boolean(), acceptedRisk: z.boolean().optional() })
+
+/** Liga (com o aceite dos riscos) ou desliga o editor avançado do cliente. */
+export async function setClientAdvancedEditorAction(input: unknown): Promise<ActionResult> {
+  const parsed = parseInput(advancedSchema, input)
+  if (!parsed.ok) return parsed.result
+  if (parsed.data.enable && parsed.data.acceptedRisk !== true) return failure("Marque que você entende e assume os riscos para continuar.")
+  const s = await session()
+  if (!s.ok) return s.result
+  const { error } = await s.supabase.rpc("set_client_advanced_editor", { p_prototype: parsed.data.prototypeId, p_enable: parsed.data.enable })
+  if (error) return dbFailure(error, "alterar editor avançado do cliente")
+  revalidatePath(`/cliente/${parsed.data.prototypeId}`)
+  return success(undefined, parsed.data.enable ? "Editor avançado liberado." : "Editor avançado desativado.")
+}
+
+/** Publica o rascunho do editor avançado (o site no ar passa a ser exatamente o que o cliente montou). */
+export async function clientPublishDraftAction(input: unknown): Promise<ActionResult<{ version: number }>> {
+  const parsed = parseInput(z.object({ prototypeId: uuidSchema }), input)
+  if (!parsed.ok) return parsed.result
+  const s = await session()
+  if (!s.ok) return s.result
+  const { data, error } = await s.supabase.rpc("client_publish_draft", { p_prototype: parsed.data.prototypeId })
+  if (error) return dbFailure(error, "publicar rascunho do cliente")
+  updateTag(PUBLISHED_SITES_TAG)
+  revalidatePath(`/cliente/${parsed.data.prototypeId}`)
+  return success({ version: data }, "Alterações publicadas. O site no ar já foi atualizado.")
+}

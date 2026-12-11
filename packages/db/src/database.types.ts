@@ -443,6 +443,8 @@ export interface Database {
           billing_required: boolean
           billing_plan_id: string | null
           catalog_agency_access: boolean
+          client_advanced_editor_at: string | null
+          client_advanced_editor_by: string | null
           created_by: string | null
           deleted_at: string | null
           created_at: string
@@ -1083,6 +1085,9 @@ export interface Database {
       client_remove_domain: { Args: { p_domain: string }; Returns: undefined }
       client_request_domain_check: { Args: { p_domain: string }; Returns: undefined }
       client_publish_site: { Args: { p_user: string; p_prototype: string; p_version: string; p_document: Json }; Returns: string }
+      client_advanced_editor_ok: { Args: { p_org: string; p_prototype?: string | null }; Returns: boolean }
+      set_client_advanced_editor: { Args: { p_prototype: string; p_enable: boolean }; Returns: undefined }
+      client_publish_draft: { Args: { p_prototype: string }; Returns: number }
       set_prototype_integration: {
         Args: { p_prototype: string; p_provider: IntegrationProvider; p_id: string | null; p_enabled?: boolean }
         Returns: undefined
