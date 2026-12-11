@@ -16,6 +16,7 @@ grant select on card_kind to authenticated;
 
 select tests.authenticate_as((select v from ids where k = 'admin'));
 insert into ids select 'org_a', (public.create_organization('Org Pipe', 'org-pipe')).id;
+select tests.seed_system_stages((select v from ids where k = 'org_a'));
 with x as (insert into public.leads (organization_id, name) values ((select v from ids where k = 'org_a'), 'Padaria Pipe') returning id)
 insert into ids select 'lead1', id from x;
 

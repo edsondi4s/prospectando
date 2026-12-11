@@ -31,8 +31,9 @@ select ok(exists(
      ]::int2[]),
   'cartão é 1:1 com o lead pela FK composta (embedding do PostgREST)');
 
-select is((select count(*)::int from public.pipeline_stages where organization_id = (select v from ids where k = 'org_a')), 10,
-  'nova organização recebe os 10 estágios padrão');
+select is((select kind::text from public.pipeline_stages where organization_id = (select v from ids where k = 'org_a')), 'new',
+  'nova organização começa só com Novo lead');
+select tests.seed_system_stages((select v from ids where k = 'org_a'));
 
 -- Leads: criação e card automático ------------------------------------------------------
 select tests.authenticate_as((select v from ids where k = 'sales'));

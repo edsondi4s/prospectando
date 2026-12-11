@@ -9,6 +9,7 @@ insert into ids values ('admin', tests.create_user('admin@bill.test')), ('other'
 
 select tests.authenticate_as((select v from ids where k = 'admin'));
 insert into ids select 'org', (public.create_organization('Org Bill', 'org-bill')).id;
+select tests.seed_system_stages((select v from ids where k = 'org'));
 with x as (insert into public.leads (organization_id, name) values ((select v from ids where k = 'org'), 'Padaria Bill') returning id)
 insert into ids select 'lead', id from x;
 with r as (select * from public.create_template_prototype((select v from ids where k = 'org'), (select v from ids where k = 'lead'),

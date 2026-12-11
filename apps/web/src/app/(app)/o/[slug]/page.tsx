@@ -31,7 +31,7 @@ const metricsSchema = z.object({
     lost: z.number(),
     won_in_range: z.number(),
   }),
-  stages: z.array(z.object({ kind: z.string(), name: z.string(), count: z.number() })),
+  stages: z.array(z.object({ id: z.string(), kind: z.string(), name: z.string(), count: z.number() })),
   niches: z.array(z.object({ niche: z.string(), count: z.number() })),
   daily: z.array(z.object({ day: z.string(), created: z.number() })),
   sources: z.array(z.object({ source: z.string(), count: z.number() })),
@@ -260,7 +260,7 @@ export default async function DashboardPage({
             <BarList
               label="Leads por estágio"
               emptyText="Nenhum lead no pipeline."
-              items={m.stages.map((s) => ({ key: s.kind, name: s.name, value: s.count, hint: pct(s.count, m.totals.leads) }))}
+              items={m.stages.map((s) => ({ key: s.id, name: s.name, value: s.count, hint: pct(s.count, m.totals.leads) }))}
             />
             <Link href={`${base}/pipeline`} className="mt-4 inline-block text-sm text-primary-text hover:underline">
               Abrir pipeline

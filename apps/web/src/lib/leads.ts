@@ -8,7 +8,8 @@ import { createClient } from "./supabase/server"
 
 export interface StageSummary {
   id: string
-  kind: StageKindEnum
+  /** Nulo nas etapas criadas pela equipe. */
+  kind: StageKindEnum | null
   name: string
   position: number
   color: TagColor

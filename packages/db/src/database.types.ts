@@ -313,7 +313,7 @@ export interface Database {
         Row: {
           id: string
           organization_id: string
-          kind: StageKindEnum
+          kind: StageKindEnum | null
           name: string
           position: number
           color: TagColor
@@ -1088,6 +1088,9 @@ export interface Database {
       client_advanced_editor_ok: { Args: { p_org: string; p_prototype?: string | null }; Returns: boolean }
       set_client_advanced_editor: { Args: { p_prototype: string; p_enable: boolean }; Returns: undefined }
       client_publish_draft: { Args: { p_prototype: string }; Returns: number }
+      create_pipeline_stage: { Args: { p_org: string; p_name: string; p_color?: string }; Returns: string }
+      delete_pipeline_stage: { Args: { p_stage: string; p_target?: string | null }; Returns: undefined }
+      reorder_pipeline_stages: { Args: { p_org: string; p_ids: string[] }; Returns: undefined }
       set_prototype_integration: {
         Args: { p_prototype: string; p_provider: IntegrationProvider; p_id: string | null; p_enabled?: boolean }
         Returns: undefined

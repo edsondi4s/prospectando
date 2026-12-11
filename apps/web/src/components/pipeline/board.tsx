@@ -38,12 +38,14 @@ import { useRouter } from "next/navigation"
 import * as React from "react"
 import { moveCardAction } from "@/server/lead-actions"
 import { ColorBadge, ScoreBadge } from "../leads/lead-badges"
+import { AddStageColumn, StageMenu } from "./stage-controls"
 
 export interface BoardStage {
   id: string
   name: string
   color: TagColor
   total: number
+  fixed: boolean
 }
 
 export interface BoardCard {
@@ -76,12 +78,14 @@ export function PipelineBoard({
   stages,
   cards,
   canWrite,
+  canManageStages = false,
 }: {
   orgId: string
   slug: string
   stages: BoardStage[]
   cards: BoardCard[]
   canWrite: boolean
+  canManageStages?: boolean
 }) {
   const router = useRouter()
   const cardById = React.useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards])
@@ -256,6 +260,7 @@ export function PipelineBoard({
 
   return (
     <DndContext
+      id="pipeline-board"
       sensors={sensors}
       collisionDetection={collision}
       measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
@@ -292,8 +297,10 @@ export function PipelineBoard({
               canWrite={canWrite}
               stages={stages}
               onMove={moveTo}
+              menu={canManageStages ? <StageMenu orgId={orgId} stage={stage} stages={stages} /> : null}
             />
           ))}
+          {canManageStages ? <AddStageColumn orgId={orgId} count={stages.length} /> : null}
         </ol>
       </div>
       <DragOverlay>{active ? <CardView card={active} slug={slug} overlay /> : null}</DragOverlay>
@@ -309,6 +316,7 @@ function Column({
   canWrite,
   stages,
   onMove,
+  menu,
 }: {
   stage: BoardStage
   ids: string[]
@@ -317,6 +325,7 @@ function Column({
   canWrite: boolean
   stages: BoardStage[]
   onMove: (cardId: string, stageId: string) => void
+  menu?: React.ReactNode
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id, disabled: !canWrite })
   const headingId = `stage-${stage.id}`
@@ -334,6 +343,7 @@ function Column({
           </ColorBadge>
           {stage.name}
         </h2>
+        {menu}
       </div>
       <SortableContext id={stage.id} items={ids} strategy={verticalListSortingStrategy} disabled={!canWrite}>
         <ul className="scroll-thin relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain p-2">

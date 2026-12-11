@@ -42,6 +42,7 @@ export default async function PipelinePage({ params }: { params: Promise<{ slug:
     name: s.name,
     color: s.color,
     total: results[i]?.count ?? 0,
+    fixed: s.kind === "new",
   }))
   const cards: BoardCard[] = results.flatMap((r) =>
     (r.data ?? []).map((c) => ({
@@ -56,15 +57,18 @@ export default async function PipelinePage({ params }: { params: Promise<{ slug:
     })),
   )
   const canWrite = can(ctx.role, "leads.write")
+  const canManageStages = can(ctx.role, "org.manage")
 
   return (
     <div className="grid gap-6">
       <PageHeader
         title="Pipeline"
         description={
-          canWrite
-            ? "Arraste os cartões entre estágios ou use o menu de cada cartão. Mudanças ficam no histórico do lead."
-            : "Visualização do funil comercial. Seu papel permite apenas leitura."
+          canManageStages
+            ? "Arraste os cartões entre as etapas. Use o menu de cada etapa para editar, mudar a ordem ou excluir, e a última coluna para criar uma nova."
+            : canWrite
+              ? "Arraste os cartões entre as etapas ou use o menu de cada cartão. Mudanças ficam no histórico do lead."
+              : "Visualização do funil comercial. Seu papel permite apenas leitura."
         }
         actions={
           <Button asChild variant="secondary">
@@ -74,7 +78,7 @@ export default async function PipelinePage({ params }: { params: Promise<{ slug:
           </Button>
         }
       />
-      <PipelineBoard orgId={ctx.org.id} slug={ctx.org.slug} stages={boardStages} cards={cards} canWrite={canWrite} />
+      <PipelineBoard orgId={ctx.org.id} slug={ctx.org.slug} stages={boardStages} cards={cards} canWrite={canWrite} canManageStages={canManageStages} />
     </div>
   )
 }

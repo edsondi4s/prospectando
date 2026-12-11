@@ -30,3 +30,24 @@ end $$;
 
 grant usage on schema tests to anon, authenticated, service_role;
 grant execute on all functions in schema tests to anon, authenticated, service_role;
+
+-- Recria as etapas de sistema (as organizações novas começam só com "Novo lead"),
+-- para os testes das automações que movem o lead entre etapas.
+create or replace function tests.seed_system_stages(p_org uuid)
+returns void language sql security definer set search_path = '' as $$
+  insert into public.pipeline_stages (organization_id, kind, name, position, color)
+  values
+    (p_org, 'analysis', 'Em análise', 2, 'neutral'),
+    (p_org, 'qualified', 'Qualificado', 3, 'primary'),
+    (p_org, 'prototype_in_progress', 'Protótipo em desenvolvimento', 4, 'violet'),
+    (p_org, 'prototype_done', 'Protótipo concluído', 5, 'violet'),
+    (p_org, 'proposal_ready', 'Proposta preparada', 6, 'warning'),
+    (p_org, 'proposal_sent', 'Proposta enviada', 7, 'warning'),
+    (p_org, 'negotiation', 'Em negociação', 8, 'primary'),
+    (p_org, 'won', 'Convertido', 9, 'success'),
+    (p_org, 'site_published', 'Site no ar', 10, 'success'),
+    (p_org, 'lost', 'Perdido', 11, 'danger')
+  on conflict (organization_id, kind) do nothing;
+$$;
+grant usage on schema tests to authenticated;
+grant execute on function tests.seed_system_stages(uuid) to authenticated;

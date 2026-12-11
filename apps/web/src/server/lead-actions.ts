@@ -404,21 +404,65 @@ export async function moveCardAction(input: unknown): Promise<ActionResult<{ sta
   return success({ stageId: row.stage_id, position: Number(row.position) })
 }
 
-const renameStageSchema = z.object({ orgId: uuidSchema, stageId: uuidSchema, name: stageNameSchema })
+const stageColorSchema = z.enum(["neutral", "primary", "success", "warning", "danger", "violet"])
+const updateStageSchema = z.object({ orgId: uuidSchema, stageId: uuidSchema, name: stageNameSchema, color: stageColorSchema })
 
-export async function renameStageAction(input: unknown): Promise<ActionResult<null>> {
-  const parsed = parseInput(renameStageSchema, input)
+export async function updateStageAction(input: unknown): Promise<ActionResult<null>> {
+  const parsed = parseInput(updateStageSchema, input)
   if (!parsed.ok) return parsed.result
   const g = await guard(parsed.data.orgId, "org.manage")
   if (!g.ok) return g.result
   const { data, error } = await g.supabase
     .from("pipeline_stages")
-    .update({ name: parsed.data.name })
+    .update({ name: parsed.data.name, color: parsed.data.color })
     .eq("organization_id", parsed.data.orgId)
     .eq("id", parsed.data.stageId)
     .select("id")
   if (error) return failure(dbErrorMessage(error))
   if (!data?.length) return FORBIDDEN
   revalidateOrg(g.ctx.org.slug)
-  return success(null, "Estágio renomeado.")
+  return success(null, "Etapa atualizada.")
+}
+
+const createStageSchema = z.object({ orgId: uuidSchema, name: stageNameSchema, color: stageColorSchema })
+
+export async function createStageAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  const parsed = parseInput(createStageSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "org.manage")
+  if (!g.ok) return g.result
+  const { data, error } = await g.supabase.rpc("create_pipeline_stage", {
+    p_org: parsed.data.orgId,
+    p_name: parsed.data.name,
+    p_color: parsed.data.color,
+  })
+  if (error || !data) return failure(dbErrorMessage(error))
+  revalidateOrg(g.ctx.org.slug)
+  return success({ id: data }, "Etapa criada.")
+}
+
+const deleteStageSchema = z.object({ orgId: uuidSchema, stageId: uuidSchema, targetId: uuidSchema.nullable() })
+
+export async function deleteStageAction(input: unknown): Promise<ActionResult<null>> {
+  const parsed = parseInput(deleteStageSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "org.manage")
+  if (!g.ok) return g.result
+  const { error } = await g.supabase.rpc("delete_pipeline_stage", { p_stage: parsed.data.stageId, p_target: parsed.data.targetId })
+  if (error) return failure(dbErrorMessage(error))
+  revalidateOrg(g.ctx.org.slug)
+  return success(null, "Etapa excluída.")
+}
+
+const reorderStagesSchema = z.object({ orgId: uuidSchema, ids: z.array(uuidSchema).min(1).max(20) })
+
+export async function reorderStagesAction(input: unknown): Promise<ActionResult<null>> {
+  const parsed = parseInput(reorderStagesSchema, input)
+  if (!parsed.ok) return parsed.result
+  const g = await guard(parsed.data.orgId, "org.manage")
+  if (!g.ok) return g.result
+  const { error } = await g.supabase.rpc("reorder_pipeline_stages", { p_org: parsed.data.orgId, p_ids: parsed.data.ids })
+  if (error) return failure(dbErrorMessage(error))
+  revalidateOrg(g.ctx.org.slug)
+  return success(null, "Ordem das etapas salva.")
 }
