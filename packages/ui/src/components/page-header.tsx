@@ -14,11 +14,11 @@ export function PageHeader({
 }) {
   return (
     <div className={cn("flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", className)}>
-      <div className="grid gap-1">
+      <div className="grid min-w-0 gap-1">
         <h1 className="font-display font-medium tracking-[-0.02em] text-[28px] leading-tight text-balance">{title}</h1>
         {description ? <p className="text-sm text-muted-foreground text-pretty">{description}</p> : null}
       </div>
-      {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   )
 }

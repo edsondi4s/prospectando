@@ -101,7 +101,7 @@ export function StripeConnectCard({ orgId, account, canManage, configured, missi
         </div>
       </CardContent>
       <CardFooter className="flex-wrap items-end gap-3 border-t border-border">
-        <Field id="grace" label="Carência após falha de pagamento" description="Dias que o site continua no ar enquanto o Stripe tenta cobrar de novo." className="w-full max-w-xs">
+        <Field id="grace" label="Carência após falha de pagamento" description="Dias que o site continua no ar enquanto o Stripe tenta cobrar de novo." className="w-full min-w-0 sm:max-w-xs">
           {(p) => (
             <div className="flex gap-2">
               <NativeSelect {...p} value={grace} onChange={(e) => setGrace(e.target.value)} disabled={!canManage}>
@@ -261,6 +261,28 @@ export function PlansCard({ orgId, plans, canManage }: { orgId: string; plans: P
         {plans.length === 0 ? (
           <p className="px-6 pb-6 text-sm text-muted-foreground">Nenhum plano ainda. Crie o primeiro para poder cobrar assinaturas.</p>
         ) : (
+          <>
+          <ul className="divide-y divide-border border-t border-border md:hidden" aria-label="Planos">
+            {plans.map((plan) => (
+              <li key={plan.id} className="flex items-start justify-between gap-3 p-4">
+                <div className="grid min-w-0 gap-1">
+                  <p className="font-medium break-words">{plan.name}</p>
+                  {plan.description ? <p className="text-xs break-words text-muted-foreground">{plan.description}</p> : null}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    <span className="font-medium tabular-nums">{formatPrice(plan.amountCents, plan.interval)}</span>
+                    {plan.setupFeeCents ? <span className="text-xs text-muted-foreground tabular-nums">+ {formatCents(plan.setupFeeCents)} de implantação</span> : null}
+                    {plan.active ? <Badge tone="success">Ativo</Badge> : <Badge>Inativo</Badge>}
+                  </div>
+                </div>
+                {canManage ? (
+                  <Button size="icon-sm" variant="ghost" aria-label={`Editar ${plan.name}`} onClick={() => openWith(plan)}>
+                    <Pencil aria-hidden />
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -292,6 +314,8 @@ export function PlansCard({ orgId, plans, canManage }: { orgId: string; plans: P
               ))}
             </TableBody>
           </Table>
+          </div>
+          </>
         )}
       </CardContent>
       {open ? <PlanDialog key={editing?.id ?? "new"} orgId={orgId} plan={editing} open={open} onOpenChange={setOpen} /> : null}

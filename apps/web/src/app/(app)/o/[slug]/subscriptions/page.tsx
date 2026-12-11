@@ -87,7 +87,7 @@ export default async function SubscriptionsPage({
   }
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-6 [&>*]:min-w-0">
       <PageHeader
         title="Assinaturas"
         description="Sites assinados pelos clientes. O site fica no ar enquanto a assinatura está em dia ou dentro da carência."
@@ -117,12 +117,12 @@ export default async function SubscriptionsPage({
             </Button>
           ))}
         </nav>
-        <form role="search" className="flex gap-2">
+        <form role="search" className="flex w-full gap-2 sm:w-auto">
           {filter.key !== "todas" ? <input type="hidden" name="status" value={filter.key} /> : null}
           <label className="sr-only" htmlFor="sub-q">
             Buscar cliente
           </label>
-          <Input id="sub-q" name="q" defaultValue={q} placeholder="Nome ou e-mail do cliente" className="h-9 sm:w-64" />
+          <Input id="sub-q" name="q" defaultValue={q} placeholder="Nome ou e-mail do cliente" className="h-9 min-w-0 flex-1 sm:w-64 sm:flex-none" />
           <Button type="submit" size="sm" variant="secondary">
             Buscar
           </Button>
@@ -131,6 +131,53 @@ export default async function SubscriptionsPage({
 
       <Card>
         {data && data.length > 0 ? (
+          <>
+          <ul className="divide-y divide-border md:hidden" aria-label="Assinaturas">
+            {data.map((s) => {
+              const live = subscriptionLive(s, now)
+              const ended = s.status === "canceled" || s.status === "incomplete_expired"
+              const inGrace = live && s.status !== "active" && s.status !== "trialing"
+              return (
+                <li key={s.id} className="grid gap-2 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{s.customer_name || s.lead?.name || "—"}</div>
+                      <div className="truncate text-xs text-muted-foreground">{s.customer_email ?? ""}</div>
+                    </div>
+                    {s.status === "pending" ? null : (
+                      <SubscriptionActions
+                        orgId={ctx.org.id}
+                        subscriptionId={s.id}
+                        canManage={canManage}
+                        cancelScheduled={s.cancel_at_period_end}
+                        ended={ended}
+                        invoiceUrl={invoiceUrl.get(s.id) ?? null}
+                      />
+                    )}
+                  </div>
+                  <Link className="truncate text-sm hover:underline" href={`${base}/prototypes/${s.prototype_id}`}>
+                    {s.prototype?.name ?? "Protótipo"}
+                    {s.plan?.name ? <span className="text-muted-foreground"> · {s.plan.name}</span> : null}
+                  </Link>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+                    <Badge tone={SUBSCRIPTION_TONES[s.status]}>{SUBSCRIPTION_LABELS[s.status]}</Badge>
+                    <span className="font-medium tabular-nums">{formatPrice(s.amount_cents, s.billing_interval)}</span>
+                    {!ended && !s.cancel_at_period_end && s.current_period_end ? (
+                      <span className="text-xs text-muted-foreground">Próxima cobrança {date.format(new Date(s.current_period_end))}</span>
+                    ) : null}
+                  </div>
+                  {inGrace && s.grace_until ? (
+                    <span className="text-xs text-muted-foreground">No ar até {date.format(new Date(s.grace_until))}</span>
+                  ) : s.cancel_at_period_end && !ended ? (
+                    <span className="text-xs text-muted-foreground">Cancela no fim do período</span>
+                  ) : !live && s.activated_at && !ended ? (
+                    <span className="text-xs text-danger-text">Site fora do ar</span>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -208,6 +255,8 @@ export default async function SubscriptionsPage({
               })}
             </TableBody>
           </Table>
+          </div>
+          </>
         ) : (
           <EmptyState
             icon={<Repeat />}

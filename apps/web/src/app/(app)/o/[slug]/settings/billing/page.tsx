@@ -32,7 +32,7 @@ export default async function BillingSettingsPage({
   const canManage = can(ctx.role, "billing.manage")
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-6 [&>*]:min-w-0">
       <PageHeader title="Pagamentos" description="Receba as assinaturas dos sites dos seus clientes pelo Stripe." />
       <StripeConnectCard
         orgId={ctx.org.id}

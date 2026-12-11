@@ -16,7 +16,7 @@ export default async function SettingsLayout({ params, children }: { params: Pro
     ...(can(ctx.role, "audit.read") ? [{ href: `${base}/audit`, label: "Auditoria" }] : []),
   ]
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-6 [&>*]:min-w-0">
       <SettingsTabs tabs={tabs} />
       {children}
     </div>

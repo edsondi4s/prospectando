@@ -43,7 +43,7 @@ export default async function GuidelinesPage({ params }: { params: Promise<{ slu
   }))
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-8 [&>*]:min-w-0">
       <PageHeader
         title="Diretrizes de IA"
         description="Orientações e skills (.md) que a IA segue ao criar protótipos: estilo visual, tom de voz, estrutura das páginas. Valem para as próximas gerações por IA; o modelo pronto não usa diretrizes."

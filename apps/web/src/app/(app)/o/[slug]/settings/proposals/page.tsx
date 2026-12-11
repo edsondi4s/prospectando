@@ -18,7 +18,7 @@ export default async function ProposalTemplatesPage({ params }: { params: Promis
     .order("is_default", { ascending: false })
     .order("name")
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-6 [&>*]:min-w-0">
       <PageHeader title="Modelos de proposta" description="Textos usados ao enviar a proposta por e-mail ou WhatsApp. Use as variáveis para personalizar." />
       <ProposalTemplatesManager
         orgId={ctx.org.id}

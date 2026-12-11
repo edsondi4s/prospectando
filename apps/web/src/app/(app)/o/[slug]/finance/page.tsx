@@ -69,7 +69,7 @@ export default async function FinancePage({ params }: { params: Promise<{ slug: 
   const diff = f.receivedThisMonthCents - f.receivedLastMonthCents
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-6 [&>*]:min-w-0">
       <PageHeader
         title="Financeiro"
         description="Receita das assinaturas de sites, conciliada com o Stripe. Valores brutos, antes das taxas do Stripe."
@@ -121,6 +121,34 @@ export default async function FinancePage({ params }: { params: Promise<{ slug: 
           <CardTitle>Faturas recentes</CardTitle>
         </CardHeader>
         {recent.length > 0 ? (
+          <>
+          <ul className="divide-y divide-border border-t border-border md:hidden" aria-label="Faturas recentes">
+            {recent.map((inv) => (
+              <li key={inv.id} className="grid gap-1.5 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{inv.subscription?.customer_name || "—"}</div>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {inv.subscription?.prototype?.name ?? inv.subscription?.customer_email ?? ""}
+                    </div>
+                  </div>
+                  <span className="shrink-0 font-medium tabular-nums">
+                    {formatCents(inv.status === "paid" ? inv.amount_paid_cents : inv.amount_due_cents)}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <Badge tone={INVOICE_TONES[inv.status]}>{INVOICE_LABELS[inv.status]}</Badge>
+                  <span className="tabular-nums">{date.format(new Date(inv.paid_at ?? inv.created_at))}</span>
+                  {inv.hosted_invoice_url ? (
+                    <a className="text-foreground hover:underline" href={inv.hosted_invoice_url} target="_blank" rel="noreferrer">
+                      Ver fatura {inv.number ?? ""}
+                    </a>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -168,6 +196,8 @@ export default async function FinancePage({ params }: { params: Promise<{ slug: 
               ))}
             </TableBody>
           </Table>
+          </div>
+          </>
         ) : (
           <EmptyState icon={<ReceiptText />} title="Nenhuma fatura ainda" description="As faturas aparecem aqui quando o Stripe cobra as assinaturas." />
         )}

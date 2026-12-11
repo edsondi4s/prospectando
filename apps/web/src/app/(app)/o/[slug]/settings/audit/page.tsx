@@ -52,10 +52,28 @@ export default async function AuditPage({
   const totalPages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE))
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-8 [&>*]:min-w-0">
       <PageHeader title="Auditoria" description="Registro imutável das ações administrativas da organização." />
       <Card>
         {data && data.length > 0 ? (
+          <>
+          <ul className="divide-y divide-border md:hidden" aria-label="Eventos de auditoria">
+            {data.map((row) => {
+              const details = summarize(row.metadata)
+              return (
+                <li key={row.id} className="grid gap-1 p-4">
+                  <div className="font-medium">{AUDIT_ACTION_LABELS[row.action] ?? row.action}</div>
+                  <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                    <span className="tabular-nums">{dateTime.format(new Date(row.created_at))}</span>
+                    <span aria-hidden>·</span>
+                    <span className="min-w-0 truncate">{row.actor?.full_name || row.actor?.email || "Sistema"}</span>
+                  </div>
+                  {details ? <p className="text-xs break-words text-muted-foreground">{details}</p> : null}
+                </li>
+              )
+            })}
+          </ul>
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -78,12 +96,14 @@ export default async function AuditPage({
               ))}
             </TableBody>
           </Table>
+          </div>
+          </>
         ) : (
           <EmptyState icon={<ScrollText />} title="Nenhum evento registrado" />
         )}
       </Card>
       {totalPages > 1 ? (
-        <nav aria-label="Paginação" className="flex items-center justify-between text-sm text-muted-foreground">
+        <nav aria-label="Paginação" className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
           <span>
             Página {page} de {totalPages}
           </span>

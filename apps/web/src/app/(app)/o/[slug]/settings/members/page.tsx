@@ -43,7 +43,7 @@ export default async function MembersPage({ params }: { params: Promise<{ slug: 
   const adminCount = (members ?? []).filter((m) => m.role === "admin").length
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-8 [&>*]:min-w-0">
       <PageHeader
         title="Membros"
         description="Pessoas com acesso à organização e seus papéis."
