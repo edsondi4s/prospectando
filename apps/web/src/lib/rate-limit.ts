@@ -49,6 +49,8 @@ export const LIMITS = {
   // Abrir o pagamento a partir do link do protótipo (público).
   checkout: { limit: 10, windowMs: 10 * 60_000 },
   proposal: { limit: 60, windowMs: 60 * 60_000 },
+  // Formulário público "Crie seu site": poucos envios por IP.
+  intake: { limit: 5, windowMs: 60 * 60_000 },
 } as const
 
 export type LimitName = keyof typeof LIMITS

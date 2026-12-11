@@ -202,4 +202,5 @@ export const SOURCE_LABELS: Record<string, string> = {
   instagram: "Instagram",
   manual: "Manual",
   import: "Importação",
+  form: "Formulário",
 }

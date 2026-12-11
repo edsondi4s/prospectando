@@ -8,7 +8,7 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type OrgRoleEnum = "admin" | "manager" | "developer" | "sales"
-export type LeadSourceEnum = "google_places" | "openstreetmap" | "instagram" | "manual" | "import"
+export type LeadSourceEnum = "google_places" | "openstreetmap" | "instagram" | "manual" | "import" | "form"
 export type StageKindEnum =
   | "new"
   | "analysis"
@@ -530,6 +530,20 @@ export interface Database {
         Update: never
         Relationships: []
       }
+      intake_forms: {
+        Row: {
+          organization_id: string
+          enabled: boolean
+          plan_id: string | null
+          headline: string | null
+          intro: string | null
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       billing_plans: {
         Row: {
           id: string
@@ -998,6 +1012,24 @@ export interface Database {
           p_trial_days?: number
         }
         Returns: string
+      }
+      save_intake_form: {
+        Args: { p_org: string; p_enabled: boolean; p_plan: string | null; p_headline: string; p_intro: string }
+        Returns: undefined
+      }
+      public_intake_form: { Args: { p_slug: string }; Returns: Json }
+      public_intake_submit: {
+        Args: {
+          p_slug: string
+          p_lead: Json
+          p_document: Json
+          p_audit: Json
+          p_link_id: string
+          p_token: string
+          p_ciphertext: string
+          p_consent: Json
+        }
+        Returns: Json
       }
       set_billing_grace_days: { Args: { p_org: string; p_days: number }; Returns: undefined }
       set_prototype_billing: { Args: { p_prototype: string; p_plan: string | null; p_required: boolean }; Returns: undefined }

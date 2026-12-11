@@ -41,6 +41,10 @@ export interface StarterLead {
   state?: string | null
   rating?: number | null
   ratings_count?: number | null
+  /** Textos do próprio negócio (formulário "Crie seu site"); substituem os do segmento. */
+  slogan?: string | null
+  about?: string | null
+  services?: readonly string[] | null
 }
 
 interface Item {
@@ -630,6 +634,24 @@ function faqOf(business: SiteDocument["business"], preset: Preset, hasPhone: boo
   }
 }
 
+/**
+ * Textos informados pelo próprio negócio: slogan, apresentação e serviços.
+ * Os serviços ganham ícone e descrição do segmento (sem prometer preços).
+ */
+function withOwnTexts(preset: Preset, lead: StarterLead): Preset {
+  const slogan = clip(lead.slogan, 200)
+  const about = clip(lead.about, 600)
+  const names = (lead.services ?? []).map((v) => clip(v, 80)).filter((v): v is string => Boolean(v)).slice(0, 8)
+  const items =
+    names.length >= 2
+      ? names.map((title, i) => {
+          const base = preset.items[i % preset.items.length]
+          return { title, description: "Fale com a equipe para saber detalhes, valores e disponibilidade.", icon: base?.icon ?? "check" }
+        })
+      : preset.items
+  return { ...preset, ...(slogan ? { sub: slogan } : {}), ...(about ? { about } : {}), items }
+}
+
 /** Layout do modelo pronto: duas composições distintas, ajustadas à fonte e às sombras do tema. */
 function starterLayout(seed: ThemeSeed, variant: number): Layout {
   const headings: Layout["headings"] = seed.heading === "oswald" ? "uppercase" : "normal"
@@ -653,7 +675,7 @@ export function buildStarterSite(
   const plan = template.plan
   const business = businessOf(lead)
   const hasPhone = (business.phone?.replace(/\D/g, "").length ?? 0) >= 10
-  const preset = hasPhone ? starterPresetFor(lead) : withoutWhatsApp(starterPresetFor(lead))
+  const preset = withOwnTexts(hasPhone ? starterPresetFor(lead) : withoutWhatsApp(starterPresetFor(lead)), lead)
   const v = variantOf(lead.name)
   const seed = template.seed ?? preset.themes[v]
   const name = business.name

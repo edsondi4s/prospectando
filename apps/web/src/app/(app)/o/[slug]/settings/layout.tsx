@@ -13,6 +13,7 @@ export default async function SettingsLayout({ params, children }: { params: Pro
     { href: `${base}/guidelines`, label: "Diretrizes de IA" },
     ...(can(ctx.role, "proposals.send") ? [{ href: `${base}/proposals`, label: "Modelos de proposta" }] : []),
     ...(can(ctx.role, "billing.read") ? [{ href: `${base}/billing`, label: "Pagamentos" }] : []),
+    ...(can(ctx.role, "billing.read") ? [{ href: `${base}/intake`, label: "Formulário" }] : []),
     ...(can(ctx.role, "audit.read") ? [{ href: `${base}/audit`, label: "Auditoria" }] : []),
   ]
   return (

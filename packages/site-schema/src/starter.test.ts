@@ -261,3 +261,27 @@ describe("abertura em carrossel (modelo Panorama)", () => {
     expect(new Set(urls).size).toBe(urls.length)
   })
 })
+
+describe("buildStarterSite com textos do próprio negócio", () => {
+  it("usa slogan, apresentação e serviços informados", () => {
+    const doc = buildStarterSite({
+      name: "Pizzaria Bella",
+      niche: "Pizzaria",
+      phone_display: "(85) 99999-0000",
+      city: "Fortaleza",
+      slogan: "A melhor massa fina da cidade",
+      about: "Desde 2010 servimos pizzas artesanais no forno a lenha.",
+      services: ["Pizza margherita", "Pizza calabresa", "Entrega rápida"],
+    })
+    const json = JSON.stringify(doc)
+    expect(json).toContain("A melhor massa fina da cidade")
+    expect(json).toContain("Desde 2010 servimos pizzas artesanais")
+    expect(json).toContain("Pizza calabresa")
+    expect(parseSiteDocument(JSON.parse(json)).ok).toBe(true)
+  })
+
+  it("ignora lista de serviços com menos de dois itens", () => {
+    const doc = buildStarterSite({ name: "Pizzaria Bella", niche: "Pizzaria", services: ["Só um"] })
+    expect(JSON.stringify(doc)).not.toContain("Só um")
+  })
+})
