@@ -118,7 +118,7 @@ function hasCatalogSection(site: z.infer<typeof siteSchema>): boolean {
 
 function SiteTab({ site, catalog }: { site: z.infer<typeof siteSchema>; catalog: ReturnType<typeof catalogEntries> }) {
   if (!site.publishedVersionId || !site.document) {
-    return <Alert tone="info">O site ainda não foi publicado pela agência. Assim que ele estiver no ar, você poderá editar os textos, as fotos e os dados de contato aqui. O catálogo já pode ser preenchido.</Alert>
+    return <Alert tone="info">O site ainda não está no ar. Ele é publicado automaticamente assim que o pagamento da assinatura é confirmado; depois disso, você poderá editar os textos, as fotos e os dados de contato aqui. O catálogo já pode ser preenchido.</Alert>
   }
   const doc = snapshotDocument(site.document, site.prototypeId)
   if (!doc) return <Alert tone="danger">Não foi possível abrir o site. Fale com a agência.</Alert>
@@ -127,7 +127,7 @@ function SiteTab({ site, catalog }: { site: z.infer<typeof siteSchema>; catalog:
 
 async function DashboardTab({ site, days: daysParam, page, device, url }: { site: z.infer<typeof siteSchema>; days?: string; page?: string; device?: string; url: string | null }) {
   if (!site.publishedVersionId) {
-    return <Alert tone="info">As métricas começam a aparecer quando o site for publicado pela agência.</Alert>
+    return <Alert tone="info">As métricas começam a aparecer quando o site estiver no ar (ele é publicado automaticamente assim que o pagamento é confirmado).</Alert>
   }
   const days = RANGES.find((r) => String(r) === daysParam) ?? 30
   const doc = site.document ? snapshotDocument(site.document, site.prototypeId) : null

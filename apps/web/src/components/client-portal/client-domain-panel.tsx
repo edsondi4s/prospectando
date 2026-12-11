@@ -54,7 +54,7 @@ export function ClientDomainPanel({
 
   return (
     <div className="grid gap-4">
-      {!published ? <Alert tone="info">O site ainda não foi publicado. Você já pode preparar o domínio; ele passa a abrir o site assim que a agência publicar.</Alert> : null}
+      {!published ? <Alert tone="info">O site ainda não foi publicado. Você já pode preparar o domínio; o site vai para o ar automaticamente quando o pagamento da assinatura for confirmado.</Alert> : null}
 
       <Card>
         <CardHeader>
