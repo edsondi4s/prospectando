@@ -538,6 +538,7 @@ export interface Database {
           description: string
           amount_cents: number
           setup_fee_cents: number
+          trial_days: number
           currency: string
           billing_interval: BillingInterval
           active: boolean
@@ -566,6 +567,7 @@ export interface Database {
           customer_email: string | null
           current_period_end: string | null
           cancel_at_period_end: boolean
+          trial_end: string | null
           canceled_at: string | null
           activated_at: string | null
           grace_until: string | null
@@ -993,6 +995,7 @@ export interface Database {
           p_setup_fee_cents: number
           p_interval: BillingInterval
           p_active: boolean
+          p_trial_days?: number
         }
         Returns: string
       }
@@ -1028,6 +1031,7 @@ export interface Database {
       billing_release_event: { Args: { p_event: string }; Returns: undefined }
       billing_sync_subscription: { Args: { p_account: string; p_data: Json }; Returns: string }
       billing_sync_subscription_by: { Args: { p_actor: string | null; p_account: string; p_data: Json }; Returns: string }
+      billing_trial_will_end: { Args: { p_account: string; p_subscription: string }; Returns: undefined }
       client_subscription: { Args: { p_prototype: string }; Returns: Json }
       list_notifications: {
         Args: { p_org: string; p_limit?: number }

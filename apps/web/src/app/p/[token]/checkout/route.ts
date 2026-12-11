@@ -29,6 +29,7 @@ const targetSchema = z.object({
     amountCents: z.number().int().positive(),
     setupFeeCents: z.number().int().min(0),
     interval: z.enum(["month", "year"]),
+    trialDays: z.number().int().min(0).max(30).default(0),
   }),
 })
 
@@ -69,7 +70,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   if (t.live) return back(page, "ativa")
 
   const fee = serverEnv().STRIPE_PLATFORM_FEE_PERCENT
+  const trial = t.plan.trialDays
   const metadata = { prototypeId: t.prototypeId, planId: t.plan.id, organizationId: t.organizationId }
+  // Com teste grátis a taxa de implantação não entra no checkout (seria cobrada
+  // hoje): o webhook a acrescenta na primeira fatura depois do teste.
+  const deferredFee: Record<string, string> = trial > 0 && t.plan.setupFeeCents > 0 ? { setupFeeCents: String(t.plan.setupFeeCents) } : {}
   try {
     const session = await stripe.checkout.sessions.create(
       {
@@ -86,14 +91,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
             },
           },
           // Taxa de implantação: cobrada uma vez, na primeira fatura.
-          ...(t.plan.setupFeeCents > 0
+          ...(t.plan.setupFeeCents > 0 && trial === 0
             ? [{ quantity: 1, price_data: { currency: "brl", unit_amount: t.plan.setupFeeCents, product_data: { name: "Implantação do site" } } }]
             : []),
         ],
         ...(t.email && emailSchema.safeParse(t.email).success ? { customer_email: t.email } : {}),
         billing_address_collection: "auto",
         metadata,
-        subscription_data: { metadata, ...(fee > 0 ? { application_fee_percent: fee } : {}) },
+        subscription_data: {
+          metadata: { ...metadata, ...deferredFee },
+          ...(fee > 0 ? { application_fee_percent: fee } : {}),
+          // Teste grátis: cartão obrigatório; sem cartão válido no fim, a assinatura é cancelada.
+          ...(trial > 0 ? { trial_period_days: trial, trial_settings: { end_behavior: { missing_payment_method: "cancel" as const } } } : {}),
+        },
+        ...(trial > 0 ? { payment_method_collection: "always" as const } : {}),
         // Depois de pagar: o cliente cria a senha do painel do site.
         success_url: `${new URL(page).origin}/ativar?site=${t.prototypeId}&s={CHECKOUT_SESSION_ID}`,
         cancel_url: `${page}?assinatura=cancelada`,

@@ -49,7 +49,7 @@ export default async function SubscriptionsPage({
   let query = supabase
     .from("subscriptions")
     .select(
-      "id, status, amount_cents, billing_interval, customer_name, customer_email, current_period_end, cancel_at_period_end, canceled_at, activated_at, grace_until, created_at, prototype_id, lead_id, prototype:prototypes(name, site_slug), lead:leads(name), plan:billing_plans(name)",
+      "id, status, amount_cents, billing_interval, customer_name, customer_email, current_period_end, trial_end, cancel_at_period_end, canceled_at, activated_at, grace_until, created_at, prototype_id, lead_id, prototype:prototypes(name, site_slug), lead:leads(name), plan:billing_plans(name)",
     )
     .eq("organization_id", ctx.org.id)
     .in("status", filter.statuses)
@@ -170,6 +170,8 @@ export default async function SubscriptionsPage({
                     <span className="text-xs text-muted-foreground">No ar até {date.format(new Date(s.grace_until))}</span>
                   ) : s.cancel_at_period_end && !ended ? (
                     <span className="text-xs text-muted-foreground">Cancela no fim do período</span>
+                  ) : s.status === "trialing" && s.trial_end ? (
+                    <span className="text-xs text-muted-foreground">Teste grátis até {date.format(new Date(s.trial_end))}</span>
                   ) : !live && s.activated_at && !ended ? (
                     <span className="text-xs text-danger-text">Site fora do ar</span>
                   ) : null}
@@ -227,6 +229,8 @@ export default async function SubscriptionsPage({
                           <span className="text-xs text-muted-foreground">No ar até {date.format(new Date(s.grace_until))}</span>
                         ) : s.cancel_at_period_end && !ended ? (
                           <span className="text-xs text-muted-foreground">Cancela no fim do período</span>
+                        ) : s.status === "trialing" && s.trial_end ? (
+                          <span className="text-xs text-muted-foreground">Teste grátis até {date.format(new Date(s.trial_end))}</span>
                         ) : !live && s.activated_at && !ended ? (
                           <span className="text-xs text-danger-text">Site fora do ar</span>
                         ) : null}

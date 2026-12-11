@@ -68,7 +68,7 @@ const load = cache(async (token: string): Promise<Shared | null | "rate_limited"
 
 const offerSchema = z.object({
   live: z.boolean(),
-  plan: z.object({ name: z.string(), amountCents: z.number(), setupFeeCents: z.number(), interval: z.enum(["month", "year"]) }),
+  plan: z.object({ name: z.string(), amountCents: z.number(), setupFeeCents: z.number(), interval: z.enum(["month", "year"]), trialDays: z.number().default(0) }),
 })
 
 /** Plano oferecido no link (só com Stripe conectado e plano escolhido); null = sem botão. */

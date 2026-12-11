@@ -38,6 +38,7 @@ export function subscriptionPayload(
     interval,
     periodEnd,
     cancelAtPeriodEnd: sub.cancel_at_period_end,
+    trialEnd: sub.trial_end ?? null,
     canceledAt: sub.canceled_at ?? null,
     name: extra.name ?? null,
     email: extra.email ?? null,

@@ -58,6 +58,7 @@ export default async function BillingSettingsPage({
           setupFeeCents: p.setup_fee_cents,
           interval: p.billing_interval,
           active: p.active,
+          trialDays: p.trial_days,
         }))}
       />
     </div>

@@ -132,6 +132,7 @@ const planSchema = z.object({
   setupFeeCents: z.number().int().min(0).max(10_000_000).default(0),
   interval: z.enum(["month", "year"]),
   active: z.boolean().default(true),
+  trialDays: z.number().int().min(0, "Use de 0 a 30 dias.").max(30, "Use de 0 a 30 dias.").default(0),
 })
 
 export async function savePlanAction(input: unknown): Promise<ActionResult<{ id: string }>> {
@@ -151,6 +152,7 @@ export async function savePlanAction(input: unknown): Promise<ActionResult<{ id:
     p_setup_fee_cents: d.setupFeeCents,
     p_interval: d.interval,
     p_active: d.active,
+    p_trial_days: d.trialDays,
   })
   if (error || !data) return failure(dbErrorMessage(error), { code: toDbErrorCode(error) })
   revalidatePath(`/o/${ctx.org.slug}/settings/billing`)

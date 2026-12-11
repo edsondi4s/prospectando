@@ -16,6 +16,7 @@ export interface ClientSubscription {
   interval: string
   currentPeriodEnd: string | null
   cancelAtPeriodEnd: boolean
+  trialEnd?: string | null
   canceledAt: string | null
   planName: string | null
 }
@@ -73,7 +74,9 @@ export function ClientSubscriptionCard({ prototypeId, agencyName, subscription }
             ? `A assinatura foi encerrada${date(s.canceledAt) ? ` em ${date(s.canceledAt)}` : ""}. Para voltar a ter o site no ar, fale com ${agencyName}.`
             : s.cancelAtPeriodEnd
               ? `Você pediu o cancelamento. O site continua no ar até ${periodEnd ?? "o fim do período já pago"} e não haverá novas cobranças.`
-              : periodEnd
+              : s.status === "trialing" && date(s.trialEnd ?? null)
+                ? `Teste grátis até ${date(s.trialEnd ?? null)}. A primeira cobrança acontece nesse dia, no cartão cadastrado. Cancele antes disso para não ser cobrado.`
+                : periodEnd
                 ? `Próxima cobrança em ${periodEnd}.`
                 : "Assinatura em dia."}
         </p>

@@ -45,7 +45,32 @@ async function syncSubscription(admin: Admin, stripe: Stripe, account: string, s
   await rpcOrThrow(admin.rpc("billing_sync_subscription", { p_account: account, p_data: subscriptionPayload(sub, extra) }))
 }
 
+/**
+ * Teste grátis com taxa de implantação: a taxa não entra no checkout (seria
+ * cobrada no primeiro dia). Ela é acrescentada à primeira fatura depois do
+ * teste, enquanto essa fatura ainda é rascunho (~1 h antes da cobrança).
+ */
+async function addDeferredSetupFee(stripe: Stripe, account: string, invoice: Stripe.Invoice, subscriptionId: string) {
+  if (invoice.status !== "draft" || invoice.billing_reason !== "subscription_cycle" || !invoice.id) return
+  const sub = await stripe.subscriptions.retrieve(subscriptionId, {}, { stripeAccount: account })
+  const cents = Number.parseInt(sub.metadata.setupFeeCents ?? "", 10)
+  if (!Number.isInteger(cents) || cents <= 0 || sub.metadata.setupFeeBilled) return
+  const customer = typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id
+  if (!customer) return
+  await stripe.invoiceItems.create(
+    { customer, invoice: invoice.id, amount: cents, currency: invoice.currency, description: "Implantação do site" },
+    { stripeAccount: account, idempotencyKey: `setup-fee-${subscriptionId}` },
+  )
+  await stripe.subscriptions.update(subscriptionId, { metadata: { setupFeeBilled: invoice.id } }, { stripeAccount: account })
+}
+
 async function handle(event: Stripe.Event, admin: Admin, stripe: Stripe, account: string): Promise<boolean> {
+  if (event.type === "customer.subscription.trial_will_end") {
+    const sub = event.data.object
+    await syncSubscription(admin, stripe, account, sub.id)
+    await rpcOrThrow(admin.rpc("billing_trial_will_end", { p_account: account, p_subscription: sub.id }))
+    return false
+  }
   if (event.type === "account.updated") {
     // Conta criada pela API v2: a situação vem da própria conta, consultada na hora.
     const flags = await fetchAccountFlags(stripe, account)
@@ -73,6 +98,7 @@ async function handle(event: Stripe.Event, admin: Admin, stripe: Stripe, account
     const invoice = event.data.object as Stripe.Invoice
     const subscriptionId = invoiceSubscriptionId(invoice)
     if (!subscriptionId) return false
+    if (event.type === "invoice.created") await addDeferredSetupFee(stripe, account, invoice, subscriptionId)
     // A assinatura primeiro (a fatura se liga a ela), depois a fatura.
     if (event.type === "invoice.paid" || event.type === "invoice.payment_failed") await syncSubscription(admin, stripe, account, subscriptionId)
     const payload = invoicePayload(invoice)

@@ -27,6 +27,7 @@ export interface PlanView {
   setupFeeCents: number
   interval: BillingInterval
   active: boolean
+  trialDays: number
 }
 
 export interface AccountView {
@@ -149,6 +150,7 @@ function PlanDialog({ orgId, plan, open, onOpenChange }: { orgId: string; plan: 
     setup: plan && plan.setupFeeCents > 0 ? centsToInput(plan.setupFeeCents) : "",
     interval: plan?.interval ?? ("month" as BillingInterval),
     active: plan?.active ?? true,
+    trial: String(plan?.trialDays ?? 0),
   })
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }))
 
@@ -160,6 +162,7 @@ function PlanDialog({ orgId, plan, open, onOpenChange }: { orgId: string; plan: 
     const errs: Record<string, string> = {}
     if (amountCents === null) errs.amountCents = "Valor inválido."
     if (setupFeeCents === null) errs.setupFeeCents = "Valor inválido."
+    const trialDays = Number(form.trial)
     setFieldErrors(errs)
     if (Object.keys(errs).length) return
     startTransition(async () => {
@@ -172,6 +175,7 @@ function PlanDialog({ orgId, plan, open, onOpenChange }: { orgId: string; plan: 
         setupFeeCents,
         interval: form.interval,
         active: form.active,
+        trialDays,
       })
       if (r.ok) {
         toast.success(r.message ?? "Salvo.")
@@ -212,9 +216,22 @@ function PlanDialog({ orgId, plan, open, onOpenChange }: { orgId: string; plan: 
               )}
             </Field>
           </div>
-          <Field id="plan-setup" label="Taxa de implantação (R$, opcional)" description="Cobrada uma vez, junto com o primeiro pagamento." error={fieldErrors.setupFeeCents}>
-            {(p) => <Input {...p} inputMode="decimal" value={form.setup} onChange={(e) => set("setup", e.target.value)} placeholder="0,00" />}
-          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field id="plan-setup" label="Taxa de implantação (R$)" description="Opcional. Cobrada uma vez, no primeiro pagamento." error={fieldErrors.setupFeeCents}>
+              {(p) => <Input {...p} inputMode="decimal" value={form.setup} onChange={(e) => set("setup", e.target.value)} placeholder="0,00" />}
+            </Field>
+            <Field id="plan-trial" label="Teste grátis" description="Cartão obrigatório; a cobrança começa no fim do teste." error={fieldErrors.trialDays}>
+              {(p) => (
+                <NativeSelect {...p} value={form.trial} onChange={(e) => set("trial", e.target.value)}>
+                  {[0, 3, 7, 14, 30].map((d) => (
+                    <option key={d} value={d}>
+                      {d === 0 ? "Sem teste" : `${String(d)} dias`}
+                    </option>
+                  ))}
+                </NativeSelect>
+              )}
+            </Field>
+          </div>
           <label className="flex items-center justify-between gap-4 rounded-md border border-border p-3 text-sm">
             <span>
               <span className="font-medium">Plano ativo</span>
@@ -271,6 +288,7 @@ export function PlansCard({ orgId, plans, canManage }: { orgId: string; plans: P
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                     <span className="font-medium tabular-nums">{formatPrice(plan.amountCents, plan.interval)}</span>
                     {plan.setupFeeCents ? <span className="text-xs text-muted-foreground tabular-nums">+ {formatCents(plan.setupFeeCents)} de implantação</span> : null}
+                    {plan.trialDays > 0 ? <Badge tone="primary">{plan.trialDays} dias grátis</Badge> : null}
                     {plan.active ? <Badge tone="success">Ativo</Badge> : <Badge>Inativo</Badge>}
                   </div>
                 </div>
@@ -297,7 +315,10 @@ export function PlansCard({ orgId, plans, canManage }: { orgId: string; plans: P
               {plans.map((plan) => (
                 <TableRow key={plan.id}>
                   <TableCell>
-                    <p className="font-medium">{plan.name}</p>
+                    <p className="font-medium">
+                      {plan.name}
+                      {plan.trialDays > 0 ? <Badge tone="primary" className="ml-2 align-middle">{plan.trialDays} dias grátis</Badge> : null}
+                    </p>
                     {plan.description ? <p className="text-xs text-muted-foreground">{plan.description}</p> : null}
                   </TableCell>
                   <TableCell className="whitespace-nowrap tabular-nums">{formatPrice(plan.amountCents, plan.interval)}</TableCell>

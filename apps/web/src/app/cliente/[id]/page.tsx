@@ -242,6 +242,7 @@ const subscriptionSchema = z.object({
   interval: z.string(),
   currentPeriodEnd: z.string().nullable(),
   cancelAtPeriodEnd: z.boolean(),
+  trialEnd: z.string().nullable().optional(),
   canceledAt: z.string().nullable(),
   planName: z.string().nullable(),
 })
