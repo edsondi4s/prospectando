@@ -43,6 +43,16 @@ const serverSchema = z.object({
     .optional()
     .or(z.literal("").transform(() => undefined)),
   /**
+   * Cadastro automático dos domínios personalizados no projeto da Vercel
+   * (API oficial). Só no servidor. Sem token/projeto, o cadastro é manual.
+   * VERCEL_DOMAIN_GIT_BRANCH liga o domínio a uma branch (ex.: develop no dev);
+   * no Preview da Vercel, o padrão é a branch do próprio deploy.
+   */
+  VERCEL_API_TOKEN: z.string().regex(/^[A-Za-z0-9_-]{16,200}$/).optional().catch(undefined),
+  VERCEL_PROJECT_ID: z.string().regex(/^[A-Za-z0-9_.-]{3,100}$/).optional().catch(undefined),
+  VERCEL_TEAM_ID: z.string().regex(/^[A-Za-z0-9_-]{3,100}$/).optional().catch(undefined),
+  VERCEL_DOMAIN_GIT_BRANCH: z.string().regex(/^[A-Za-z0-9._/-]{1,100}$/).optional().catch(undefined),
+  /**
    * Assinaturas dos sites (Stripe Connect). Só no servidor. A chave secreta é
    * da conta da plataforma; cada organização conecta a própria conta Stripe.
    */

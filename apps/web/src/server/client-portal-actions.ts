@@ -3,6 +3,7 @@
 import { dbErrorMessage, toDbErrorCode } from "@leadstudio/db"
 import { applyClientEdits, ClientEditError, parseSiteDocument } from "@leadstudio/site-schema"
 import { verifyDomainNow } from "@/lib/domain-check"
+import { addVercelDomain, removeVercelDomain } from "@/lib/vercel-domains"
 import { revalidatePath, updateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import { z } from "zod"
@@ -164,7 +165,11 @@ export async function clientAddDomainAction(input: unknown): Promise<ActionResul
   if (!s.ok) return s.result
   const { data, error } = await s.supabase.rpc("client_add_domain", { p_prototype: parsed.data.prototypeId, p_hostname: parsed.data.hostname })
   if (error || !data) return dbFailure(error ?? {}, "adicionar domínio do cliente")
+  const vercel = await addVercelDomain(parsed.data.hostname)
+  // O domínio pode ter colocado o site no ar (assinatura em dia).
+  updateTag(PUBLISHED_SITES_TAG)
   revalidatePath(`/cliente/${parsed.data.prototypeId}`)
+  if (vercel && !vercel.ok) return success({ id: data }, "Domínio adicionado. Configure o DNS; se algo faltar, a verificação mostra o que é.")
   return success({ id: data }, "Domínio adicionado. Agora configure o DNS (ou envie as instruções para quem cuida do domínio).")
 }
 
@@ -175,8 +180,10 @@ export async function clientRemoveDomainAction(input: unknown): Promise<ActionRe
   if (!parsed.ok) return parsed.result
   const s = await session()
   if (!s.ok) return s.result
+  const { data: existing } = await s.supabase.from("prototype_domains").select("hostname").eq("id", parsed.data.domainId).maybeSingle()
   const { error } = await s.supabase.rpc("client_remove_domain", { p_domain: parsed.data.domainId })
   if (error) return dbFailure(error, "remover domínio do cliente")
+  if (existing) await removeVercelDomain(existing.hostname)
   updateTag(PUBLISHED_SITES_TAG)
   revalidatePath(`/cliente/${parsed.data.prototypeId}`)
   return success(undefined, "Domínio removido.")

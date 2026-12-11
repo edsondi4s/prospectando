@@ -2,6 +2,7 @@
 
 import { dbErrorMessage, toDbErrorCode } from "@leadstudio/db"
 import { verifyDomainNow } from "@/lib/domain-check"
+import { addVercelDomain, removeVercelDomain } from "@/lib/vercel-domains"
 import { revalidatePath, updateTag } from "next/cache"
 import { z } from "zod"
 import { failure, parseInput, RATE_LIMITED, success, type ActionResult } from "@/lib/action"
@@ -100,8 +101,10 @@ export async function addDomainAction(input: unknown): Promise<ActionResult<{ id
   const { data, error } = await supabase.rpc("add_prototype_domain", { p_prototype: parsed.data.prototypeId, p_hostname: parsed.data.hostname })
   const row = data?.[0]
   if (error || !row) return failure(dbErrorMessage(error), { code: toDbErrorCode(error) })
+  const vercel = await addVercelDomain(parsed.data.hostname)
   revalidatePath(`/o/${auth.ctx.org.slug}/prototypes/${parsed.data.prototypeId}`)
-  return success({ id: row.domain_id }, "Domínio adicionado. Configure o DNS e clique em verificar.")
+  if (vercel && !vercel.ok) return success({ id: row.domain_id }, `Domínio adicionado, mas não foi cadastrado na Vercel: ${vercel.error} Ao clicar em verificar, o sistema tenta de novo.`)
+  return success({ id: row.domain_id }, vercel ? "Domínio adicionado e cadastrado na Vercel. Configure o DNS e clique em verificar." : "Domínio adicionado. Configure o DNS e clique em verificar.")
 }
 
 const domainIdSchema = z.object({ orgId: uuidSchema, prototypeId: uuidSchema, domainId: uuidSchema })
@@ -112,8 +115,10 @@ export async function removeDomainAction(input: unknown): Promise<ActionResult> 
   const auth = await authorize(parsed.data.orgId)
   if (!auth.ok) return auth.error
   const supabase = await createClient()
+  const { data: existing } = await supabase.from("prototype_domains").select("hostname").eq("id", parsed.data.domainId).maybeSingle()
   const { error } = await supabase.rpc("remove_prototype_domain", { p_domain: parsed.data.domainId })
   if (error) return failure(dbErrorMessage(error), { code: toDbErrorCode(error) })
+  if (existing) await removeVercelDomain(existing.hostname)
   // O site no ar muda na hora (sem esperar o cache das páginas publicadas).
   updateTag(PUBLISHED_SITES_TAG)
   revalidatePath(`/o/${auth.ctx.org.slug}/prototypes/${parsed.data.prototypeId}`)

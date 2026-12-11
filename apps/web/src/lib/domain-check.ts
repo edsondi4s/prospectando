@@ -3,6 +3,7 @@ import "server-only"
 import { promises as dns } from "node:dns"
 import { serverEnv } from "./env"
 import { createAdminClient } from "./supabase/admin"
+import { vercelDomainsEnabled, vercelDomainStatus } from "./vercel-domains"
 
 /**
  * Verificação imediata do domínio pelo próprio painel (mesma regra do worker,
@@ -81,10 +82,18 @@ export async function verifyDomainNow(domainId: string): Promise<DomainCheck | n
     .maybeSingle()
   if (error || !row) return null
   const env = serverEnv()
-  const result = await checkDomainDns(row.hostname, row.verification_token, {
-    cname: env.SITES_CNAME_TARGET,
-    ips: env.SITES_A_RECORDS?.split(",").map((ip) => ip.trim()).filter(Boolean),
-  })
+  const viaVercel = vercelDomainsEnabled()
+  // Com a Vercel ligada, o apontamento é conferido por ela (o CNAME recomendado
+  // pode ser específico do projeto); aqui fica só a prova de posse (TXT).
+  let result = await checkDomainDns(
+    row.hostname,
+    row.verification_token,
+    viaVercel ? {} : { cname: env.SITES_CNAME_TARGET, ips: env.SITES_A_RECORDS?.split(",").map((ip) => ip.trim()).filter(Boolean) },
+  )
+  if (result.ok && viaVercel) {
+    const vercel = await vercelDomainStatus(row.hostname)
+    if (vercel && !vercel.ok) result = { ok: false, transient: false, error: vercel.error }
+  }
   // Falha temporária não derruba um domínio que já estava no ar.
   if (!result.ok && result.transient && row.status === "active") return result
   const { error: rpcError } = await admin.rpc("set_domain_check_result", {
