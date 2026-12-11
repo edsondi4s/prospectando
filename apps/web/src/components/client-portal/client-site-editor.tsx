@@ -17,7 +17,7 @@ import { Field } from "@leadstudio/ui/field"
 import { Input } from "@leadstudio/ui/input"
 import { NativeSelect } from "@leadstudio/ui/select"
 import { toast } from "@leadstudio/ui/toaster"
-import { Building2, Loader2, Monitor, MousePointerClick, Smartphone, Undo2, UploadCloud } from "lucide-react"
+import { Loader2, Monitor, Smartphone, Undo2, UploadCloud } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useMemo, useRef, useState, useTransition } from "react"
 import { imageKey, matchEditable, setAt, type ContentPath } from "@/components/editor/inline-edit"
@@ -52,18 +52,20 @@ export function ClientSiteEditor({
   versionId,
   document: initial,
   catalog,
+  view,
 }: {
   orgId: string
   prototypeId: string
   versionId: string
   document: SiteDocument
   catalog: CatalogEntry[]
+  /** "site": clicar em textos e fotos; "business": formulário com os dados do negócio. */
+  view: "site" | "business"
 }) {
   const router = useRouter()
   const [doc, setDoc] = useState(initial)
   const [history, setHistory] = useState<SiteDocument[]>([])
   const [pageId, setPageId] = useState(initial.pages[0]?.id ?? "")
-  const [view, setView] = useState<"site" | "business">("site")
   const [mobile, setMobile] = useState(false)
   const [previewKey, setPreviewKey] = useState(0)
   const [uploading, setUploading] = useState(false)
@@ -150,6 +152,7 @@ export function ClientSiteEditor({
     const target = e.target as HTMLElement
     if (target.closest('[contenteditable]:not([contenteditable="false"])')) return
     e.preventDefault()
+    if (view === "business") return
     const sectionEl = target.closest("[data-section-id]")
     const id = sectionEl?.getAttribute("data-section-id")
     const node = id ? page?.root.children?.find((s) => s.id === id) : undefined
@@ -222,16 +225,6 @@ export function ClientSiteEditor({
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-2">
-        <div role="tablist" aria-label="O que editar" className="flex rounded-lg bg-surface-2 p-0.5">
-          <button type="button" role="tab" aria-selected={view === "site"} onClick={() => setView("site")}
-            className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm text-muted-foreground aria-selected:bg-surface aria-selected:text-foreground aria-selected:shadow-xs">
-            <MousePointerClick aria-hidden className="size-4" /> Textos e fotos
-          </button>
-          <button type="button" role="tab" aria-selected={view === "business"} onClick={() => setView("business")}
-            className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm text-muted-foreground aria-selected:bg-surface aria-selected:text-foreground aria-selected:shadow-xs">
-            <Building2 aria-hidden className="size-4" /> Dados do negócio
-          </button>
-        </div>
         {doc.pages.length > 1 ? (
           <NativeSelect aria-label="Página" value={page?.id ?? ""} className="h-8 w-44 text-xs" onChange={(e) => setPageId(e.target.value)}>
             {doc.pages.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}

@@ -10,7 +10,7 @@ import { CatalogManager } from "@/components/catalog/catalog-manager"
 import { CatalogAccessToggle } from "@/components/client-portal/catalog-access-toggle"
 import { TrackingPanel } from "@/components/editor/tracking-panel"
 import { loadTracking } from "@/lib/site-workspace"
-import { AdvancedEditorCard } from "@/components/client-portal/advanced-editor-card"
+import { EditorChooser } from "@/components/client-portal/editor-chooser"
 import { ClientDomainPanel } from "@/components/client-portal/client-domain-panel"
 import { ClientSiteEditor } from "@/components/client-portal/client-site-editor"
 import { LiveRefresh } from "@/components/sites/insights-client"
@@ -27,7 +27,8 @@ export const metadata: Metadata = { title: "Meu site" }
 
 const TABS = [
   { id: "painel", label: "Painel" },
-  { id: "site", label: "Textos, fotos e contato" },
+  { id: "dados", label: "Dados do negócio" },
+  { id: "site", label: "Personalizar" },
   { id: "catalogo", label: "Catálogo" },
   { id: "dominio", label: "Domínio" },
   { id: "rastreamento", label: "Pixels e scripts" },
@@ -50,7 +51,7 @@ export default async function ClientSitePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ aba?: string; days?: string; page?: string; device?: string }>
+  searchParams: Promise<{ aba?: string; modo?: string; days?: string; page?: string; device?: string }>
 }) {
   const { id } = await params
   const sp = await searchParams
@@ -97,12 +98,18 @@ export default async function ClientSitePage({
         ))}
       </nav>
 
-      {tab === "site" ? (
+      {tab === "site" && sp.modo === "simples" ? (
         <div className="grid gap-4">
-          <AdvancedEditorCard prototypeId={id} agencyName={site.agencyName} enabled={advanced.data === true} />
-          <SiteTab site={site} catalog={catalogEntries(rows)} />
+          <Link href={`/cliente/${id}?aba=site`} className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+            <ArrowLeft aria-hidden className="size-4" /> Escolher outro editor
+          </Link>
+          <SiteTab site={site} catalog={catalogEntries(rows)} view="site" />
         </div>
       ) : null}
+      {tab === "site" && sp.modo !== "simples" ? (
+        <EditorChooser prototypeId={id} agencyName={site.agencyName} advancedEnabled={advanced.data === true} published={Boolean(site.publishedVersionId && site.document)} />
+      ) : null}
+      {tab === "dados" ? <SiteTab site={site} catalog={catalogEntries(rows)} view="business" /> : null}
       {tab === "catalogo" ? (
         <div className="grid gap-4">
           <CatalogAccessToggle prototypeId={id} agencyName={site.agencyName} allowed={catalogAccess.data === true} />
@@ -127,13 +134,13 @@ function hasCatalogSection(site: z.infer<typeof siteSchema>): boolean {
   return !doc || doc.pages.some((p) => (p.root.children ?? []).some((n) => n.type === "section" && n.props.source?.kind === "catalog"))
 }
 
-function SiteTab({ site, catalog }: { site: z.infer<typeof siteSchema>; catalog: ReturnType<typeof catalogEntries> }) {
+function SiteTab({ site, catalog, view }: { site: z.infer<typeof siteSchema>; catalog: ReturnType<typeof catalogEntries>; view: "site" | "business" }) {
   if (!site.publishedVersionId || !site.document) {
-    return <Alert tone="info">O site ainda não está no ar. Ele é publicado automaticamente assim que o pagamento da assinatura é confirmado; depois disso, você poderá editar os textos, as fotos e os dados de contato aqui. O catálogo já pode ser preenchido.</Alert>
+    return <Alert tone="info">O site ainda não está no ar. Ele é publicado automaticamente assim que o pagamento da assinatura é confirmado; depois disso, você poderá editar aqui. O catálogo já pode ser preenchido.</Alert>
   }
   const doc = snapshotDocument(site.document, site.prototypeId)
   if (!doc) return <Alert tone="danger">Não foi possível abrir o site. Fale com a agência.</Alert>
-  return <ClientSiteEditor orgId={site.organizationId} prototypeId={site.prototypeId} versionId={site.publishedVersionId} document={doc} catalog={catalog} />
+  return <ClientSiteEditor orgId={site.organizationId} prototypeId={site.prototypeId} versionId={site.publishedVersionId} document={doc} catalog={catalog} view={view} />
 }
 
 async function DashboardTab({ site, days: daysParam, page, device, url }: { site: z.infer<typeof siteSchema>; days?: string; page?: string; device?: string; url: string | null }) {
@@ -181,7 +188,7 @@ async function TrackingTab({ orgId, prototypeId, advanced }: { orgId: string; pr
       {!advanced ? (
         <Alert tone="info">
           Pixels (Google Analytics, Meta, TikTok…) podem ser configurados aqui. Para adicionar scripts próprios (código), libere o editor avançado na aba{" "}
-          <Link className="underline underline-offset-2" href={`/cliente/${prototypeId}?aba=site`}>Textos, fotos e contato</Link>.
+          <Link className="underline underline-offset-2" href={`/cliente/${prototypeId}?aba=site`}>Personalizar</Link>.
         </Alert>
       ) : (
         <Alert tone="warning">Scripts próprios rodam no seu site no ar e são de sua responsabilidade. Um código errado pode deixar o site lento ou com erros.</Alert>
