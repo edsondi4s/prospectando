@@ -54,15 +54,22 @@ function attribution(): SiteEvent {
  * Métricas próprias do site publicado: visitas, tempo, rolagem, cliques (mapa
  * de calor) e conversões. Sem cookies nem armazenamento no navegador; não
  * envia o que o visitante digita. Desligado dentro de iframes (prévias).
+ *
+ * Só conta pessoas: nada é enviado até a primeira interação real (mexer o
+ * mouse, tocar, rolar com a roda ou o dedo, usar o teclado). Robôs que abrem
+ * o site num navegador automático (como os que vigiam certificados SSL novos)
+ * não interagem e ficam de fora; navegadores controlados por automação
+ * (navigator.webdriver) nunca contam.
  */
 export function SiteTracker({ siteId, endpoint = SITE_COLLECT_PATH }: { siteId: string; endpoint?: string }) {
   const pathname = usePathname()
   const queue = React.useRef<SiteEvent[]>([])
   const page = React.useRef({ path: "", visibleMs: 0, visibleSince: 0, maxScroll: 0, sent: false })
+  const human = React.useRef(false)
 
   const flush = React.useCallback(
     (useBeacon: boolean) => {
-      if (queue.current.length === 0) return
+      if (!human.current || queue.current.length === 0) return
       const batch = queue.current.splice(0, 25)
       const body = JSON.stringify({ s: siteId, e: batch })
       if (useBeacon && navigator.sendBeacon?.(endpoint, new Blob([body], { type: "application/json" }))) return
@@ -73,6 +80,8 @@ export function SiteTracker({ siteId, endpoint = SITE_COLLECT_PATH }: { siteId: 
 
   const push = React.useCallback(
     (event: SiteEvent) => {
+      // Antes da primeira interação os eventos esperam (com limite).
+      if (!human.current && queue.current.length >= 50) return
       queue.current.push(event)
       if (queue.current.length >= 20) flush(false)
     },
@@ -108,6 +117,22 @@ export function SiteTracker({ siteId, endpoint = SITE_COLLECT_PATH }: { siteId: 
       window.clearTimeout(timer)
     }
   }, [pathname, closePage, push, flush])
+
+  // Primeira interação real: libera o envio do que estava esperando.
+  React.useEffect(() => {
+    if (window.top !== window.self || navigator.webdriver) return
+    const kinds = ["pointermove", "pointerdown", "touchstart", "wheel", "keydown"] as const
+    const onInteract = (e: Event) => {
+      if (!e.isTrusted || human.current) return
+      human.current = true
+      for (const k of kinds) window.removeEventListener(k, onInteract, { capture: true })
+      flush(false)
+    }
+    for (const k of kinds) window.addEventListener(k, onInteract, { capture: true, passive: true })
+    return () => {
+      for (const k of kinds) window.removeEventListener(k, onInteract, { capture: true })
+    }
+  }, [flush])
 
   React.useEffect(() => {
     if (window.top !== window.self) return
